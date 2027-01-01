@@ -6,7 +6,7 @@ import type { RaceDetail, RaceSummary } from "./api";
 import type { HeroOverlay } from "./TrackVisual";
 import { OfficialFormLink } from "./ui";
 import StakeResults from "./StakeResults";
-import { datedRaceText, dedupePayments } from "./raceDates";
+import { dedupePayments, raceDateOrTba } from "./raceDates";
 import { latePayBadge, latePayOffer, ranLabel, raceHasRun, type StakeResult } from "./stakeWindow";
 
 const STATE_NAMES: Record<string, string> = {
@@ -205,8 +205,8 @@ function eligibilityLine(race: Dream): string {
 }
 
 function datesLine(race: Dream): { trials: string; finals: string; end: string; tba: boolean } {
-  const trials = datedRaceText(race.trialsText);
-  const finals = datedRaceText(race.finalsText);
+  const trials = raceDateOrTba(race.trialsText);
+  const finals = raceDateOrTba(race.finalsText);
   const end = race.raceDateEnd ? dayLabel(race.raceDateEnd, race.raceDateEnd) : "";
   return { trials, finals, end, tba: !trials && !finals && !end };
 }

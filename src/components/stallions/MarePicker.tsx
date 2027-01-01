@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { breedLabel } from "./options";
 import { CatalogEntry } from "../auction/CatalogEntry";
 import type { SavedMare } from "./types";
+import { racingAgeYears } from "../../share/racingAge";
 
 export type InventoryMare = {
   id: string;
@@ -127,7 +128,7 @@ function breedBucket(breed: string): "qh" | "tb" | "other" {
 
 function ageOf(foaled: number | null) {
   if (!foaled) return "";
-  const years = new Date().getFullYear() - foaled;
+  const years = racingAgeYears(foaled) ?? -1;
   if (years < 0) return "";
   return years === 1 ? "1 yr" : `${years} yrs`;
 }

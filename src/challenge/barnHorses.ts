@@ -1,3 +1,4 @@
+import { foalingYearFromRacingAge, racingAgeYears } from "../share/racingAge";
 import { matchCatalogHorse } from "./nominateQuery";
 import type { AgeCategory, ChallengeBreed, NominationCatalog, NominationCatalogHorse } from "./types";
 import { breedFromLabel } from "./types";
@@ -26,9 +27,9 @@ function yearOf(value: unknown): number | null {
   return Number.isInteger(year) && year > 1900 ? year : null;
 }
 
-export function ageCategoryFromFoalYear(foalYear: number | null, nowYear = new Date().getFullYear()): AgeCategory {
+export function ageCategoryFromFoalYear(foalYear: number | null, nowYear?: number): AgeCategory {
   if (!foalYear) return "2yo";
-  const age = nowYear - foalYear;
+  const age = racingAgeYears(foalYear, nowYear) ?? -1;
   if (age <= 0) return "weanling";
   if (age === 1) return "yearling";
   if (age === 2) return "2yo";
@@ -72,7 +73,7 @@ export function barnHorseFromInventory(row: unknown): Omit<BarnPickHorse, "alrea
   const horseName = text(item.horseName) || text(item.name);
   if (!horseId || !horseName) return null;
   const age = typeof item.age === "number" ? item.age : Number(item.age);
-  const foalYear = yearOf(item.foaledYear) ?? (Number.isInteger(age) && age >= 0 ? new Date().getFullYear() - age : null);
+  const foalYear = yearOf(item.foaledYear) ?? foalingYearFromRacingAge(Number.isInteger(age) && age >= 0 ? age : null);
   return {
     horseId,
     horseName,

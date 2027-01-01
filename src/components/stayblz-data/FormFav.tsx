@@ -381,8 +381,14 @@ function MeetingsView({
   const raceCards = useMemo(() => cachedMeetingCards(countryMeetings), [countryMeetings, filter]);
   const shown = useMemo(() => {
     const q = filter.trim();
-    return countryMeetings.filter((meeting) => meetingHasRaces(meeting) && meetingMatches(meeting, q, raceCards));
-  }, [countryMeetings, filter, raceCards]);
+    return countryMeetings.filter(
+      (meeting) =>
+        meeting.date >= displayFrom &&
+        meeting.date <= displayTo &&
+        meetingHasRaces(meeting) &&
+        meetingMatches(meeting, q, raceCards),
+    );
+  }, [countryMeetings, filter, raceCards, displayFrom, displayTo]);
   const groups = useMemo(() => groupByDate(shown), [shown]);
   const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? null;
   useEffect(() => {

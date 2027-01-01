@@ -200,7 +200,7 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
         </Link>
         {staff ? (
           <Link className="ws-kpi gx-glass" to="/workspace/billing">
-            <span className="ws-kpi-label">Collected, last 30 days</span>
+            <span className="ws-kpi-label">Net to barn, last 30 days</span>
             <strong>{invoices ? money(invoices.paid30) : loading ? "…" : "—"}</strong>
             <small>
               {pulse.billingError

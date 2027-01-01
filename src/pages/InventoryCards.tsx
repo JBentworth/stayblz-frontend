@@ -9,6 +9,7 @@ import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem } from "../types";
 import { inventoryVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import { inventoryLinkLabel } from "../inventory/inventoryLinkLabel";
+import { foalingYearFromRacingAge } from "../share/racingAge";
 import "../components/community/community-glass.css";
 import "../components/stable-glass.css";
 import "../inventory/link-my-horses.css";
@@ -65,7 +66,7 @@ function asHorse(item: InventoryItem): Horse {
     name: item.horseName,
     breed: item.breed,
     sex,
-    foaledYear: item.age > 0 ? new Date().getFullYear() - item.age : null,
+    foaledYear: foalingYearFromRacingAge(item.age),
     color: item.coatColor || "",
     sire: item.sire ?? "",
     dam: item.dam ?? "",

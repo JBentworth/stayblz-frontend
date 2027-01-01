@@ -141,7 +141,7 @@ export default function BarnOfficeCard() {
       ) : activeBarn ? (
         <div className="bo-kpis" aria-label="Barn Office totals">
           <Link className="bo-kpi" to={OFFICE}>
-            <span className="bo-kpi-label">Collected (Month)</span>
+            <span className="bo-kpi-label">Net to barn (Month)</span>
             <strong>{invoices ? money(invoices.paid30) : "—"}</strong>
           </Link>
           <Link className="bo-kpi" to="/workspace/billing/invoices">

@@ -4,6 +4,7 @@ import SaddleTowel from "../SaddleTowel";
 import { formFav, type HorseDetail as RaceHorse, type HorseStart, type IndexCode, type RaceDetail, type RaceWhere } from "../stayblz-data/formfavApi";
 import { savedRacingNote, savedRacingWarns } from "../stayblz-data/formfavUi";
 import { readRunnerCard } from "../stayblz-data/runnerSheet";
+import { racingAgeYears } from "../../share/racingAge";
 import {
   NOT_ON_FILE,
   ageSexLabel,
@@ -87,7 +88,7 @@ export default function EnteredNextCard({
   const raceNumber = form?.raceNumber ?? next.raceNumber;
   const raceName = form?.raceName || form?.raceClass || null;
   const code = horseCode(where?.code ?? next.code);
-  const ageFromYear = fallback.foaledYear ? new Date().getFullYear() - fallback.foaledYear : null;
+  const ageFromYear = fallback.foaledYear ? racingAgeYears(fallback.foaledYear) : null;
   const snapshotAge = ageSexLabel(card?.age ?? runner?.age ?? ageFromYear, card?.sex ?? runner?.sex ?? fallback.sex);
   const snapshotPed = pedigreeLine(card?.sire ?? runner?.sire ?? fallback.sire, card?.dam ?? runner?.dam ?? fallback.dam, card?.damSire ?? runner?.damSire);
   const snapshotCareer = careerRecord(runner?.stats ?? null);

@@ -3,6 +3,8 @@
  * Shared listing URLs used on Facebook are the Open Graph address
  * https://stayblz-app.com/share/marketplace/:id
  */
+import { foalingYearFromRacingAge } from "./racingAge";
+import { zoneParts } from "../appTime";
 import { SHARE_ORIGIN } from "./links";
 import { BREEDS, COLORS, GENDERS, formatAge, labelOf } from "../components/marketplace/options";
 
@@ -78,12 +80,13 @@ export function pedigreeLine(listing: Pick<MarketplaceShareListing, "sire" | "da
   return "";
 }
 
-export function foaledYearOf(listing: Pick<MarketplaceShareListing, "age" | "foaledYear">, now = new Date()): number | null {
-  if (typeof listing.foaledYear === "number" && listing.foaledYear >= 1980 && listing.foaledYear <= now.getFullYear() + 1) {
+export function foaledYearOf(listing: Pick<MarketplaceShareListing, "age" | "foaledYear">, now: Date | number = zoneParts().year): number | null {
+  const nowYear = typeof now === "number" ? now : zoneParts(now).year;
+  if (typeof listing.foaledYear === "number" && listing.foaledYear >= 1980 && listing.foaledYear <= nowYear + 1) {
     return listing.foaledYear;
   }
   if (!Number.isFinite(listing.age) || listing.age < 0) return null;
-  return now.getFullYear() - Math.floor(listing.age);
+  return foalingYearFromRacingAge(listing.age, nowYear);
 }
 
 export function stripCommerceWords(text: string): string {

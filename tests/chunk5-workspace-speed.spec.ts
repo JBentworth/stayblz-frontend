@@ -154,7 +154,7 @@ test("Barn Office shows books and Connect status without waiting on a slow setup
   const started = Date.now();
   await page.goto("/workspace/billing");
   await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible({ timeout: 4_000 });
+  await expect(page.getByRole("heading", { name: "Net to barn" })).toBeVisible({ timeout: 4_000 });
   await page.getByText("Setup checklist").click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 4_000 });
   expect(Date.now() - started).toBeLessThan(6_000);
@@ -184,7 +184,7 @@ test("returning to Barn Office paints the last Connect status immediately", asyn
   await page.locator('a.gx-nav-item[href="/workspace/billing"]').first().click();
   await page.getByText("Setup checklist").click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 2_000 });
-  await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible({ timeout: 2_000 });
+  await expect(page.getByRole("heading", { name: "Net to barn" })).toBeVisible({ timeout: 2_000 });
   expect(Date.now() - started).toBeLessThan(3_000);
 });
 
@@ -194,7 +194,7 @@ test("workspace paints barn counts while secondary widgets are still loading", a
   await page.goto("/workspace");
   await expect(page.getByRole("heading", { name: "North Barn" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Horses in barn/ })).toContainText("1", { timeout: 3_000 });
-  await expect(page.getByRole("link", { name: /Collected, last 30 days/ })).toContainText("$1,200", { timeout: 3_000 });
+  await expect(page.getByRole("link", { name: /Net to barn, last 30 days/ })).toContainText("$1,200", { timeout: 3_000 });
   expect(Date.now() - started).toBeLessThan(4_000);
   await expect(page.locator("#stable-activity")).toBeVisible({ timeout: 6_000 });
 });

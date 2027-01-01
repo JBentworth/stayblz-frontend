@@ -13,6 +13,7 @@ import {
   type PublicHorse,
   type PublicHorseFilters,
 } from "../community/api";
+import { racingAgeYears } from "../../share/racingAge";
 import AddToVirtualButton from "./AddToVirtualButton";
 import OneTapFollowButton from "./OneTapFollowButton";
 import { initials } from "./AddVirtualHorseDialog";
@@ -214,7 +215,7 @@ export default function PublicHorsesPanel({
             <span role="columnheader"><span className="vs-sr">Track</span></span>
           </div>
           {horses.map((h, index) => {
-            const age = h.foaledYear ? new Date().getFullYear() - h.foaledYear : null;
+            const age = h.foaledYear ? racingAgeYears(h.foaledYear) : null;
             return (
               <div className="vs-prow" role="row" key={h.id} data-horse={h.name}>
                 <span role="cell" className="vs-pcell-horse">

@@ -274,6 +274,8 @@ test("alert choices persist and say how alerts arrive (email is not sent yet)", 
   await page.goto("/account/notifications");
   await expect(page.getByRole("heading", { name: "What to send" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Email" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Email" })).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "Email" })).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText("Email sending isn't configured yet. We'll save your choice for when email alerts start.")).toBeVisible();
   await expect(page.getByText("Email alerts aren't sent yet.")).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: /Email delivery/ })).toHaveCount(0);

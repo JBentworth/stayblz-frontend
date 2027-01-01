@@ -1,4 +1,5 @@
 import { FOALING_STATES } from "../components/community/foalingStates";
+import { racingAgeFromFoaled } from "../share/racingAge";
 
 /** Fields a public horse lookup can return. */
 export const PROFILE_KEYS = [
@@ -347,11 +348,9 @@ export function yearFrom(value: string): string {
   return match ? match[0] : "";
 }
 
-export function ageFromYear(value: string, now = new Date().getFullYear()): string {
-  const year = Number(yearFrom(value) || value);
-  if (!year) return "";
-  const age = now - year;
-  return age >= 0 && age <= 50 ? String(age) : "";
+export function ageFromYear(value: string, nowYear?: number): string {
+  const age = nowYear == null ? racingAgeFromFoaled(value) : racingAgeFromFoaled(value, nowYear);
+  return age == null ? "" : String(age);
 }
 
 export function foalingStateCode(value: string): string {

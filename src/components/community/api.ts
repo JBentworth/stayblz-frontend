@@ -1,6 +1,7 @@
 import { api, apiRaw, ApiError } from "../../api";
 import { inspectVideo, videoType } from "../marketplace/media";
 import { fmt } from "../../appTime";
+import { racingAgeYears } from "../../share/racingAge";
 
 /* ==========================================================================
    Stayblz Community — types and calls for /api/community.
@@ -623,7 +624,7 @@ export function ageYearsLabel(age: number | null) {
   return age === 1 ? "1 yr" : `${age} yrs`;
 }
 
-export const ageOf = (year: number | null) => (year ? ageYearsLabel(Math.max(0, new Date().getFullYear() - year)) : "—");
+export const ageOf = (year: number | null) => (year ? ageYearsLabel(racingAgeYears(year) ?? 0) : "—");
 
 export const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"];

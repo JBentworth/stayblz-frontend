@@ -35,6 +35,7 @@ import {
   topThree,
   winnerStripText,
 } from "./resultsFormat";
+import { hasMarginValue } from "./resultColumns";
 
 /**
  * Stayblz Data → Results. When /api/features sends resultsArchive, the stored archive lists every
@@ -541,35 +542,41 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
             ))}
           </ol>
           <div className="sd-table-wrap sd-results-order-table">
-            <table className="sd-table sd-results-order">
-              <caption>Finishing order</caption>
-              <thead>
-                <tr>
-                  <th>Fin</th>
-                  <th>Horse</th>
-                  <th>Margin</th>
-                  <th>Odds</th>
-                  <th>Jockey</th>
-                  <th>Trainer</th>
-                </tr>
-              </thead>
-              <tbody>
-                {order.map((row) => (
-                  <tr key={`${row.finish}-${row.name}`}>
-                    <td className="sd-num">{row.finish ?? "—"}</td>
-                    <td>
-                      <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
-                      <HorsePedigreeLine horse={row} />
-                      {row.owner ? <small> {row.owner}</small> : null}
-                    </td>
-                    <td>{formatRaceMargin(row.margin) || "—"}</td>
-                    <td className="sd-num">{row.odds ?? "—"}</td>
-                    <td>{row.jockey ?? "—"}</td>
-                    <td>{row.trainer ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {(() => {
+              const showMargin = order.some((row) => hasMarginValue(row.margin));
+              const showOdds = order.some((row) => Boolean(row.odds && !/^[-\u2012\u2013\u2014\u2015]+$/.test(row.odds.trim())));
+              return (
+                <table className="sd-table sd-results-order">
+                  <caption>Finishing order</caption>
+                  <thead>
+                    <tr>
+                      <th>Fin</th>
+                      <th>Horse</th>
+                      {showMargin ? <th>Margin</th> : null}
+                      {showOdds ? <th>Odds</th> : null}
+                      <th>Jockey</th>
+                      <th>Trainer</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {order.map((row) => (
+                      <tr key={`${row.finish}-${row.name}`}>
+                        <td className="sd-num">{row.finish ?? "—"}</td>
+                        <td>
+                          <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
+                          <HorsePedigreeLine horse={row} />
+                          {row.owner ? <small> {row.owner}</small> : null}
+                        </td>
+                        {showMargin ? <td>{formatRaceMargin(row.margin) || "—"}</td> : null}
+                        {showOdds ? <td className="sd-num">{row.odds && !/^[-\u2012\u2013\u2014\u2015]+$/.test(row.odds.trim()) ? row.odds : "—"}</td> : null}
+                        <td>{row.jockey ?? "—"}</td>
+                        <td>{row.trainer ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              );
+            })()}
           </div>
         </>
       ) : null}

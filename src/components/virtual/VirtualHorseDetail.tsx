@@ -13,6 +13,7 @@ import AddToVirtualButton from "./AddToVirtualButton";
 import EnteredNextCard from "./EnteredNextCard";
 import type { StatsTarget } from "../stayblz-data/formfavUi";
 import type { IndexCode, RaceWhere } from "../stayblz-data/formfavApi";
+import { racingAgeYears } from "../../share/racingAge";
 import { usDistance } from "../stayblz-data/usDistance";
 import { ManualHorseForm, initials } from "./AddVirtualHorseDialog";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
@@ -218,7 +219,7 @@ export default function VirtualHorseDetail({
 
   const raceData = data.raceData ?? null;
   const linked = !!horse.formfav;
-  const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
+  const age = horse.foaledYear ? racingAgeYears(horse.foaledYear) : null;
   const facts = [horse.breed, horse.sex && racingSexLabel(horse.sex, age), age !== null ? `${ageYearsLabel(age)} (${horse.foaledYear})` : "", horse.color].filter(Boolean);
   const cover = community?.coverImageId;
   const sourceLink = horse.communityHorseId && community ? `/community/horses/${horse.communityHorseId}` : horse.racingHorseId && racing ? `/racing/horses/${horse.racingHorseId}` : null;

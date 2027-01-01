@@ -7,6 +7,7 @@ import { useStableApi } from "../../workspace";
 import type { InventoryItem } from "../../types";
 import HorseChallengeNominate from "../../challenge/HorseChallengeNominate";
 import { displayHorseName } from "../../nominations/horseName";
+import { racingAgeYears } from "../../share/racingAge";
 
 export type TrainerDetails = Record<string, string | number>;
 export type LinkedHorse = {
@@ -149,7 +150,7 @@ export default function InventoryCare({
   const phone = textOf(details, "phone");
   const email = textOf(details, "email");
   const year = typeof details.foalYear === "number" ? details.foalYear : linked?.foalYear ?? null;
-  const age = year ? new Date().getFullYear() - year : item.age > 0 ? item.age : null;
+  const age = year ? racingAgeYears(year) : item.age > 0 ? item.age : null;
   const barnName = textOf(details, "barnName");
   const registered = displayHorseName(linked?.name || item.horseName, {
     sire: item.sire || linked?.sire,
