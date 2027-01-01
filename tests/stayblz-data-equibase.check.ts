@@ -51,6 +51,8 @@ test("race conditions, wager menus, and runner lines stay readable", () => {
   assert.equal(pedigreeLine({ sire: "Good Magic", dam: "Dark Before Dawn", damSire: "Ghostzapper" }), "Good Magic x Dark Before Dawn (Ghostzapper)");
   assert.equal(weightLabel("115"), "115 lb");
   assert.equal(weightLabel("115 lb"), "115 lb");
+  assert.equal(weightLabel("56"), "123 lb");
+  assert.equal(weightLabel("56 kg"), "123 lb");
   assert.equal(medicationLabel("L"), "L Lasix");
   assert.equal(medicationLabel("L1"), "L1 Lasix");
   assert.equal(seasonStatsLabel({ starts: "229", winPct: "9", itmPct: "27" }), "229 starts / 9% win / 27% ITM");

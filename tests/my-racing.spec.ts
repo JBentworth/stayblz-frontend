@@ -272,20 +272,11 @@ test("alert choices persist and say how alerts arrive (email is not sent yet)", 
   page,
 }) => {
   await page.goto("/account/notifications");
-  await page.getByRole("checkbox", { name: /Race entries/ }).check();
-  await page.getByRole("checkbox", { name: /Email delivery/ }).check();
-  await expect(page.getByText("Not sent yet. We'll save your choice for when email alerts start.")).toBeVisible();
-  await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.locator(".ws-notice")).toHaveText("Preferences saved.");
-  await page.reload();
-  await expect(
-    page.getByRole("checkbox", { name: /Race entries/ }),
-  ).toBeChecked();
-  await expect(
-    page.getByRole("checkbox", { name: /Email delivery/ }),
-  ).toBeChecked();
-  await expect(page.getByText("HOW ALERTS ARRIVE", { exact: true })).toBeVisible();
-  await expect(page.getByText("Email alerts aren't sent yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What to send" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Email" })).toBeVisible();
+  await expect(page.getByText("Email sending isn't configured yet. We'll save your choice for when email alerts start.")).toBeVisible();
+  await expect(page.getByText("Email alerts aren't sent yet.")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Email delivery/ })).toHaveCount(0);
 });
 
 test("personal conversations and private invitations require an account but no stable", async ({

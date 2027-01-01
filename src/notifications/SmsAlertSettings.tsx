@@ -53,7 +53,7 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
           setMissing(true);
           return;
         }
-        setError(message(reason, "Text alert settings could not be loaded."));
+        setError("Text alert settings couldn't be loaded. Try again in a minute.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setReady(true);
