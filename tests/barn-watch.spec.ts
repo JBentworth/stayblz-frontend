@@ -70,8 +70,18 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       if (opts.camerasStatus && opts.camerasStatus !== 200) return json({ error: "Not found" }, opts.camerasStatus);
       return json(opts.empty ? [] : (opts.camerasBody ?? cameras));
     }
+    if (path === `/api/barns/${stable}/watch-people`) {
+      return json({ people: [{ id: viewerSam, displayName: "Sam Watcher", avatar: null, stableName: "Night Barn" }] });
+    }
     if (path === `/api/barns/${stable}/watch-invites` && route.request().method() === "GET") {
-      return json([
+      return json({
+        owner: { id: "owner", name: "Ada Owner", role: "owner" },
+        managers: [],
+        viewers: [
+          { id: viewerSam, name: "Sam Watcher", email: "sam@example.test", acceptedAt: "2027-01-01T03:10:00.000Z" },
+          { id: viewerRiley, name: "Riley Night", email: "riley@example.test", acceptedAt: "2027-01-01T03:10:00.000Z" },
+        ],
+        invites: [
         {
           id: "44444444-4444-4444-8444-444444444441",
           name: "Sam Watcher",
@@ -81,6 +91,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           createdAt: "2027-01-01T03:00:00.000Z",
           acceptedAt: "2027-01-01T03:10:00.000Z",
           acceptedUserId: viewerSam,
+          status: "accepted",
           livePath: `/barn-watch/${stable}`,
         },
         {
@@ -92,6 +103,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           createdAt: "2027-01-01T03:00:00.000Z",
           acceptedAt: "2027-01-01T03:10:00.000Z",
           acceptedUserId: viewerRiley,
+          status: "accepted",
           livePath: `/barn-watch/${stable}`,
         },
         {
@@ -103,9 +115,11 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           createdAt: "2027-01-01T03:00:00.000Z",
           acceptedAt: null,
           acceptedUserId: null,
+          status: "pending",
           livePath: `/barn-watch/${stable}`,
         },
-      ]);
+        ],
+      });
     }
     if (path === `/api/barns/${stable}/watch-invites` && route.request().method() === "POST") {
       return json({
@@ -338,15 +352,18 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByText("Text, email, and phone call alerts need the barn's messaging set up.")).toBeVisible();
     await expect(page.getByLabel("Phone call")).toBeVisible();
     await page.getByRole("tab", { name: "People" }).click();
-    await expect(page.getByRole("heading", { name: "Who can watch" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Who has access" })).toBeVisible();
     await expect(page.locator(".bw-people").getByText("Sam Watcher")).toBeVisible();
     await expect(page.getByText("pat@example.test")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Invite someone" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "On-call order" })).toBeVisible();
+    await page.getByRole("button", { name: "Someone not on Stayblz" }).click();
     await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByText("Enter an email or a phone number.")).toBeVisible();
+    await expect(page.getByText("Enter a name, or an email or phone number.")).toBeVisible();
     await page.getByRole("textbox", { name: "Email" }).fill("new@example.test");
     await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByText("Text and email aren't set up for this barn. Copy the link and send it yourself.")).toBeVisible();
+    await expect(page.getByText("Share this link in Messenger, Messages, or anywhere else.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Share" }).first()).toBeVisible();
     await expect(page.getByLabel("Invite link")).toHaveValue(/barn-watch\/invite\/inviteTok2/);
     await page.getByRole("tab", { name: "Alerts" }).click();
     await page.getByRole("checkbox", { name: "Text" }).check();

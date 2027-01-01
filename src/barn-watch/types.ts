@@ -28,6 +28,9 @@ export type WatchInvite = {
   status: string;
   link: string;
   acceptedUserId: string;
+  invitedUserId: string;
+  createdAt: string;
+  acceptedAt: string;
 };
 
 export type WatchViewer = {
@@ -35,9 +38,25 @@ export type WatchViewer = {
   name: string;
   email: string;
   phone: string;
+  acceptedAt: string;
+};
+
+export type WatchAccessPerson = {
+  id: string;
+  name: string;
+  role: string;
+};
+
+export type WatchMemberHit = {
+  id: string;
+  displayName: string;
+  avatar: string;
+  stableName: string;
 };
 
 export type WatchInviteList = {
+  owner: WatchAccessPerson | null;
+  managers: WatchAccessPerson[];
   viewers: WatchViewer[];
   invites: WatchInvite[];
 };

@@ -431,6 +431,65 @@
   overflow-wrap: anywhere;
 }
 
+.bw-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.bw-chip.is-accepted {
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent-text);
+}
+
+.bw-chip.is-pending {
+  background: var(--gx-field);
+  color: var(--gx-text);
+  border: 1px solid var(--gx-border-strong);
+}
+
+.bw-chip.is-expired {
+  color: var(--gx-muted);
+  border: 1px solid var(--gx-border);
+}
+
+.bw-invite-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bw-member-hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bw-member-hit img,
+.bw-avatar-fallback {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--gx-accent-soft);
+  flex: none;
+}
+
+.bw-panel,
+.bw-people,
+.bw-invite-form,
+.bw-created,
+.bw-oncall {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .bw-alerts-stack {
   display: flex;
   flex-direction: column;
