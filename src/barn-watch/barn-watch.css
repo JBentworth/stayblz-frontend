@@ -1215,14 +1215,32 @@
 }
 
 @media (max-width: 430px) {
+  .bw-live-grid[data-layout="4"] .bw-tile-tools,
+  .bw-live-grid[data-layout="9"] .bw-tile-tools,
+  .bw-live-grid[data-layout="16"] .bw-tile-tools {
+    justify-content: stretch;
+    gap: 4px;
+  }
+
   .bw-live-grid[data-layout="4"] .bw-tile-tools .bw-btn-quiet,
   .bw-live-grid[data-layout="4"] .bw-tile-tools .bw-pause-btn,
   .bw-live-grid[data-layout="9"] .bw-tile-tools .bw-btn-quiet,
   .bw-live-grid[data-layout="9"] .bw-tile-tools .bw-pause-btn,
   .bw-live-grid[data-layout="16"] .bw-tile-tools .bw-btn-quiet,
   .bw-live-grid[data-layout="16"] .bw-tile-tools .bw-pause-btn {
-    padding: 0 8px;
-    font-size: 0.82rem;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 0.75rem;
+  }
+
+  .bw-live-grid[data-layout="4"] .bw-gear,
+  .bw-live-grid[data-layout="9"] .bw-gear,
+  .bw-live-grid[data-layout="16"] .bw-gear {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
   }
 }
 

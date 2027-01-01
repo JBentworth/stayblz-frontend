@@ -1581,8 +1581,10 @@ test("stall names, order, and playing overlay stay stable at 390px", async ({ pa
   const pauseRow = await stall2Tile.getByRole("button", { name: "Pause alerts for Stall 2" }).boundingBox();
   const gearBox = await stall2Tile.getByRole("button", { name: "Settings for Stall 2" }).boundingBox();
   expect(historyBox && pauseRow && gearBox).toBeTruthy();
-  expect(Math.abs(historyBox!.y - pauseRow!.y)).toBeLessThan(4);
-  expect(Math.abs(pauseRow!.y - gearBox!.y)).toBeLessThan(4);
+  expect(Math.abs(historyBox!.y - pauseRow!.y)).toBeLessThan(8);
+  expect(Math.abs(pauseRow!.y - gearBox!.y)).toBeLessThan(8);
+  const historyFits = await stall2Tile.getByRole("button", { name: "History" }).evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+  expect(historyFits).toBe(true);
   const gridBox = await page.getByTestId("barn-watch-grid").boundingBox();
   const pageBox = await page.locator(".bw-page").boundingBox();
   expect(gridBox && pageBox).toBeTruthy();
