@@ -60,6 +60,8 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   const [resetEmail, setResetEmail] = useState("");
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
   const [notice, setNotice] = useState(firstNotice);
   const [busy, setBusy] = useState(false);
   const [altBusy, setAltBusy] = useState(false);
@@ -77,6 +79,8 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     setView(mode);
     setError("");
     setNameError("");
+    setEmailError("");
+    setConfirmError("");
     setNotice(firstNotice);
     setPassword("");
     setConfirmPassword("");
@@ -115,6 +119,8 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     moved.current = true;
     setError("");
     setNameError("");
+    setEmailError("");
+    setConfirmError("");
     setNotice("");
     setPassword("");
     setConfirmPassword("");
@@ -177,14 +183,23 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     if (held || waiting) return;
     setError("");
     setNameError("");
+    setEmailError("");
+    setConfirmError("");
     setNotice("");
     const nameProblem = validateRealPersonName(signup.firstName, signup.lastName);
     if (nameProblem) return setNameError(nameProblem);
-    if (password !== confirmPassword) return setError("Passwords do not match.");
+    const email = signup.email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEmailError("Enter a valid email address.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setConfirmError("Passwords do not match.");
+      return;
+    }
     if (!agreed) return setError("Confirm you're 18 or older and agree to the Terms of Service and Privacy Notice.");
     setBusy(true);
     const current = ++operation.current;
-    const email = signup.email.trim();
     try {
       const answer = await api.post<SignupAnswer>("/api/auth/signup", {
         firstName: signup.firstName,
@@ -408,7 +423,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
         )}
 
         {view === "signup" && (
-          <form className="au-form" onSubmit={submitSignup} aria-label="Create your Stayblz account">
+          <form className="au-form" onSubmit={submitSignup} aria-label="Create your Stayblz account" noValidate>
             {signupRestored && (signup.firstName || signup.lastName || signup.email) && (
               <p className="au-kept" role="status">
                 <span>We kept what you typed earlier on this device.</span>
@@ -471,12 +486,22 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
                 autoComplete="email"
                 inputMode="email"
                 value={signup.email}
-                onChange={(e) => set("email")(e.target.value)}
+                onChange={(e) => {
+                  set("email")(e.target.value);
+                  if (emailError) setEmailError("");
+                }}
                 placeholder="you@example.com"
                 maxLength={254}
                 required
+                aria-invalid={!!emailError || undefined}
+                aria-describedby={emailError ? "au-email-error" : undefined}
               />
             </label>
+            {emailError && (
+              <p className="au-name-error" id="au-email-error" role="alert">
+                {emailError}
+              </p>
+            )}
             <PasswordField
               key={`signup:${navigationKey}`}
               label="Password"
@@ -502,11 +527,21 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
               name="confirmPassword"
               autoComplete="new-password"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (confirmError) setConfirmError("");
+              }}
               minLength={12}
               maxLength={128}
               required
+              aria-invalid={!!confirmError || undefined}
+              aria-describedby={confirmError ? "au-confirm-error" : undefined}
             />
+            {confirmError && (
+              <p className="au-name-error" id="au-confirm-error" role="alert">
+                {confirmError}
+              </p>
+            )}
             <label className="au-check">
               <input type="checkbox" name="acceptTerms" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
               <span>

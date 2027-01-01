@@ -98,6 +98,7 @@ tr:has(.gx-towel) { min-height: 44px; }
   --gx-text: #0b1324;
   --gx-text-2: #334155;
   --gx-muted: #5b6b80;
+  --gx-placeholder: #5b6b80;
   --gx-accent: #0d9f74;
   --gx-accent-2: #3b6cf6;
   --gx-accent-3: #8b5cf6;
@@ -143,6 +144,8 @@ html[data-theme="dark"] .gx-layer,
   --gx-text: #ecf5ef;
   --gx-text-2: #c4d6cb;
   --gx-muted: #8daa99;
+  /* Placeholder text on dark fields: at least 4.5:1, including the browser's default fade. */
+  --gx-placeholder: #b7cfc3;
   --gx-accent: #5fe3a9;
   --gx-accent-2: #43c6c0;
   --gx-accent-3: #d8b866;
@@ -423,7 +426,14 @@ html[data-theme="dark"] .gx-layer,
   font: inherit;
   font-size: 0.92rem;
 }
-.gx-search input::placeholder { color: var(--gx-muted); }
+.gx-search input::placeholder { color: var(--gx-placeholder, var(--gx-muted)); opacity: 1; }
+.gx-shell ::placeholder,
+.gx-drawer ::placeholder,
+.gx-layer ::placeholder,
+html[data-theme="dark"] ::placeholder {
+  color: var(--gx-placeholder, var(--gx-muted));
+  opacity: 1;
+}
 .gx-search input:focus-visible { outline: none; }
 .gx-search input::-webkit-search-cancel-button { filter: grayscale(1); opacity: 0.6; }
 .gx-kbd {

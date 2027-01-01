@@ -338,8 +338,8 @@
   background-position: right 14px center;
 }
 .au-page :is(.au-field, .ld-field) :is(input, select)::placeholder {
-  color: var(--gx-muted);
-  opacity: 0.75;
+  color: var(--gx-placeholder, var(--gx-muted));
+  opacity: 1;
 }
 .au-page :is(.au-field, .ld-field) :is(input, select):focus,
 .au-page .roles select:focus {
