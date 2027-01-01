@@ -18,10 +18,12 @@ export default function CameraGrid({
   alarmIds,
   modeStates,
   canManage,
+  alertControls,
   onOpen,
   onSettings,
   onHistory,
   onRetryMode,
+  onCameraPause,
   paused = false,
 }: {
   barnId: string;
@@ -29,10 +31,12 @@ export default function CameraGrid({
   alarmIds: Set<string>;
   modeStates: Record<string, CameraModeState>;
   canManage: boolean;
+  alertControls: boolean;
   onOpen: (cameraId: string) => void;
   onSettings: (cameraId: string) => void;
   onHistory: (cameraId: string) => void;
   onRetryMode: (cameraId: string) => void;
+  onCameraPause: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
   paused?: boolean;
 }) {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
@@ -65,7 +69,13 @@ export default function CameraGrid({
       return current;
     });
   }, []);
-  const liveIds = paused || thumbnails ? [] : visibleIds.slice(0, LIVE_TILE_CAP);
+  const foalingIds = visible
+    .filter((camera) => {
+      const mode = modeStates[camera.id];
+      return mode?.status === "ready" && mode.mode === "foaling";
+    })
+    .map((camera) => camera.id);
+  const liveIds = paused || thumbnails ? [] : [...new Set([...foalingIds, ...visibleIds])].slice(0, LIVE_TILE_CAP);
 
   return (
     <section className="bw-grid-wrap" aria-label="Barn cameras">
@@ -109,11 +119,13 @@ export default function CameraGrid({
             canStream={liveIds.includes(camera.id)}
             modeState={modeStates[camera.id] ?? { status: "loading" }}
             canManage={canManage}
+            alertControls={alertControls}
             onOpen={() => onOpen(camera.id)}
             onSettings={() => onSettings(camera.id)}
             onHistory={() => onHistory(camera.id)}
             onRetryMode={() => onRetryMode(camera.id)}
             onVisibleChange={onVisibleChange}
+            onCameraPause={onCameraPause}
           />
         ))}
       </div>

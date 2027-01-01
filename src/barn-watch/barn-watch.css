@@ -5,7 +5,16 @@
   min-width: 0;
   max-width: 100%;
   overflow-x: hidden;
-  padding-bottom: calc(var(--gx-tabbar-space, 0px) + 72px);
+  padding-bottom: calc(var(--gx-tabbar-space, 86px) + 72px);
+}
+
+@media (max-width: 899px) {
+  .bw-page > .bw-head { order: 1; }
+  .bw-page > .bw-tabs { order: 2; }
+  .bw-page > [role="tabpanel"],
+  .bw-page > .bw-empty,
+  .bw-page > .bw-error { order: 3; }
+  .bw-page > .bw-alerts-stack { order: 4; }
 }
 
 .bw-head h1 {
@@ -131,6 +140,10 @@
 
 .bw-badge.is-reconnect {
   color: var(--gx-warn);
+}
+
+.bw-badge.is-idle {
+  color: var(--gx-text-2);
 }
 
 .bw-watch {
@@ -447,6 +460,36 @@
   gap: 10px;
 }
 
+.bw-alarm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bw-alarm-toggle {
+  flex: 1 1 140px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--gx-danger);
+  color: var(--gx-accent-ink);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bw-alarm-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 40vh;
+  overflow: auto;
+  min-width: 0;
+}
+
 .bw-alarm {
   display: flex;
   flex-direction: column;
@@ -492,6 +535,172 @@
 .bw-alarm.is-acked h2,
 .bw-alarm.is-acked p {
   color: var(--gx-text);
+}
+
+.bw-alert-feedback {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  font-weight: 700;
+}
+
+.bw-alert-clear {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bw-alert-actions,
+.bw-pause-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bw-alert-btn,
+.bw-pause-btn {
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bw-alert-btn {
+  width: 100%;
+  border: 0;
+  background: var(--gx-accent-ink);
+  color: var(--gx-danger);
+}
+
+.bw-alert-btn.is-real {
+  min-height: 56px;
+  font-size: 1.15rem;
+}
+
+.bw-alert-btn.is-clean,
+.bw-alert-btn.is-normal,
+.bw-alert-btn.is-quiet,
+.bw-alert-btn.is-default {
+  background: color-mix(in srgb, var(--gx-accent-ink) 88%, transparent);
+}
+
+.bw-alert-actions.is-critical .bw-alert-btn.is-clean {
+  min-height: 48px;
+  font-size: 0.98rem;
+  font-weight: 750;
+}
+
+.bw-alert-pick-lead {
+  margin: 0;
+  font-weight: 700;
+}
+
+.bw-pause-picks {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.bw-pause-picks .bw-alert-btn,
+.bw-pause-picks .bw-btn-quiet {
+  flex: 1 1 88px;
+  min-height: 48px;
+}
+
+.bw-pause-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gx-field-strong);
+  border: 1px solid var(--gx-border-strong);
+  color: var(--gx-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.bw-pause-strip span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bw-pause-strip .bw-btn-quiet {
+  width: 100%;
+}
+
+.bw-pause-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bw-pause-btn {
+  min-height: 44px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-solid);
+  color: var(--gx-text);
+  font-size: 0.92rem;
+}
+
+.bw-quiet-reason {
+  color: var(--gx-text-2);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.bw-history .bw-alert-actions .bw-alert-btn {
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+}
+
+.bw-history .bw-alert-btn.is-clean,
+.bw-history .bw-alert-btn.is-normal,
+.bw-history .bw-alert-btn.is-quiet {
+  background: transparent;
+  color: var(--gx-text);
+  border: 1px solid var(--gx-border-strong);
+}
+
+.bw-alarm .bw-alert-feedback,
+.bw-alarm .bw-error-text {
+  color: inherit;
+}
+
+@media (max-width: 420px) {
+  .bw-alarm {
+    padding: 12px;
+    gap: 6px;
+  }
+
+  .bw-alert-btn,
+  .bw-alarm-ack {
+    min-height: 48px;
+    font-size: 1rem;
+  }
+
+  .bw-alert-btn.is-real {
+    min-height: 52px;
+  }
+}
+
+@media (min-width: 720px) {
+  .bw-alert-actions:not(.is-critical) {
+    flex-direction: row;
+  }
+
+  .bw-alert-actions:not(.is-critical) .bw-alert-btn {
+    flex: 1 1 0;
+  }
 }
 
 .bw-grid-wrap {

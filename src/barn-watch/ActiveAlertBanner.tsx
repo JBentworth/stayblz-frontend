@@ -1,20 +1,39 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
-import { ackWatchEvent, listWatchEvents } from "./api";
-import type { WatchEvent } from "./types";
+import AlertActionButtons from "./AlertActionButtons";
+import { ackWatchEvent, clearWatchAlerts, listWatchEvents, sendAlertAction } from "./api";
+import {
+  actionFeedback,
+  alertControlErrorMessage,
+  alertGroupLabel,
+  alarmsBarLabel,
+  clearAllCopy,
+  duringCleaningPause,
+  eventHeading,
+  eventTypeLabel,
+  groupActiveAlerts,
+  rollupCopy,
+} from "./alertCopy";
+import type { PauseMinutes, WatchEvent } from "./types";
 
 export default function ActiveAlertBanner({
   barnId,
+  alertControls,
   onEvents,
+  onCameraPause,
 }: {
   barnId: string;
+  alertControls: boolean;
   onEvents?: (events: WatchEvent[]) => void;
+  onCameraPause?: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
 }) {
   const { user } = useAuth();
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,49 +55,183 @@ export default function ActiveAlertBanner({
   }, [barnId, onEvents]);
 
   const active = events.filter((row) => !row.acknowledged);
-  const acked = events.filter((row) => row.acknowledged);
-  if (!active.length && !acked.length) return null;
+  const grouped = groupActiveAlerts(events);
+  if (!active.length && !feedback) return null;
 
-  const ack = async (event: WatchEvent) => {
-    setBusy(event.id);
+  const applyRows = (next: WatchEvent[]) => {
+    setEvents(next);
+    onEvents?.(next);
+  };
+
+  const markAcked = (ids: Set<string>, extra?: Partial<WatchEvent>) => {
+    const who = user?.displayName || "You";
+    applyRows(
+      events.map((row) => (ids.has(row.id) ? { ...row, acknowledged: true, acknowledgedBy: who, ...extra } : row)),
+    );
+  };
+
+  const ackMany = async (rows: WatchEvent[], busyKey: string) => {
+    setBusy(busyKey);
     setError("");
     try {
-      const next = await ackWatchEvent(barnId, event.id);
-      const who = user?.displayName || "You";
-      setEvents((rows) =>
-        rows.map((row) =>
-          row.id === event.id
-            ? { ...row, acknowledged: next?.acknowledged !== false, acknowledgedBy: who }
-            : row,
-        ),
-      );
+      for (const event of rows) await ackWatchEvent(barnId, event.id);
+      markAcked(new Set(rows.map((row) => row.id)));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "The alarm could not be acknowledged.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alarm could not be acknowledged.");
     } finally {
       setBusy("");
     }
   };
 
+  const actMany = async (
+    rows: WatchEvent[],
+    action: "cleaning" | "normal" | "real",
+    pauseMinutes: PauseMinutes | undefined,
+    busyKey: string,
+  ) => {
+    setBusy(busyKey);
+    setError("");
+    try {
+      let last = null as Awaited<ReturnType<typeof sendAlertAction>> | null;
+      for (const event of rows) last = await sendAlertAction(barnId, event.id, action, pauseMinutes);
+      const who = user?.displayName || "You";
+      const ids = new Set(rows.map((row) => row.id));
+      applyRows(
+        events.map((row) =>
+          ids.has(row.id)
+            ? {
+                ...row,
+                acknowledged: last?.acknowledged !== false,
+                acknowledgedBy: who,
+                action,
+                actionBy: last?.actionBy ?? "",
+                actionAt: last?.actionAt ?? "",
+              }
+            : row,
+        ),
+      );
+      if (last && rows[0]) setFeedback(actionFeedback(action, rows[0], last));
+      if (action === "cleaning" && rows[0]?.cameraId) onCameraPause?.(rows[0].cameraId, last?.pausedUntil ?? null, last?.pausedBy ?? null);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const clearAll = async (cameraId?: string) => {
+    setBusy(cameraId ? `clear-${cameraId}` : "clear-all");
+    setError("");
+    try {
+      const saved = await clearWatchAlerts(barnId, cameraId);
+      markAcked(new Set(saved.cleared), { action: "clear_all" });
+      setFeedback(clearAllCopy(saved.cleared.length, saved.skippedCritical.length));
+    } catch (caught) {
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "Alerts could not be cleared.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const camerasWithActive = [...new Set(active.map((row) => row.cameraId).filter(Boolean))];
+
   return (
-    <div className="bw-alerts-stack">
-      {active.map((event) => (
-        <section key={event.id} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${event.id}`}>
-          <p className="bw-alarm-kicker">Foaling alarm</p>
-          <h2 id={`bw-alarm-${event.id}`}>{event.message}</h2>
-          {event.cameraName ? <p>{event.cameraName}</p> : null}
-          {error ? <p>{error}</p> : null}
-          <button type="button" className="bw-alarm-ack" disabled={busy === event.id} onClick={() => void ack(event)}>
-            {busy === event.id ? "Saving…" : "I've got it"}
+    <div className="bw-alerts-stack" data-testid="barn-watch-alarms">
+      {feedback ? (
+        <p className="bw-alert-feedback" role="status">
+          {feedback}
+        </p>
+      ) : null}
+      {active.length ? (
+        <div className="bw-alarm-bar">
+          <button
+            type="button"
+            className="bw-alarm-toggle"
+            aria-expanded={open}
+            aria-controls="bw-alarm-panel"
+            onClick={() => setOpen((value) => !value)}
+          >
+            {alarmsBarLabel(active.length)}
           </button>
-        </section>
-      ))}
-      {acked.map((event) => (
-        <section key={event.id} className="bw-alarm is-acked" role="status">
-          <p className="bw-alarm-kicker">Acknowledged</p>
-          <h2>{event.message}</h2>
-          <p>{event.acknowledgedBy ? `${event.acknowledgedBy} has it.` : "Someone on the barn team has it."}</p>
-        </section>
-      ))}
+          {alertControls ? (
+            <button
+              type="button"
+              className="bw-btn-quiet"
+              disabled={!!busy}
+              aria-label="Clear all non-serious alerts"
+              onClick={() => void clearAll()}
+            >
+              {busy === "clear-all" ? "Clearing…" : "Clear all"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {open && active.length ? (
+        <div className="bw-alarm-panel" id="bw-alarm-panel">
+          {alertControls && camerasWithActive.length > 1
+            ? camerasWithActive.map((cameraId) => {
+                const name = active.find((row) => row.cameraId === cameraId)?.cameraName || "this camera";
+                return (
+                  <button
+                    key={cameraId}
+                    type="button"
+                    className="bw-btn-quiet"
+                    disabled={!!busy}
+                    aria-label={`Clear all non-serious alerts for ${name}`}
+                    onClick={() => void clearAll(cameraId)}
+                  >
+                    {busy === `clear-${cameraId}` ? "Clearing…" : `Clear all · ${name}`}
+                  </button>
+                );
+              })
+            : null}
+          {error ? <p className="bw-error-text">{error}</p> : null}
+          {grouped.critical.map((event) => (
+            <section key={event.id} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${event.id}`}>
+              <p className="bw-alarm-kicker">{eventTypeLabel(event.type)}</p>
+              <h2 id={`bw-alarm-${event.id}`}>{eventHeading(event)}</h2>
+              {alertControls ? (
+                <AlertActionButtons
+                  event={event}
+                  busy={busy === event.id}
+                  onAction={(action, minutes) => void actMany([event], action, minutes, event.id)}
+                />
+              ) : (
+                <button type="button" className="bw-alarm-ack" disabled={busy === event.id} onClick={() => void ackMany([event], event.id)}>
+                  {busy === event.id ? "Saving…" : "I've got it"}
+                </button>
+              )}
+            </section>
+          ))}
+          {grouped.groups.map((group) => {
+            const lead = group.events[0]!;
+            const label = alertGroupLabel(group);
+            return (
+              <section key={group.key} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${group.key}`}>
+                <p className="bw-alarm-kicker">{eventTypeLabel(group.type)}</p>
+                <h2 id={`bw-alarm-${group.key}`}>{duringCleaningPause(lead) ? `${label} · during cleaning pause` : label}</h2>
+                {rollupCopy(lead) ? <p className="bw-alarm-rollup">{rollupCopy(lead)}</p> : null}
+                {alertControls ? (
+                  <AlertActionButtons
+                    event={lead}
+                    busy={busy === group.key}
+                    onAction={(action, minutes) => void actMany(group.events, action, minutes, group.key)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="bw-alarm-ack"
+                    disabled={busy === group.key}
+                    onClick={() => void ackMany(group.events, group.key)}
+                  >
+                    {busy === group.key ? "Saving…" : "I've got it"}
+                  </button>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

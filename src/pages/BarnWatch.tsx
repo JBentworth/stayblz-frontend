@@ -10,7 +10,7 @@ import FullscreenWatch from "../barn-watch/FullscreenWatch";
 import SetupBarnWatch from "../barn-watch/SetupBarnWatch";
 import WatchAlertsPanel from "../barn-watch/WatchAlertsPanel";
 import WhoCanWatch from "../barn-watch/WhoCanWatch";
-import { getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
+import { barnWatchAlertControlsAvailable, getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
 import { alarmCameraIds, camerasForGrid } from "../barn-watch/grid";
 import type { BarnCamera, CameraModeState, WatchEvent } from "../barn-watch/types";
 import { StayblzLoading } from "../components/StartupLoader";
@@ -46,6 +46,10 @@ export default function BarnWatch() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupOffered, setSetupOffered] = useState(false);
   const [tab, setTab] = useState<WatchTab>("cameras");
+  const [alertControls, setAlertControls] = useState(false);
+  const onCameraPause = useCallback((cameraId: string, pausedUntil: string | null, pausedBy: string | null) => {
+    setCameras((rows) => (rows ? rows.map((camera) => (camera.id === cameraId ? { ...camera, pausedUntil, pausedBy } : camera)) : rows));
+  }, []);
 
   useEffect(() => {
     const previous = document.title;
@@ -79,6 +83,23 @@ export default function BarnWatch() {
       });
     return () => controller.abort();
   }, [barnId, barnWatchOn, features.ready, reload]);
+
+  useEffect(() => {
+    const probeId = cameras?.[0]?.id;
+    if (!barnId || !probeId) {
+      setAlertControls(false);
+      return;
+    }
+    const controller = new AbortController();
+    void barnWatchAlertControlsAvailable(barnId, probeId, controller.signal)
+      .then((ok) => {
+        if (!controller.signal.aborted) setAlertControls(ok);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAlertControls(false);
+      });
+    return () => controller.abort();
+  }, [barnId, cameras?.[0]?.id]);
 
   useEffect(() => {
     if (!barnId || !cameras?.length) {
@@ -169,7 +190,9 @@ export default function BarnWatch() {
         ) : null}
       </header>
 
-      {!unavailable && barnId ? <ActiveAlertBanner barnId={barnId} onEvents={onEvents} /> : null}
+      {!unavailable && barnId ? (
+        <ActiveAlertBanner barnId={barnId} alertControls={alertControls} onEvents={onEvents} onCameraPause={onCameraPause} />
+      ) : null}
 
       {unavailable && (
         <section className="gx-glass bw-empty">
@@ -235,7 +258,9 @@ export default function BarnWatch() {
             alarmIds={alarmIds}
             modeStates={modeStates}
             canManage={!!canManage}
+            alertControls={alertControls}
             paused={!!cameraId}
+            onCameraPause={onCameraPause}
             onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
             onSettings={setSettingsId}
             onHistory={setHistoryId}
@@ -289,7 +314,15 @@ export default function BarnWatch() {
       )}
 
       {!unavailable && !error && historyCamera && barnId ? (
-        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} isOwner={!!owner} onClose={() => setHistoryId("")} />
+        <AlertHistory
+          barnId={barnId}
+          camera={historyCamera}
+          canTrain={!!canManage}
+          isOwner={!!owner}
+          alertControls={alertControls}
+          onClose={() => setHistoryId("")}
+          onCameraPause={onCameraPause}
+        />
       ) : null}
 
       {settingsCamera && canManage ? (

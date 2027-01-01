@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { API_BASE, ApiError } from "../api";
-import { listWatchEvents, listWatchTraining, resetWatchTraining, sendWatchFeedback } from "./api";
+import AlertActionButtons from "./AlertActionButtons";
+import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
+import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
 import { formatBarnTime, severityLabel } from "./parse";
 import WatchSheet from "./WatchSheet";
-import type { BarnCamera, FalseAlarmReason, WatchEvent, WatchFeedback } from "./types";
+import type { BarnCamera, FalseAlarmReason, PauseMinutes, WatchEvent, WatchFeedback } from "./types";
 
 const FALSE_ALARM_REASONS: { id: Exclude<FalseAlarmReason, "">; label: string }[] = [
   { id: "chores", label: "Barn chores / turnout / walker" },
@@ -18,18 +20,24 @@ export default function AlertHistory({
   camera,
   canTrain,
   isOwner,
+  alertControls,
   onClose,
+  onCameraPause,
 }: {
   barnId: string;
   camera: BarnCamera;
   canTrain: boolean;
   isOwner: boolean;
+  alertControls: boolean;
   onClose: () => void;
+  onCameraPause?: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
 }) {
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const [learned, setLearned] = useState("");
   const [reasonFor, setReasonFor] = useState("");
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [busy, setBusy] = useState("");
   const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
@@ -68,6 +76,42 @@ export default function AlertHistory({
     }
   };
 
+  const act = async (event: WatchEvent, action: "cleaning" | "normal" | "real", pauseMinutes?: PauseMinutes) => {
+    setBusy(event.id);
+    setError("");
+    try {
+      const saved = await sendAlertAction(barnId, event.id, action, pauseMinutes);
+      setEvents((rows) =>
+        rows.map((row) =>
+          row.id === event.id
+            ? { ...row, acknowledged: saved.acknowledged !== false, action, actionBy: saved.actionBy, actionAt: saved.actionAt }
+            : row,
+        ),
+      );
+      setFeedback(actionFeedback(action, event, saved));
+      if (action === "cleaning") onCameraPause?.(camera.id, saved.pausedUntil, saved.pausedBy);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const clearCamera = async () => {
+    setBusy("clear-all");
+    setError("");
+    try {
+      const saved = await clearWatchAlerts(barnId, camera.id);
+      const cleared = new Set(saved.cleared);
+      setEvents((rows) => rows.map((row) => (cleared.has(row.id) ? { ...row, acknowledged: true, action: "clear_all" } : row)));
+      setFeedback(clearAllCopy(saved.cleared.length, saved.skippedCritical.length));
+    } catch (caught) {
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "Alerts could not be cleared.");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const reset = async () => {
     setResetting(true);
     setError("");
@@ -81,6 +125,8 @@ export default function AlertHistory({
     }
   };
 
+  const openAlerts = events.filter((row) => !row.acknowledged);
+
   return (
     <WatchSheet kicker="Barn Watch" title={`Alert history · ${camera.name}`} onClose={onClose} testId="barn-watch-history">
       <p className="bw-muted">Mark what you see. Only repeated barn-chore false alarms can make restlessness less sensitive, and only in that half hour. Down, up-and-down, and no-video alerts stay the same.</p>
@@ -93,6 +139,22 @@ export default function AlertHistory({
           </button>
         </div>
       ) : null}
+      {alertControls && openAlerts.length ? (
+        <button
+          type="button"
+          className="bw-btn-quiet"
+          disabled={!!busy}
+          aria-label={`Clear all non-serious alerts for ${camera.name}`}
+          onClick={() => void clearCamera()}
+        >
+          {busy === "clear-all" ? "Clearing…" : "Clear all"}
+        </button>
+      ) : null}
+      {feedback ? (
+        <p className="bw-alert-feedback" role="status">
+          {feedback}
+        </p>
+      ) : null}
       {error ? (
         <p className="bw-error-text" role="alert">
           {error}
@@ -103,16 +165,20 @@ export default function AlertHistory({
         {events.map((event) => {
           const shot = event.snapshotPath || event.snapshotUrl;
           const when = formatBarnTime(event.at || event.createdAt, event.timezone);
+          const quiet = suppressedReasonLabel(event.suppressedReason);
+          const grouped = rollupCopy(event);
           return (
             <li key={event.id} className="bw-alert-card">
-              {shot ? <img src={`${API_BASE}${shot}`} alt={`Snapshot for ${event.message}`} /> : <div className="bw-preview">No snapshot</div>}
+              {shot ? <img src={`${API_BASE}${shot}`} alt={`Snapshot for ${eventHeading(event)}`} /> : <div className="bw-preview">No snapshot</div>}
               <div className="bw-alert-copy">
-                <strong>{event.message}</strong>
+                <strong>{eventHeading(event)}</strong>
                 <span className="bw-muted">
                   {when}
                   {when ? " · " : ""}
                   {severityLabel(event.severity)}
                 </span>
+                {grouped ? <span className="bw-muted">{grouped}</span> : null}
+                {quiet ? <span className="bw-quiet-reason">{quiet}</span> : null}
                 {event.clipUrl ? (
                   <a className="bw-btn-quiet" href={event.clipUrl} target="_blank" rel="noreferrer">
                     Open clip
@@ -123,6 +189,9 @@ export default function AlertHistory({
                     {event.feedback === "real" ? "Marked real" : event.feedback === "missed" ? "Marked missed" : "Marked false alarm"}
                     {event.feedbackReason ? ` · ${FALSE_ALARM_REASONS.find((row) => row.id === event.feedbackReason)?.label ?? event.feedbackReason}` : ""}
                   </span>
+                ) : null}
+                {alertControls && !event.acknowledged ? (
+                  <AlertActionButtons event={event} busy={busy === event.id} onAction={(action, minutes) => void act(event, action, minutes)} />
                 ) : null}
                 {canTrain && !event.feedback ? (
                   <div className="bw-actions">
