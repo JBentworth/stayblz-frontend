@@ -336,7 +336,7 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
   cursor: pointer;
 }
 .sd-post { margin: 0; color: var(--gx-text); font-weight: 750; }
-.sd-eq { min-width: 0; border: 1px solid var(--gx-border-strong, var(--gx-line)); border-radius: 14px; overflow: hidden; background: var(--gx-surface-solid, #fff); }
+.sd-eq { min-width: 0; min-height: min-content; flex-shrink: 0; border: 1px solid var(--gx-border-strong, var(--gx-line)); border-radius: 14px; overflow: hidden; background: var(--gx-surface-solid, #fff); }
 .sd-eq-head, .sd-eq-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 46px; gap: 8px; align-items: start; min-width: 0; padding: 6px 8px; border-bottom: 1px solid var(--gx-border-strong, var(--gx-line)); }
 .sd-eq-row:last-child { border-bottom: 0; }
 /* SB-115: no runner has a morning line, so the M/L column is dropped and the horse column takes its space. */
@@ -944,4 +944,54 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
 @media (max-width: 400px) {
   .sd-race-nav-btn { padding: 0 9px; }
   .sd-race-nav-pos { font-size: 0.74rem; padding: 0 2px; }
+}
+
+/* Race detail sheet: keep Form / Predictions / Result / Briefing readable, and on a
+   phone fill the screen as a bottom sheet whose body is the only vertical scroller. */
+.sd-race-modal .sd-detail-head { padding-right: 0; }
+.sd-race-modal .cm-seg[aria-label="Race views"] {
+  display: flex;
+  width: 100%;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.sd-race-modal .cm-seg[aria-label="Race views"] button {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+  color: var(--gx-text-2);
+}
+.sd-race-modal .cm-seg[aria-label="Race views"] button[aria-pressed="true"] {
+  color: var(--gx-text);
+}
+@media (max-width: 560px) {
+  .modal-overlay:has(.sd-race-modal) {
+    align-items: end;
+    justify-items: stretch;
+    padding: max(8px, env(safe-area-inset-top, 0px)) 0 0;
+  }
+  .modal.sd-modal.hp-modal.sd-race-modal {
+    width: 100%;
+    max-width: none;
+    height: min(94dvh, calc(var(--vvh, 100dvh) - max(8px, env(safe-area-inset-top, 0px))));
+    max-height: min(94dvh, calc(var(--vvh, 100dvh) - max(8px, env(safe-area-inset-top, 0px))));
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .sd-race-modal .sd-modal-body {
+    padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+  .sd-race-modal .sd-detail-head { gap: 4px; }
+  .sd-race-modal .sd-detail-head h2 { font-size: 1.25rem; }
+  body:has(.sd-race-modal) .gx-tabbar,
+  body:has(.sd-race-modal) .gx-tabbar-safe,
+  body:has(.sd-race-modal) .gx-shell.has-tabbar::after,
+  body:has(.sd-race-modal) .ai-orb,
+  body:has(.sd-race-modal) .ai-ask,
+  body:has(.sd-race-modal) .ai-orb-bubble {
+    display: none;
+  }
 }

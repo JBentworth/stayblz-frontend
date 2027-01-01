@@ -164,12 +164,12 @@ test("SB-089: the selected tab stays when moving between races, and the modal sc
   await dialog.getByRole("button", { name: "Predictions" }).click();
   await expect(dialog.getByRole("button", { name: "Predictions" })).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => {
-    document.querySelector<HTMLElement>(".modal.sd-modal")!.scrollTop = 200;
+    document.querySelector<HTMLElement>(".modal.sd-modal .sd-modal-body")!.scrollTop = 200;
   });
   await dialog.getByRole("button", { name: "Next race" }).click();
   await expect(dialog.getByRole("heading", { name: "Santa Anita Claiming" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Predictions" })).toHaveAttribute("aria-pressed", "true");
-  expect(await page.evaluate(() => document.querySelector<HTMLElement>(".modal.sd-modal")!.scrollTop)).toBe(0);
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>(".modal.sd-modal .sd-modal-body")!.scrollTop)).toBe(0);
 });
 
 test("SB-089: a slow next race never shows the previous race's runners", async ({ page }) => {

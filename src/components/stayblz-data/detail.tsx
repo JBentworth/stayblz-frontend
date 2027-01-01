@@ -3,6 +3,7 @@ import { ApiError } from "../../api";
 import Modal from "../Modal";
 import { Icon } from "../community/ui";
 import { STAYBLZ_DATA_DETAIL_TIMEOUT_MS } from "./stayblzDataLoad";
+import "./horse-profile.css";
 
 /** Shared by the Stayblz Data tabs: the detail dialog shell and its load/retry state. */
 
@@ -55,6 +56,7 @@ export function DetailShell({
   children,
   toolbar,
   barRef,
+  sheetClass,
 }: {
   label: string;
   onClose: () => void;
@@ -63,9 +65,11 @@ export function DetailShell({
   toolbar?: ReactNode;
   /** SB-089: the sticky close bar, so the race dialog can find its own (portalled) modal to scroll it. */
   barRef?: RefObject<HTMLDivElement>;
+  /** Extra class on the dialog box, e.g. the race sheet phone layout. */
+  sheetClass?: string;
 }) {
   return (
-    <Modal label={label} onClose={onClose} className="sd-modal gx-layer hp-modal">
+    <Modal label={label} onClose={onClose} className={`sd-modal gx-layer hp-modal${sheetClass ? ` ${sheetClass}` : ""}`}>
       <div ref={barRef} className={toolbar ? "modal-close-bar has-toolbar" : "modal-close-bar"}>
         {toolbar}
         <button type="button" className="modal-close" onClick={onClose} aria-label="Close">

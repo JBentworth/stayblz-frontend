@@ -13,7 +13,16 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding-top: 8px;
+}
+/* Flex items with overflow other than visible can shrink to nothing. The runner list
+   uses overflow:hidden for its rounded border, so without this it collapses to a stub
+   and the sheet body never becomes tall enough to scroll. */
+.hp-modal .sd-modal-body > * {
+  flex-shrink: 0;
 }
 .modal-overlay:has(.hp-modal) {
   z-index: 100;

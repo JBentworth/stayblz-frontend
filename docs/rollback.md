@@ -1,3 +1,9 @@
+# Race detail sheet on a phone
+
+Before merge, main was `8598fe25`. After a squash-merge, git revert `<squash-sha>` restores the previous race sheet, where the runner list could shrink and clip on a phone. No schema, flag, or production data change.
+
+Rollback SHA: `8598fe25`.
+
 # Horse watch groups
 
 Before merge, main was `2cb6b4ff`. Watch groups stay hidden unless `/api/features` sends `horseWatchGroups` true. Members create a private group, invite partners, add horses with a target claim price, and comment. Needs backend `cursor/horse-watch-groups-9a5b` and migration `202701090001_horse_watch_groups`.

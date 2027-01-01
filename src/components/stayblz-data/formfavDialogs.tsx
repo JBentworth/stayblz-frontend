@@ -188,7 +188,9 @@ export function RaceDialog({
     onRaceChange?.(next);
     // Show the new race from its header and runners.
     const modal = barRef.current?.closest(".modal");
-    if (modal) modal.scrollTop = 0;
+    const body = modal?.querySelector(".sd-modal-body");
+    if (body instanceof HTMLElement) body.scrollTop = 0;
+    if (modal instanceof HTMLElement) modal.scrollTop = 0;
   };
   const navRef = useRef({ nav, goTo });
   navRef.current = { nav, goTo };
@@ -368,7 +370,7 @@ function RaceDialogBody({
       "—"
     );
   return (
-    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef}>
+    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef} sheetClass="sd-race-modal">
       {nested ? (
         <>
           <button type="button" className="sd-glass-pill" onClick={() => setNested(null)}>
