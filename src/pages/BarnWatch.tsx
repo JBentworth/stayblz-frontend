@@ -280,7 +280,7 @@ export default function BarnWatch() {
       )}
 
       {!unavailable && !error && historyCamera && barnId ? (
-        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} onClose={() => setHistoryId("")} />
+        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} isOwner={!!owner} onClose={() => setHistoryId("")} />
       ) : null}
 
       {settingsCamera && canManage ? (

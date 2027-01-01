@@ -9,6 +9,7 @@ import {
   watchInvitePreviewFrom,
   watchInviteAcceptedFrom,
   watchFeedbackFrom,
+  cameraTrainingFrom,
   watchInvitesFrom,
   discoveredCamerasFrom,
   monitoringFrom,
@@ -27,6 +28,8 @@ import type {
   WatchInviteAccepted,
   WatchFeedback,
   WatchFeedbackResult,
+  FalseAlarmReason,
+  CameraTraining,
   CameraMonitoring,
   DiscoveredCamera,
   MonitorMode,
@@ -214,13 +217,37 @@ export async function sendWatchFeedback(
   eventId: string,
   label: Exclude<WatchFeedback, "">,
   note?: string,
+  reason?: Exclude<FalseAlarmReason, "">,
 ): Promise<WatchFeedbackResult | null> {
   const body = await api.post<unknown>(
     `/api/barns/${encodeURIComponent(barnId)}/watch-events/${encodeURIComponent(eventId)}/feedback`,
-    { label, ...(note ? { note } : {}) },
+    { label, ...(note ? { note } : {}), ...(reason ? { reason } : {}) },
     { headers: barnHeaders(barnId) },
   );
   return watchFeedbackFrom(body);
+}
+
+export async function listWatchTraining(barnId: string, signal?: AbortSignal): Promise<CameraTraining[]> {
+  try {
+    const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-training`, {
+      signal,
+      headers: barnHeaders(barnId),
+      cache: "no-store",
+    });
+    return cameraTrainingFrom(body);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return [];
+    throw error;
+  }
+}
+
+export async function resetWatchTraining(barnId: string, cameraId: string): Promise<CameraTraining | null> {
+  const body = await api.post<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/training/reset`,
+    {},
+    { headers: barnHeaders(barnId) },
+  );
+  return cameraTrainingFrom({ cameras: [body] })[0] ?? null;
 }
 
 export async function requestPairingCode(barnId: string): Promise<PairingCode> {

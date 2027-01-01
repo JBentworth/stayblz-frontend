@@ -7,6 +7,8 @@ import {
   tokenFrom,
   watchAlertsFrom,
   watchEventsFrom,
+  formatBarnTime,
+  severityLabel,
   watchInviteCreatedFrom,
   watchInvitesFrom,
   watchOnCallFrom,
@@ -165,6 +167,11 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   assert.deepEqual(watchOnCallFrom({ userIds: ["b", "a", "b"] }).userIds, ["b", "a"]);
   assert.deepEqual(moveId(["a", "b", "c"], "b", -1), ["b", "a", "c"]);
   assert.equal(watchEventsFrom([{ id: "e1", cameraId: "c1", cameraName: "Foaling stall", type: "foaling", severity: "high", createdAt: "2027-01-01T08:00:00.000Z" }])[0]?.message, "Foaling alarm in Foaling stall");
+  const restless = watchEventsFrom([{ id: "e2", cameraId: "c1", cameraName: "Foaling Stall 1", type: "restless", severity: "warning", at: "2027-01-01T13:12:00.000Z", timezone: "America/Denver", snapshotPath: "/api/barns/b1/watch-events/e2/snapshot.jpg" }])[0];
+  assert.equal(restless?.timezone, "America/Denver");
+  assert.equal(restless?.snapshotPath, "/api/barns/b1/watch-events/e2/snapshot.jpg");
+  assert.equal(formatBarnTime("2027-01-01T13:12:00.000Z", "America/Denver"), "Jan 1, 6:12 AM");
+  assert.equal(severityLabel("warning"), "Warning");
 });
 
 test("hls xhrSetup opens the tokenized proxy URL with a 2-arg call", () => {
