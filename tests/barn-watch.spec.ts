@@ -287,13 +287,12 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByText("Connecting to the camera…")).toHaveCount(0);
   });
 
-  test(`Barn Watch shows the offline state on HLS 502 at ${width}px`, async ({ page }) => {
+  test(`Barn Watch reconnects on HLS 502 at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await mockBarnWatch(page, { hlsStatus: 502 });
     await page.goto(`/workspace/barn-watch/${cameraId}`);
     await expect(page.getByTestId("barn-watch-player")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Camera offline. Check the barn device.")).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByText("Reconnecting…")).toBeVisible({ timeout: 25_000 });
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${ART}/barn-watch-offline-${width}.png`, fullPage: true });
   });

@@ -12,6 +12,7 @@ import {
 } from "../src/appUpdate.ts";
 import {
   activeLazyLoadPending,
+  barnWatchPlaybackOpen,
   beginActiveLazyLoad,
   deployedBuildChanged,
   endActiveLazyLoad,
@@ -77,6 +78,12 @@ function installBrowser(options: { online?: boolean } = {}) {
   Object.defineProperty(globalThis, "fetch", {
     value: async () => {
       throw new Error("offline");
+    },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "performance", {
+    value: {
+      getEntriesByType: () => [],
     },
     configurable: true,
   });
@@ -148,6 +155,19 @@ const sourceWorker = readFileSync(new URL("../public/sw.js", import.meta.url), "
 
 async function flushRecovery() {
   await new Promise((resolve) => setTimeout(resolve, 30));
+}
+
+function confirmMissingChunk() {
+  Object.defineProperty(globalThis, "performance", {
+    value: {
+      getEntriesByType: () => [{ name: "https://stayblz.test/assets/brand-OLD.js", responseStatus: 404 }],
+    },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "fetch", {
+    value: async () => ({ ok: false, status: 404 }),
+    configurable: true,
+  });
 }
 
 test("a stale build reloads once per tab and never loops", async () => {
@@ -238,6 +258,30 @@ test("the production worker stamp changes with the build id", () => {
   assert.equal(first.includes("SUPABASE"), false);
 });
 
+test("a transient chunk miss does not reload when the file is back", async () => {
+  const browser = installBrowser();
+  Object.defineProperty(globalThis, "performance", {
+    value: {
+      getEntriesByType: () => [{ name: "https://stayblz.test/assets/brand-OLD.js", responseStatus: 0 }],
+    },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "fetch", {
+    value: async () => ({ ok: true, status: 200 }),
+    configurable: true,
+  });
+  watchStaleBuild();
+  window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
+  await flushRecovery();
+  assert.equal(browser.reloads(), 0);
+});
+
+test("Barn Watch playback pages are treated as an open camera", () => {
+  assert.equal(barnWatchPlaybackOpen("/workspace/barn-watch"), true);
+  assert.equal(barnWatchPlaybackOpen("/workspace/barn-watch/cccccccc-cccc-4ccc-8ccc-cccccccccccc"), true);
+  assert.equal(barnWatchPlaybackOpen("/dashboard"), false);
+});
+
 test("a newer deployed build is detected without reloading", async () => {
   const browser = installBrowser();
   const deployed = stampServiceWorkerVersion(sourceWorker, "bbbbbbb");
@@ -313,6 +357,7 @@ test("a second background chunk miss still offers Reload after the automatic rec
 
 test("an unhandled stale chunk rejection recovers once", async () => {
   const browser = installBrowser();
+  confirmMissingChunk();
   watchStaleBuild();
   window.dispatchEvent(new Event("unhandledrejection"));
   await flushRecovery();
@@ -328,6 +373,7 @@ test("an unhandled stale chunk rejection recovers once", async () => {
 
 test("vite:preloadError is left uncancelled so the import can reject", async () => {
   const browser = installBrowser();
+  confirmMissingChunk();
   watchStaleBuild();
   const event = new Event("vite:preloadError", { cancelable: true });
   window.dispatchEvent(event);
@@ -338,6 +384,7 @@ test("vite:preloadError is left uncancelled so the import can reject", async () 
 
 test("vite:preloadError during an active lazy page recovers once and does not show the notice", async () => {
   const browser = installBrowser();
+  confirmMissingChunk();
   watchStaleBuild();
   beginActiveLazyLoad();
   assert.equal(activeLazyLoadPending(), true);

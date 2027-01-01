@@ -31,6 +31,16 @@ export function hlsFatalNetworkRecovery(details: string, hasResponse: boolean): 
   return "start-load";
 }
 
+/** A dead go2rtc session or a timed-out level playlist needs a new master, not startLoad(). */
+export function hlsSessionRestart(details: string, status?: number): boolean {
+  if (details === "levelLoadError" || details === "levelLoadTimeOut" || details === "manifestLoadError" || details === "manifestLoadTimeOut") {
+    return true;
+  }
+  return status === 404 || status === 410 || status === 503;
+}
+
+export const BARN_WATCH_STALL_MS = 10_000;
+
 /** Live Barn Watch playback. go2rtc is regular HLS, not LL-HLS, and Starlink needs a few seconds of cushion. */
 export const BARN_WATCH_STARTUP_BUFFER_S = 1.5;
 export const BARN_WATCH_STARTUP_WAIT_MS = 2500;

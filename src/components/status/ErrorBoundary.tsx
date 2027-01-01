@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import StatusPage, { type StatusKind } from "./StatusPage";
 import { hideAppUpdateNotice } from "../../appUpdate";
-import { isStaleBuildError, reloadAppForUpdate, reloadForUpdate } from "../../staleBuild";
+import { isStaleBuildError, recoverFromChunkMiss, reloadAppForUpdate } from "../../staleBuild";
 
 interface Props {
   children: ReactNode;
@@ -33,8 +33,8 @@ export default class ErrorBoundary extends Component<Props, State> {
     console.error("Stayblz page error", error, info.componentStack);
     if (isStaleBuildError(error)) {
       hideAppUpdateNotice();
-      // One automatic recovery fetches the current page file after a release or a dropped first download.
-      reloadForUpdate();
+      // Reload only after the missing file is confirmed, and never interrupt Barn Watch without a notice.
+      void recoverFromChunkMiss();
       return;
     }
     // The first draw of a signed-in page can fail while the shell is still settling.

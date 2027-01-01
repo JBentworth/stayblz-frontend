@@ -6,9 +6,11 @@ import {
   BARN_WATCH_STARTUP_BUFFER_S,
   BARN_WATCH_STARTUP_WAIT_MS,
   bufferedAheadSeconds,
+  BARN_WATCH_STALL_MS,
   hlsAuthConfig,
   hlsFatalNetworkRecovery,
   hlsLivePlaybackConfig,
+  hlsSessionRestart,
 } from "./hlsLoader";
 import { cameraBadge } from "./parse";
 import {
@@ -17,13 +19,12 @@ import {
   hlsPlaybackMode,
   hlsPlaylistPath,
   reconnectDelayMs,
-  shouldGiveUpReconnect,
   tokenNeedsRefresh,
   tokenRefreshDelayMs,
 } from "./playback";
 import type { BarnCamera, StreamQuality } from "./types";
 
-type Phase = "connecting" | "playing" | "offline" | "error";
+type Phase = "connecting" | "playing" | "reconnecting" | "offline" | "error";
 
 export default function CameraPlayer({
   barnId,
@@ -48,7 +49,14 @@ export default function CameraPlayer({
   const [phase, setPhase] = useState<Phase>(camera.status === "offline" ? "offline" : "connecting");
   const [muted, setMuted] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
   const badge = cameraBadge(camera);
+
+  useEffect(() => {
+    const onVisibility = () => setPageVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   const retry = useCallback(() => {
     reconnectsRef.current = 0;
@@ -61,7 +69,7 @@ export default function CameraPlayer({
       setPhase("offline");
       return;
     }
-    if (!active) {
+    if (!active || !pageVisible) {
       setPhase("connecting");
       return;
     }
@@ -74,7 +82,11 @@ export default function CameraPlayer({
     let reconnectTimer = 0;
     let stableTimer = 0;
     let startupTimer = 0;
+    let watchdogTimer = 0;
     let maybeStart: (() => void) | null = null;
+    let lastMediaTime = 0;
+    let lastAdvanceAt = Date.now();
+    let playingNow = false;
     let mediaRecoveries = 0;
     let networkRecoveries = 0;
     let stopped = false;
@@ -88,19 +100,10 @@ export default function CameraPlayer({
     };
     let currentPlaylist = "";
 
-    const showOffline = () => {
-      if (stopped) return;
-      setPhase("offline");
-    };
-
-    const scheduleReconnect = (keepOffline = false) => {
+    const scheduleReconnect = () => {
       if (stopped) return;
       reconnectsRef.current += 1;
-      if (shouldGiveUpReconnect(reconnectsRef.current)) {
-        showOffline();
-        return;
-      }
-      if (!keepOffline) setPhase("connecting");
+      setPhase("reconnecting");
       reconnectTimer = window.setTimeout(() => {
         if (!stopped) setAttempt((n) => n + 1);
       }, reconnectDelayMs(reconnectsRef.current));
@@ -134,6 +137,9 @@ export default function CameraPlayer({
     };
 
     const onPlaying = () => {
+      playingNow = true;
+      lastMediaTime = element.currentTime;
+      lastAdvanceAt = Date.now();
       setPhase("playing");
       window.clearTimeout(stableTimer);
       stableTimer = window.setTimeout(() => {
@@ -142,11 +148,19 @@ export default function CameraPlayer({
         networkRecoveries = 0;
       }, 8000);
     };
+    const restartFromMaster = () => {
+      playingNow = false;
+      setPhase("reconnecting");
+      hls?.destroy();
+      hls = null;
+      scheduleReconnect();
+    };
     const onNativeError = () => scheduleReconnect();
     element.addEventListener("playing", onPlaying);
 
     (async () => {
       if (reconnectsRef.current === 0) setPhase("connecting");
+      else setPhase("reconnecting");
       let issued;
       if (tokenRef.current && !tokenNeedsRefresh(expiresAtRef.current)) {
         issued = { token: tokenRef.current, expiresAt: expiresAtRef.current, playbackPath: "" };
@@ -202,11 +216,17 @@ export default function CameraPlayer({
           void refreshToken();
           return;
         }
+        const details = String(data.details ?? "");
+        if (data.fatal && hlsSessionRestart(details, status)) {
+          restartFromMaster();
+          return;
+        }
         const gateway = status === 502 || status === 503 || status === 504;
         if (data.fatal && data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR && hls && !gateway) {
           networkRecoveries += 1;
           if (networkRecoveries <= 3) {
-            if (hlsFatalNetworkRecovery(String(data.details ?? ""), Boolean(data.response)) === "reload-source" && currentPlaylist) {
+            if (hlsFatalNetworkRecovery(details, Boolean(data.response)) === "reload-source" && currentPlaylist) {
+              setPhase("reconnecting");
               hls.loadSource(currentPlaylist);
               return;
             }
@@ -220,10 +240,7 @@ export default function CameraPlayer({
           return;
         }
         if (!data.fatal && !gateway) return;
-        hls?.destroy();
-        hls = null;
-        showOffline();
-        scheduleReconnect(true);
+        restartFromMaster();
       });
       hls.loadSource(url);
       hls.attachMedia(element);
@@ -239,6 +256,15 @@ export default function CameraPlayer({
       hls.on(HlsPlayer.Events.FRAG_BUFFERED, maybeStart);
       element.addEventListener("progress", maybeStart);
       startupTimer = window.setTimeout(startPlayback, BARN_WATCH_STARTUP_WAIT_MS);
+      watchdogTimer = window.setInterval(() => {
+        if (stopped || !playingNow) return;
+        if (element.currentTime > lastMediaTime + 0.05) {
+          lastMediaTime = element.currentTime;
+          lastAdvanceAt = Date.now();
+          return;
+        }
+        if (Date.now() - lastAdvanceAt >= BARN_WATCH_STALL_MS) restartFromMaster();
+      }, 1000);
     })().catch((error) => {
       console.warn("[barn-watch] start failed", error);
       if (!stopped) scheduleReconnect();
@@ -251,6 +277,7 @@ export default function CameraPlayer({
       window.clearTimeout(reconnectTimer);
       window.clearTimeout(stableTimer);
       window.clearTimeout(startupTimer);
+      window.clearInterval(watchdogTimer);
       element.removeEventListener("playing", onPlaying);
       element.removeEventListener("error", onNativeError);
       if (maybeStart) element.removeEventListener("progress", maybeStart);
@@ -258,7 +285,7 @@ export default function CameraPlayer({
       element.removeAttribute("src");
       element.load();
     };
-  }, [active, attempt, barnId, camera.hasMain, camera.id, camera.mainPlaybackPath, camera.playbackPath, camera.status, quality]);
+  }, [active, attempt, barnId, camera.hasMain, camera.id, camera.mainPlaybackPath, camera.playbackPath, camera.status, pageVisible, quality]);
 
   const unmute = () => {
     const element = video.current;
@@ -302,9 +329,9 @@ export default function CameraPlayer({
           }}
           onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
         />
-        {phase === "connecting" && (
+        {(phase === "connecting" || phase === "reconnecting") && (
           <div className="bw-overlay" role="status">
-            Connecting to the camera…
+            {phase === "reconnecting" ? "Reconnecting…" : "Connecting to the camera…"}
           </div>
         )}
         {phase === "offline" && (
