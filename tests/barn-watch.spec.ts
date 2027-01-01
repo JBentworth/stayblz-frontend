@@ -464,6 +464,9 @@ for (const width of [390, 1440] as const) {
     await page.goto("/workspace/barn-watch");
     await expect(page.getByTestId("barn-watch-setup")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("heading", { name: "Get the gear" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "I need to buy cameras" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "I already have cameras" })).toBeVisible();
+    await page.getByRole("button", { name: "I need to buy cameras" }).click();
     await expect(page.locator('a[href*="amazon.com/dp/B07K74GWX5"]')).toBeVisible();
     await expect(page.getByTestId("barn-watch-kit-box")).toBeVisible();
     await expect(page.getByTestId("barn-watch-kit-box").getByText("Barn box", { exact: true })).toBeVisible();
@@ -543,6 +546,7 @@ for (const width of [390, 1440] as const) {
     const setup = page.getByTestId("barn-watch-setup");
     await expect(setup).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("heading", { name: "Who can watch" })).toHaveCount(0);
+    await setup.getByRole("button", { name: "I need to buy cameras" }).click();
     await expect(setup.getByTestId("barn-watch-kit-box")).toBeVisible();
     await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Next" }));
     await setup.getByRole("button", { name: "Next" }).click();
@@ -561,6 +565,38 @@ for (const width of [390, 1440] as const) {
     await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Done" }));
     await setup.getByRole("button", { name: "Close", exact: true }).click();
     await expect(setup).toHaveCount(0);
+    await noHorizontalOverflow(page);
+  });
+}
+
+for (const width of [390, 1440] as const) {
+  test(`Set up Barn Watch lets owners list cameras they already have at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const posts: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST") posts.push(new URL(request.url()).pathname);
+    });
+    await mockBarnWatch(page, { empty: true });
+    await page.goto("/workspace/barn-watch");
+    const setup = page.getByTestId("barn-watch-setup");
+    await expect(setup).toBeVisible({ timeout: 20_000 });
+    await setup.getByRole("button", { name: "I already have cameras" }).click();
+    await expect(setup.getByTestId("barn-watch-setup-have")).toBeVisible();
+    await expect(setup.getByTestId("barn-watch-kit-box")).toHaveCount(0);
+    await expect(setup.getByText("Stayblz will connect them. They appear on the Cameras tab once connected.")).toBeVisible();
+    await setup.getByLabel("How many cameras?").fill("2");
+    await setup.getByLabel("Brand or model (optional)").fill("Reolink RLC-810A");
+    await setup.getByLabel("Camera 1 name").fill("Foaling Stall 2");
+    await setup.getByLabel("Camera 2 name").fill("Aisle");
+    await page.screenshot({ path: `${ART}/barn-watch-setup-have-${width}.png` });
+    await setup.getByRole("button", { name: "Submit" }).click();
+    await expect(setup.getByTestId("barn-watch-setup-have-done")).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-setup-have-done-${width}.png` });
+    await expect(setup.getByText(/Send this camera list to Stayblz support/)).toBeVisible();
+    await expect(setup.getByText("Foaling Stall 2")).toBeVisible();
+    await expect(setup.getByText("Aisle")).toBeVisible();
+    await expect(setup.getByRole("button", { name: "Done" })).toBeVisible();
+    expect(posts.filter((path) => /camera-request|camera_request|existing-cameras/.test(path))).toEqual([]);
     await noHorizontalOverflow(page);
   });
 }

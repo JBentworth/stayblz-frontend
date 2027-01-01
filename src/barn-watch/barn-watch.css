@@ -1062,3 +1062,56 @@
   justify-content: center;
   text-decoration: none;
 }
+
+.bw-setup-choice {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.bw-setup-choice .bw-btn-quiet {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+
+@media (min-width: 720px) {
+  .bw-setup-choice {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.bw-have-form {
+  display: grid;
+  gap: 10px;
+}
+
+.bw-have-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--gx-text-2);
+  font-size: 0.88rem;
+}
+
+.bw-have-form input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.bw-have-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--gx-text);
+}
+
+.bw-have-form a {
+  color: var(--gx-accent-text);
+}
