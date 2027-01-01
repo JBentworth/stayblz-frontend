@@ -62,6 +62,13 @@ export function tokenRefreshDelayMs(expiresAt: string, now = Date.now(), skewMs 
   return Math.max(TOKEN_REFRESH_MIN_MS, expires - now - skewMs);
 }
 
+/** True when the playback token is inside the refresh window or already expired. */
+export function tokenNeedsRefresh(expiresAt: string, now = Date.now(), skewMs = TOKEN_REFRESH_SKEW_MS): boolean {
+  const expires = Date.parse(expiresAt);
+  if (!Number.isFinite(expires)) return true;
+  return expires - now <= skewMs;
+}
+
 export const RECONNECT_BASE_MS = 1_000;
 export const RECONNECT_MAX_MS = 15_000;
 export const RECONNECT_LIMIT = 4;

@@ -10,6 +10,7 @@ import {
   hlsPlaylistPath,
   reconnectDelayMs,
   shouldGiveUpReconnect,
+  tokenNeedsRefresh,
   tokenRefreshDelayMs,
 } from "./playback";
 import type { BarnCamera, StreamQuality } from "./types";
@@ -34,6 +35,7 @@ export default function CameraPlayer({
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tokenRef = useRef("");
+  const expiresAtRef = useRef("");
   const reconnectsRef = useRef(0);
   const [phase, setPhase] = useState<Phase>(camera.status === "offline" ? "offline" : "connecting");
   const [muted, setMuted] = useState(true);
@@ -65,7 +67,7 @@ export default function CameraPlayer({
     let stableTimer = 0;
     let mediaRecoveries = 0;
     let stopped = false;
-    tokenRef.current = "";
+    if (!tokenRef.current) expiresAtRef.current = "";
 
     const playlistUrl = (token: string, tokenPath = "") => {
       const given = quality === "main" ? camera.mainPlaybackPath : camera.playbackPath || tokenPath;
@@ -104,6 +106,7 @@ export default function CameraPlayer({
         const next = await requestCameraToken(barnId, camera.id, controller.signal);
         if (stopped) return;
         tokenRef.current = next.token;
+        expiresAtRef.current = next.expiresAt;
         armRefresh(next.expiresAt);
         const url = playlistUrl(next.token, next.playbackPath);
         currentPlaylist = url;
@@ -132,14 +135,19 @@ export default function CameraPlayer({
     (async () => {
       if (reconnectsRef.current === 0) setPhase("connecting");
       let issued;
-      try {
-        issued = await requestCameraToken(barnId, camera.id, controller.signal);
-      } catch {
-        if (!controller.signal.aborted) scheduleReconnect();
-        return;
+      if (tokenRef.current && !tokenNeedsRefresh(expiresAtRef.current)) {
+        issued = { token: tokenRef.current, expiresAt: expiresAtRef.current, playbackPath: "" };
+      } else {
+        try {
+          issued = await requestCameraToken(barnId, camera.id, controller.signal);
+        } catch {
+          if (!controller.signal.aborted) scheduleReconnect();
+          return;
+        }
       }
       if (stopped) return;
       tokenRef.current = issued.token;
+      expiresAtRef.current = issued.expiresAt;
       armRefresh(issued.expiresAt);
       const url = playlistUrl(issued.token, issued.playbackPath);
       currentPlaylist = url;
@@ -157,24 +165,32 @@ export default function CameraPlayer({
         setPhase("error");
         return;
       }
+      const retryPolicy = {
+        default: {
+          maxTimeToFirstByteMs: 8000,
+          maxLoadTimeMs: 10000,
+          timeoutRetry: { maxNumRetry: 4, retryDelayMs: 250, maxRetryDelayMs: 1000 },
+          errorRetry: { maxNumRetry: 8, retryDelayMs: 250, maxRetryDelayMs: 1000 },
+        },
+      };
       hls = new HlsPlayer({
         enableWorker: false,
         lowLatencyMode: true,
-        manifestLoadPolicy: {
-          default: {
-            maxTimeToFirstByteMs: 8000,
-            maxLoadTimeMs: 8000,
-            timeoutRetry: { maxNumRetry: 1, retryDelayMs: 400, maxRetryDelayMs: 800 },
-            errorRetry: { maxNumRetry: 1, retryDelayMs: 400, maxRetryDelayMs: 800 },
-          },
-        },
+        manifestLoadPolicy: retryPolicy,
+        playlistLoadPolicy: retryPolicy,
+        fragLoadPolicy: retryPolicy,
+        keyLoadPolicy: retryPolicy,
         ...hlsAuthConfig(() => tokenRef.current, window.location.origin, () => currentPlaylist),
       });
       hls.on(HlsPlayer.Events.ERROR, (_event, data) => {
         if (stopped) return;
         const status = data.response?.code;
-        if (status === 401 || status === 403) {
+        if ((status === 401 || status === 403) && tokenNeedsRefresh(expiresAtRef.current)) {
           void refreshToken();
+          return;
+        }
+        if (data.fatal && data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR && hls) {
+          hls.startLoad();
           return;
         }
         if (data.fatal && data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && hls && mediaRecoveries < 2) {
