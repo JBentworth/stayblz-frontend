@@ -197,6 +197,7 @@ export default function StableBilling() {
   const newInvoice = pathname.startsWith("/workspace/billing/invoices/new");
   const clientDetail = /^\/workspace\/billing\/clients\/.+/.test(pathname);
   const compactHead = invoiceDetail || newInvoice || clientDetail;
+  const horseProfit = pathname.startsWith("/workspace/billing/pnl");
   const hideHeaderActions =
     pathname === "/workspace/billing" ||
     pathname === "/workspace/billing/" ||
@@ -228,6 +229,11 @@ export default function StableBilling() {
           </div>
         ) : !hideHeaderActions ? (
           <div className="bl-head-actions">
+            {horseProfit && flags.barnAssistant ? (
+              <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
+                Ask Anna
+              </button>
+            ) : null}
             <Link className="btn btn-quiet" to="/workspace/billing/charges">
               Add charges
             </Link>
@@ -238,7 +244,7 @@ export default function StableBilling() {
         ) : null}
       </header>
       <SectionNav label="Billing sections" links={sections} />
-      {flags.barnAssistant && !compactHead && pathname !== "/workspace/billing" && pathname !== "/workspace/billing/" && pathname !== "/workspace/billing/invoices" ? (
+      {flags.barnAssistant && !compactHead && !horseProfit && pathname !== "/workspace/billing" && pathname !== "/workspace/billing/" && pathname !== "/workspace/billing/invoices" ? (
         <div className="anna-help">
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna

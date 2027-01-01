@@ -8,7 +8,7 @@ import PaymentsNotice from "./PaymentsNotice";
 import { useStableBilling, type Client, type StableOverviewData } from "./stableBillingApi";
 import { followUpHref, followUpRows, isBrandNewBarn, needsFirstInvoice } from "./barnOfficeHome";
 import { bounds, dayOf, inSpan, isoDate, monthKeys, priorBounds, utahToday, type PeriodId } from "./financeMath";
-import { collectedInclFeeLabel, paymentNetCents, sumCardFees, sumNetPaid } from "./collectedTotals";
+import { collectedInclFeeLabel, paymentNetCents, sumCardFees, sumCharged, sumNetPaid } from "./collectedTotals";
 import "./finance.css";
 
 const PERIODS: { id: PeriodId; label: string }[] = [
@@ -93,7 +93,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
   const paidNow = sumNetPaid(payments, span.from, span.to, dayOf, inSpan);
   const paidBefore = prior && payments ? sumNetPaid(payments, prior.from, prior.to, dayOf, inSpan) : null;
   const cardFeesNow = sumCardFees(payments, span.from, span.to, dayOf, inSpan);
-  const chargedNow = paidNow + cardFeesNow;
+  const chargedNow = sumCharged(payments, span.from, span.to, dayOf, inSpan);
   const bankNow = bankTxns ? cashFlow(bankTxns, span.from, span.to) : null;
   const bankBefore = prior && bankTxns ? cashFlow(bankTxns, prior.from, prior.to) : null;
   const income = bankNow && bankNow.seen ? bankNow.inflow : paidNow;

@@ -15,7 +15,7 @@ import Modal from "./Modal";
 import { parseStatus as parseClaimStatus } from "../claim-game/parse";
 import { useWorkspace } from "../workspace";
 import ContextSwitcher from "./ContextSwitcher";
-import { contextChoices, defaultContextId, isBarnPath, pageForContextSwitch, readSavedContext, resolveContext, writeSavedContext } from "../nav/appContext";
+import { alignedContextId, contextChoices, defaultContextId, isBarnPath, pageForContextSwitch, readSavedContext, resolveContext, writeSavedContext } from "../nav/appContext";
 import "./team.css";
 import "./workspace.css";
 import "./my-racing/my-racing.css";
@@ -396,7 +396,7 @@ function useClaimLive() {
 
 function LayoutFrame() {
   const claimLive = useClaimLive();
-  const { active: stable, stables, select, error: stableError } = useWorkspace();
+  const { active: stable, stables, select, error: stableError, loading: stablesLoading, reload: reloadStables } = useWorkspace();
   const { user, logout } = useAuth();
   const { unread: unreadUpdates } = useUpdates();
   const activeCall = useActiveCall();
@@ -410,9 +410,6 @@ function LayoutFrame() {
   const choices = contextChoices(stables);
   const currentContext = resolveContext(choices, contextId, stables);
   const barnContext = currentContext.kind !== "personal" && !!stable;
-  useEffect(() => {
-    if (currentContext.stableId && stable?.id !== currentContext.stableId) select(currentContext.stableId);
-  }, [currentContext.stableId, stable?.id, select]);
   const showBarnWatch = useBarnWatchNav(stable?.id, barnContext);
   const tabChoices = useMemo(
     () =>
@@ -438,17 +435,28 @@ function LayoutFrame() {
   const location = useLocation();
   const path = location.pathname;
   const search = location.search;
-  const casual = stables.length === 0;
+  const casual = stables.length === 0 && !stablesLoading && !stableError;
   const holdPersonal = useRef(false);
   useEffect(() => {
-    const next = defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? ""));
+    if (holdPersonal.current || contextId === "personal") return;
+    const next = alignedContextId(contextId, stable?.id ?? null, stables);
+    if (next && next !== contextId) {
+      setContextId(next);
+      writeSavedContext(user?.id ?? "", next);
+    }
+  }, [contextId, stable?.id, stables, user?.id]);
+  useEffect(() => {
+    const saved = readSavedContext(user?.id ?? "");
+    const next = holdPersonal.current || saved === "personal"
+      ? "personal"
+      : alignedContextId(saved, stable?.id ?? null, stables) || defaultContextId(user?.profile?.racingRole, stables, saved);
     setContextId((current) => {
-      const saved = readSavedContext(user?.id ?? "");
-      if (saved && choices.some((choice) => choice.id === saved)) return saved;
+      if (holdPersonal.current || current === "personal") return current === "personal" || holdPersonal.current ? "personal" : current;
+      if (next && choices.some((choice) => choice.id === next)) return next;
       if (current !== "personal" && choices.some((choice) => choice.id === current)) return current;
       return next;
     });
-  }, [choices, stables, user?.id, user?.profile?.racingRole]);
+  }, [choices, stables, user?.id, user?.profile?.racingRole, stable?.id]);
   function chooseContext(id: string) {
     holdPersonal.current = id === "personal";
     const dest = pageForContextSwitch(id, path);
@@ -696,7 +704,15 @@ function LayoutFrame() {
 
   const navigation = (
     <nav className="gx-nav" aria-label="Main">
-      <ContextSwitcher choices={choices} activeId={currentContext.id} onSelect={chooseContext} casual={casual} />
+      <ContextSwitcher
+        choices={choices}
+        activeId={currentContext.id}
+        onSelect={chooseContext}
+        casual={casual}
+        loading={stablesLoading}
+        loadError={stableError}
+        onRetry={() => void reloadStables()}
+      />
       {barnContext ? (
         <Link
           className={itemClass({ isActive: navActive("/workspace") })}

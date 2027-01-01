@@ -11,11 +11,17 @@ export default function ContextSwitcher({
   activeId,
   onSelect,
   casual,
+  loading,
+  loadError,
+  onRetry,
 }: {
   choices: AppContextChoice[];
   activeId: string;
   onSelect: (id: string) => void;
   casual: boolean;
+  loading?: boolean;
+  loadError?: string;
+  onRetry?: () => void;
 }) {
   const active = choices.find((choice) => choice.id === activeId) ?? choices[0];
   const [open, setOpen] = useState(false);
@@ -65,6 +71,29 @@ export default function ContextSwitcher({
       window.removeEventListener("scroll", place, true);
     };
   }, [open]);
+
+  if (loading && choices.every((choice) => choice.kind === "personal")) {
+    return (
+      <div className="gx-context gx-context-casual">
+        <span className="gx-stable-kicker">Stable</span>
+        <span className="gx-stable-name">Loading your stable…</span>
+      </div>
+    );
+  }
+
+  if (loadError && choices.every((choice) => choice.kind === "personal")) {
+    return (
+      <div className="gx-context gx-context-casual">
+        <span className="gx-stable-kicker">Stable</span>
+        <span className="gx-stable-name">Could not load your stable</span>
+        {onRetry ? (
+          <button type="button" className="gx-stable-join" onClick={onRetry}>
+            Try again
+          </button>
+        ) : null}
+      </div>
+    );
+  }
 
   if (casual) {
     return (

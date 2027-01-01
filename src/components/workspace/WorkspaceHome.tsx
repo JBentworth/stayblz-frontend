@@ -5,6 +5,7 @@ import { money } from "../billing/billingApi";
 import type { Invoice } from "../billing/billingApi";
 import type { StableOverviewData } from "../billing/stable/stableBillingApi";
 import { useStableBilling } from "../billing/stable/stableBillingApi";
+import { last30NetCents } from "../billing/stable/collectedTotals";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi, type ScheduleItem } from "../../nominations/api";
 import { stakesAttentionDetail } from "../../workspaceAttention";
@@ -20,6 +21,7 @@ type Pulse = {
   horsesError: string;
   billing: StableOverviewData | null;
   billingError: string;
+  net30: number | null;
   overdue: Invoice[];
   deadlineCount: number;
   deadlines: ScheduleItem[];
@@ -32,6 +34,7 @@ const EMPTY: Pulse = {
   horsesError: "",
   billing: null,
   billingError: "",
+  net30: null,
   overdue: [],
   deadlineCount: 0,
   deadlines: [],
@@ -92,6 +95,16 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
           })
           .catch(() => {
             if (!held?.billing) patch({ billingError: "Barn office couldn't be read just now." });
+          }),
+      );
+      atf.push(
+        billing
+          .payments()
+          .then((body) => {
+            if (Array.isArray(body.payments) && body.payments.length) patch({ net30: last30NetCents(body.payments) });
+          })
+          .catch(() => {
+            /* Keep the overview total if the payment list cannot be read. */
           }),
       );
     }
@@ -201,7 +214,7 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
         {staff ? (
           <Link className="ws-kpi gx-glass" to="/workspace/billing">
             <span className="ws-kpi-label">Net to barn, last 30 days</span>
-            <strong>{invoices ? money(invoices.paid30) : loading ? "…" : "—"}</strong>
+            <strong>{pulse.net30 != null ? money(pulse.net30) : invoices ? money(invoices.paid30) : loading ? "…" : "—"}</strong>
             <small>
               {pulse.billingError
                 ? pulse.billingError
