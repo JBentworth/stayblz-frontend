@@ -35,6 +35,12 @@ import {
   hlsLivePlaybackConfig,
   hlsSessionRestart,
 } from "../src/barn-watch/hlsLoader.ts";
+import {
+  feedInterrupted,
+  hlsErrorNeedsRecovery,
+  playbackBadge,
+  playbackHasStalled,
+} from "../src/barn-watch/recover.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
   const cameras = camerasFrom([
@@ -243,11 +249,35 @@ test("fatal manifest network errors reload the playlist instead of startLoad", (
   assert.equal(hlsFatalNetworkRecovery("fragLoadError", true), "start-load");
 });
 
-test("reconnect uses exponential backoff and then stops", () => {
+test("reconnect uses exponential backoff and keeps retrying", () => {
   assert.equal(reconnectDelayMs(1), 1000);
   assert.equal(reconnectDelayMs(2), 2000);
   assert.equal(reconnectDelayMs(3), 4000);
   assert.equal(reconnectDelayMs(8), 15_000);
   assert.equal(shouldGiveUpReconnect(3), false);
-  assert.equal(shouldGiveUpReconnect(4), true);
+  assert.equal(shouldGiveUpReconnect(4), false);
+  assert.equal(shouldGiveUpReconnect(40), false);
+});
+
+test("a stuck camera recovers after stalls, fatal errors, or failed playlist responses", () => {
+  assert.equal(playbackHasStalled(1_000, 10_999), false);
+  assert.equal(playbackHasStalled(1_000, 11_000), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 2 }), false);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 3 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: true, details: "manifestLoadError", stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 401, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 403, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "levelLoadError", status: 404, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 503, stallCount: 0 }), true);
+  assert.equal(feedInterrupted(1_000, 60_999), false);
+  assert.equal(feedInterrupted(1_000, 61_000), true);
+});
+
+test("LIVE shows only while frames are advancing", () => {
+  const live = { status: "live" as const, isTest: false };
+  assert.equal(playbackBadge(live, "live"), "LIVE");
+  assert.equal(playbackBadge(live, "reconnecting"), "Reconnecting…");
+  assert.equal(playbackBadge(live, "interrupted"), "Feed interrupted");
+  assert.equal(playbackBadge(live, "idle"), "Reconnecting…");
+  assert.equal(cameraBadge(live), "LIVE");
 });

@@ -82,16 +82,15 @@ export function tokenNeedsRefresh(expiresAt: string, now = Date.now(), skewMs = 
 
 export const RECONNECT_BASE_MS = 1_000;
 export const RECONNECT_MAX_MS = 15_000;
-export const RECONNECT_LIMIT = 4;
 
-/** attempt is 1 for the first retry. */
+/** attempt is 1 for the first retry. Backoff is capped; retries continue while the page is open. */
 export function reconnectDelayMs(attempt: number, base = RECONNECT_BASE_MS, max = RECONNECT_MAX_MS): number {
   const n = Math.max(1, Math.floor(attempt));
   return Math.min(max, base * 2 ** (n - 1));
 }
 
-export function shouldGiveUpReconnect(attempt: number, limit = RECONNECT_LIMIT): boolean {
-  return attempt >= limit;
+export function shouldGiveUpReconnect(_attempt: number): boolean {
+  return false;
 }
 
 export const OFFLINE_MESSAGE = "Camera offline. Check the barn device.";

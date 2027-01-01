@@ -11,14 +11,14 @@ const fixtureDir = join(process.cwd(), "tests/fixtures/barn-watch");
 const viewerSam = "22222222-2222-4222-8222-222222222222";
 const viewerRiley = "33333333-3333-4333-8333-333333333333";
 
-function cameraRow(id: string, name: string) {
+function cameraRow(id: string, name: string, live = false) {
   return {
     id,
     name,
     hasMain: true,
     hasSnapshot: false,
-    status: "test" as const,
-    isTest: true,
+    status: live ? ("live" as const) : ("test" as const),
+    isTest: !live,
     playbackPath: `/api/barns/${stable}/cameras/${id}/hls/index.m3u8`,
     mainPlaybackPath: `/api/barns/${stable}/cameras/${id}/hls/main/index.m3u8`,
     snapshotPath: null,
@@ -44,6 +44,7 @@ type MockOpts = {
   barnWatch?: boolean;
   monitoringDelay?: Promise<void>;
   monitoringControl?: { fail: boolean };
+  hlsGate?: { hold: Promise<void> | null };
 };
 
 async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
@@ -251,6 +252,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     const hlsMatch = path.match(new RegExp(`^/api/barns/${stable}/cameras/([^/]+)/hls/`));
     if (hlsMatch) {
       hlsHits.push({ id: hlsMatch[1] ?? "", quality: path.includes("/hls/main/") ? "main" : "sub", path, search: url.search });
+      if (opts.hlsGate?.hold) await opts.hlsGate.hold;
       if (opts.hlsStatus && opts.hlsStatus !== 200) return route.fulfill({ status: opts.hlsStatus, body: "bad gateway" });
       const name = path.split("/").pop() || "index.m3u8";
       const file = join(fixtureDir, name === "index.m3u8" ? "master.m3u8" : name);
@@ -686,6 +688,41 @@ test("failed camera monitoring load shows retry and never falls back to defaults
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator(".bw-mode.is-foaling")).toHaveText("Foaling");
   expect(mock.monitoringPuts).toEqual([]);
+});
+
+test("a stalled live feed remints a token, recovers, and hides LIVE while frozen", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const gate = { hold: null as Promise<void> | null };
+  const mock = await mockBarnWatch(page, {
+    camerasBody: [cameraRow(cameraId, "Foaling stall", true)],
+    hlsGate: gate,
+  });
+  await page.goto(`/workspace/barn-watch/${cameraId}`);
+  const player = page.getByTestId("barn-watch-player");
+  const badge = page.getByTestId("barn-watch-player-badge");
+  await expect(player).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  await expect(badge).toHaveText("LIVE", { timeout: 10_000 });
+  await page.screenshot({ path: `${ART}/barn-watch-live-badge.png` });
+  const tokensBeforeStall = mock.tokens.length;
+  expect(tokensBeforeStall).toBeGreaterThan(0);
+
+  let releaseHold!: () => void;
+  gate.hold = new Promise<void>((resolve) => {
+    releaseHold = resolve;
+  });
+  await expect(badge).not.toHaveText("LIVE", { timeout: 20_000 });
+  await expect(page.getByText("Reconnecting…").first()).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({ path: `${ART}/barn-watch-stalled-reconnecting.png` });
+  await expect.poll(() => mock.tokens.length, { timeout: 25_000 }).toBeGreaterThan(tokensBeforeStall);
+
+  releaseHold();
+  gate.hold = null;
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 25_000 }).toBeGreaterThan(0.2);
+  await expect(badge).toHaveText("LIVE", { timeout: 20_000 });
+  await expect(page.getByText("Connecting to the camera…")).toHaveCount(0);
+  await page.screenshot({ path: `${ART}/barn-watch-stall-recovered.png` });
 });
 
 test("signed-in invite continues to the Barn Watch live view", async ({ page }) => {
