@@ -27,7 +27,7 @@ import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { resolvePedigreeHrefs } from "../share/pedigreeLinks";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
-import { careerRaceCount, careerSourceLabel, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
+import { careerRaceCount, careerSourceLabel, careerStartCount, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, startsLogNote, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
 import type { HorseCardFacts } from "../share/horseCardFacts";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
@@ -559,6 +559,7 @@ function HorseCard({
       ) : null}
       {careerSourceLabel(stats.source, logCount, stats.starts) ? <p className="ph-log">{careerSourceLabel(stats.source, logCount, stats.starts)}</p> : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
+      {history && startsLogNote(stats.starts, careerStartCount(history)) ? <p className="ph-log">{startsLogNote(stats.starts, careerStartCount(history))}</p> : null}
       {raceFollow ? <RaceFollowBanner /> : null}
       {stayblzScore ? <StayblzScoreCard view={stayblzScore} horseName={horse.name} expandable /> : null}
       <HorseChallengeNominate

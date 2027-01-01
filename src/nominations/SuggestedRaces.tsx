@@ -4,6 +4,7 @@ import { horseFieldHref } from "../components/community/horseField";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type Suggestion, type Suggestions } from "./api";
 import { suggestionReason } from "./format";
+import { racingAge } from "./racingAge";
 import { inStakeWindow } from "./stakeWindow";
 import { LoadState, OfficialFormLink } from "./ui";
 import "./nominations.css";
@@ -12,11 +13,13 @@ function RaceOffer({
   horseId,
   item,
   pointed,
+  currentAge,
   onPoint,
 }: {
   horseId: string;
   item: Suggestion;
   pointed: boolean;
+  currentAge?: number | null;
   onPoint: (raceId: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ function RaceOffer({
         .filter((reason) => !item.summary || !/^breed is /i.test(reason))
         .map((reason) => (
           <p key={reason} className="nom-reason">
-            {suggestionReason(reason, item.fixes)}
+            {suggestionReason(reason, item.fixes, currentAge)}
           </p>
         ))}
       {item.fixes.map((fix) => (
@@ -91,6 +94,7 @@ function SuggestionGroup({
   items,
   keepFixes,
   horseId,
+  currentAge,
   pointed,
   onPoint,
 }: {
@@ -99,6 +103,7 @@ function SuggestionGroup({
   items: Suggestion[];
   keepFixes: boolean;
   horseId: string;
+  currentAge?: number | null;
   pointed: string[];
   onPoint: (raceId: string) => void;
 }) {
@@ -111,7 +116,7 @@ function SuggestionGroup({
       {note ? <p className="nom-lead">{note}</p> : null}
       <ul className="nom-list">
         {shown.map((item) => (
-          <RaceOffer key={item.raceId} horseId={horseId} item={item} pointed={pointed.includes(item.raceId)} onPoint={onPoint} />
+          <RaceOffer key={item.raceId} horseId={horseId} item={item} currentAge={currentAge} pointed={pointed.includes(item.raceId)} onPoint={onPoint} />
         ))}
       </ul>
       {hidden > 0 && (
@@ -124,7 +129,16 @@ function SuggestionGroup({
 }
 
 /** Eligible races, plus an Eligibility unclear group that stays visible. */
-export default function SuggestedRaces({ horseId, horseName }: { horseId: string; horseName: string }) {
+export default function SuggestedRaces({
+  horseId,
+  horseName,
+  foaledYear,
+}: {
+  horseId: string;
+  horseName: string;
+  foaledYear?: number | null;
+}) {
+  const currentAge = racingAge(foaledYear);
   const splitOn = useFeatures().stakesUpcomingPast;
   const [data, setData] = useState<Suggestions | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -179,6 +193,7 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
           items={eligible}
           keepFixes={false}
           horseId={horseId}
+          currentAge={currentAge}
           pointed={pointed}
           onPoint={(id) => setPointed((list) => [...list, id])}
         />
@@ -190,6 +205,7 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
           items={unclear}
           keepFixes
           horseId={horseId}
+          currentAge={currentAge}
           pointed={pointed}
           onPoint={(id) => setPointed((list) => [...list, id])}
         />

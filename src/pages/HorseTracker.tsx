@@ -5,6 +5,10 @@ import type { InventoryItem, TrackedHorse } from "../types";
 import HorseEditor from "../components/HorseEditor";
 import { withBarnStatus } from "../barnStatus";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import { raceWatch, type WatchHorse } from "../components/overview/raceWatch";
+import { dateLabel } from "../components/racing/format";
+import { clock } from "../components/stayblz-data/formfavUi";
+import { horseNameKey, trackerFactLine } from "../trackerDisplay";
 
 function statusChip(status: string): string {
   switch (status) {
@@ -27,6 +31,7 @@ export default function HorseTracker() {
   const [editing, setEditing] = useState<TrackedHorse | null>(null);
   const [version, setVersion] = useState(0);
   const [horses, setHorses] = useState<TrackedHorse[]>([]);
+  const [entries, setEntries] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,10 +42,14 @@ export default function HorseTracker() {
     Promise.all([
       api.get<{ horses: TrackedHorse[] }>("/api/horses", { signal: controller.signal }),
       api.get<{ items: InventoryItem[] }>("/api/inventory", { signal: controller.signal }).catch(() => ({ items: [] as InventoryItem[] })),
+      raceWatch(controller.signal).catch(() => null),
     ])
-      .then(([d, barn]) => {
+      .then(([d, barn, watch]) => {
         if (!Array.isArray(d.horses)) throw Error("Horse tracking response was invalid.");
-        if (!controller.signal.aborted) setHorses(withBarnStatus(d.horses, Array.isArray(barn.items) ? barn.items : []));
+        if (!controller.signal.aborted) {
+          setHorses(withBarnStatus(d.horses, Array.isArray(barn.items) ? barn.items : []));
+          setEntries(entryLabels(watch?.horses ?? []));
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted)
@@ -88,12 +97,10 @@ export default function HorseTracker() {
               >
                 {h.saddlecloth}
               </span>
-              <div>
+              <div className="horse-card-copy">
                 <div className="n">{h.name}</div>
                 <HorsePedigreeLine horse={h} />
-                <div className="d">
-                  {h.breed} · {h.age} yo · {h.location}
-                </div>
+                <div className="d">{trackerFactLine(h)}</div>
               </div>
               <span className={statusChip(h.status)}>{h.status}</span>
             </div>
@@ -119,8 +126,8 @@ export default function HorseTracker() {
 
             <div className="next-race">
               <div className="l">Next race</div>
-              {h.nextRace ? (
-                <div className="r">{h.nextRace}</div>
+              {entries.get(horseNameKey(h.name)) || h.nextRace ? (
+                <div className="r">{entries.get(horseNameKey(h.name)) || h.nextRace}</div>
               ) : (
                 <div className="none">Not yet entered</div>
               )}
@@ -138,4 +145,17 @@ export default function HorseTracker() {
       </div>
     </>
   );
+}
+
+function entryLabels(horses: WatchHorse[]) {
+  const labels = new Map<string, string>();
+  for (const horse of horses) {
+    const next = horse.race?.nextEntry;
+    if (!next) continue;
+    const time = clock(next.startTime);
+    const day = dateLabel((next.date ?? "").slice(0, 10) || next.date, "short").replace(/,? \d{4}$/, "");
+    const label = [day, time, [next.track, next.raceNumber ? `Race ${next.raceNumber}` : null].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+    if (label) labels.set(horseNameKey(horse.name), label);
+  }
+  return labels;
 }
