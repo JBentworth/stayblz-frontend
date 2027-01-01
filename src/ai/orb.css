@@ -1225,8 +1225,10 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
     padding-right: 0;
   }
   /* The phone catalog sheet is fitted to the viewport. Extra right inset
-     wraps the sold line into the tools bar. */
-  body:has(.ai-orb) .gx-main:has(.sc-page) {
+     wraps the sold line into the tools bar. Barn Office already keeps its
+     own right clearance on .bl-page. */
+  body:has(.ai-orb) .gx-main:has(.sc-page),
+  body:has(.ai-orb) .gx-main:has(.bl-page) {
     padding-right: 12px;
   }
   body:has(.ai-orb) .bl-page {
