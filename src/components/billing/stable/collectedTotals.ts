@@ -46,6 +46,19 @@ export function sumCardFees(payments: CollectedPayment[] | null, from: string | 
     .reduce((n, row) => n + cardFeeCents(row), 0);
 }
 
+export function sumCharged(payments: CollectedPayment[] | null, from: string | null, to: string, dayOf: (value: string | null | undefined) => string, inSpan: (day: string, from: string | null, to: string) => boolean) {
+  return (payments ?? [])
+    .filter((row) => row.status === "succeeded" && inSpan(dayOf(row.createdAt), from, to))
+    .reduce((n, row) => n + paymentChargedCents(row), 0);
+}
+
+/** Last 30 days of barn net, matching Payouts "You get". */
+export function last30NetCents(payments: CollectedPayment[] | null, now = new Date()) {
+  const from = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const to = now.toISOString().slice(0, 10);
+  return sumNetPaid(payments, from, to, (value) => (value ? value.slice(0, 10) : ""), (day, start, end) => !!day && (!start || day >= start) && day <= end);
+}
+
 export function collectedInclFeeLabel(feeCents: number, money: (cents: number) => string): string {
   return feeCents > 0 ? `Collected (incl. ${money(feeCents)} card fee)` : "Collected";
 }

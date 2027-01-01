@@ -10,6 +10,7 @@ import {
   type AnnaStatus,
   type StableOverviewData,
 } from "../billing/stable/stableBillingApi";
+import { last30NetCents } from "../billing/stable/collectedTotals";
 import "./barn-office-card.css";
 
 const ASK_ANNA = "/workspace/billing?anna=1";
@@ -18,11 +19,12 @@ const OFFICE = "/workspace/billing";
 type LoadState = {
   overview: StableOverviewData | null;
   anna: AnnaStatus | null;
+  net30: number | null;
   blocked: boolean;
   ready: boolean;
 };
 
-const EMPTY: LoadState = { overview: null, anna: null, blocked: false, ready: false };
+const EMPTY: LoadState = { overview: null, anna: null, net30: null, blocked: false, ready: false };
 
 function denied(error: unknown) {
   return error instanceof ApiError && (error.status === 401 || error.status === 403);
@@ -82,17 +84,19 @@ export default function BarnOfficeCard() {
     }
     const controller = new AbortController();
     setState(EMPTY);
-    Promise.allSettled([billing.overview(controller.signal), billing.annaStatus()]).then(([overviewResult, annaResult]) => {
+    Promise.allSettled([billing.overview(controller.signal), billing.annaStatus(), billing.payments()]).then(([overviewResult, annaResult, paymentsResult]) => {
       if (controller.signal.aborted) return;
       const overviewDenied = overviewResult.status === "rejected" && denied(overviewResult.reason);
       const annaDenied = annaResult.status === "rejected" && denied(annaResult.reason);
       if (overviewDenied || annaDenied) {
-        setState({ overview: null, anna: null, blocked: true, ready: true });
+        setState({ overview: null, anna: null, net30: null, blocked: true, ready: true });
         return;
       }
+      const payments = paymentsResult.status === "fulfilled" && Array.isArray(paymentsResult.value.payments) ? paymentsResult.value.payments : null;
       setState({
         overview: overviewResult.status === "fulfilled" ? overviewResult.value : null,
         anna: annaResult.status === "fulfilled" ? annaResult.value : null,
+        net30: payments && payments.length ? last30NetCents(payments) : null,
         blocked: false,
         ready: true,
       });
@@ -142,7 +146,7 @@ export default function BarnOfficeCard() {
         <div className="bo-kpis" aria-label="Barn Office totals">
           <Link className="bo-kpi" to={OFFICE}>
             <span className="bo-kpi-label">Net to barn (Month)</span>
-            <strong>{invoices ? money(invoices.paid30) : "—"}</strong>
+            <strong>{state.net30 != null ? money(state.net30) : invoices ? money(invoices.paid30) : "—"}</strong>
           </Link>
           <Link className="bo-kpi" to="/workspace/billing/invoices">
             <span className="bo-kpi-label">Open / Overdue</span>
