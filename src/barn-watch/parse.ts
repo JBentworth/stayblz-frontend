@@ -162,6 +162,37 @@ export function watchAlertsFrom(body: unknown): WatchAlerts {
   };
 }
 
+export type WatchTestChannelResult = {
+  push: string;
+  sms: string;
+  call: string;
+};
+
+function channelBag(value: unknown): Record<string, unknown> | null {
+  return asRecord(value);
+}
+
+/** Owner channel test: prefer the all-channel payload, then the older call-only reply. */
+export function watchTestAlertResultsFrom(body: unknown): WatchTestChannelResult {
+  const bag = asRecord(body) ?? {};
+  const channels = channelBag(bag.channels);
+  if (channels) {
+    const push = channelBag(channels.push);
+    const sms = channelBag(channels.sms);
+    const call = channelBag(channels.call);
+    return {
+      push: push?.delivered === true ? "Push sent" : "Push not sent",
+      sms: sms?.delivered === true ? "Text sent" : "Text not sent",
+      call: call?.placed === true ? "Calling you now" : "Call not placed",
+    };
+  }
+  return {
+    push: bag.test === true || Boolean(text(bag.eventId)) ? "Push sent" : "Push not sent",
+    sms: "Text not sent",
+    call: bag.placed === true ? "Calling you now" : "Call not placed",
+  };
+}
+
 export function watchOnCallFrom(body: unknown): WatchOnCall {
   const bag = asRecord(body);
   const rows = Array.isArray(body) ? body : Array.isArray(bag?.userIds) ? bag!.userIds : Array.isArray(bag?.order) ? bag!.order : [];

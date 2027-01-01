@@ -131,7 +131,7 @@ export default function WhoCanWatch({ barnId }: { barnId: string }) {
       ) : null}
 
       <h3>On-call order</h3>
-      <p className="bw-muted">Foaling alarms call this list from top to bottom until someone answers.</p>
+      <p className="bw-muted">Foaling alarms call this list from top to bottom until someone answers. Each person starts with in-app, text, and phone call alerts on, and can turn any of them off.</p>
       {onCall.length === 0 && !loading ? <p className="bw-muted">Add viewers to set an on-call order.</p> : null}
       <ol className="bw-oncall">
         {onCall.map((id, index) => {
