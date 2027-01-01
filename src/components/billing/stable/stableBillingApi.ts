@@ -238,6 +238,8 @@ export interface AnnaOffer {
   plusSummary: string;
   /** False when the barn has not approved Anna yet. Missing means the API did not say. */
   approved?: boolean;
+  /** True while Anna pricing is on hold. The price screen and Approve Anna stay hidden. */
+  pricingHeld?: boolean;
 }
 export interface AnnaStatus {
   name: string;

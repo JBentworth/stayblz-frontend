@@ -86,6 +86,8 @@ export type FeatureFlags = {
   communityHorseProfile1223: boolean;
   /** Anna, the Barn Office assistant. On when /api/features sends barnAssistant or FEATURE_BARN_ASSISTANT true or "on". */
   barnAssistant: boolean;
+  /** Anna pricing and the barn approval screen. On only when /api/features sends annaPricing true. A missing key stays off. */
+  annaPricing: boolean;
   /** Claim handoff, purse ledger, and later racing books. On only when /api/features sends barnRacingBooks true. */
   barnRacingBooks: boolean;
   /** QuickBooks import. On when /api/features sends quickbooksImport or FEATURE_QUICKBOOKS_IMPORT true or "on". */
@@ -170,6 +172,7 @@ const OFF: FeatureFlags = {
   searchUpcomingEntries1223: false,
   communityHorseProfile1223: false,
   barnAssistant: false,
+  annaPricing: false,
   barnRacingBooks: false,
   quickbooksImport: false,
   reproduction: false,
@@ -304,6 +307,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.searchUpcomingEntries1223 = flagOn(source.searchUpcomingEntries1223) || viteSearchUpcomingEntries1223On();
   next.communityHorseProfile1223 = source.communityHorseProfile1223 === "on" || viteCommunityHorseProfile1223On();
   next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
+  next.annaPricing = flagOn(source.annaPricing);
   next.barnRacingBooks = source.barnRacingBooks === true;
   next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
   next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
@@ -575,4 +579,9 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled
       setGen((n) => n + 1);
     },
   };
+}
+
+/** True when Anna pricing is on hold. Hide the price screen, Approve Anna, and the consent dialog. */
+export function annaPricingHeld(annaPricing: boolean, offer?: { pricingHeld?: boolean } | null) {
+  return annaPricing !== true || offer?.pricingHeld === true;
 }
