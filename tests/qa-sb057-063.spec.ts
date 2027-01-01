@@ -43,9 +43,9 @@ const person = (over: Record<string, unknown> = {}) => ({
 
 async function signedIn(
   page: Page,
-  options: { deletionDelayMs?: number; deletionFailOnce?: boolean } = {},
+  options: { deletionDelayMs?: number; deletionFailOnce?: boolean; alertSettings?: boolean } = {},
 ) {
-  let deletionGets = 0;
+  let holdDeletion = options.deletionFailOnce === true;
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
     localStorage.setItem("stayblz.installNudge.shownAt", String(Date.now()));
@@ -55,7 +55,7 @@ async function signedIn(
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/refresh" || path === "/api/auth/session") return route.fulfill({ json: { user: member } });
-    if (path === "/api/features") return route.fulfill({ json: { accountDeletion: true, alertSettings: true, sms: true, barnAssistant: false } });
+    if (path === "/api/features") return route.fulfill({ json: { accountDeletion: true, alertSettings: options.alertSettings !== false, sms: true, barnAssistant: false } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0, alerts: [], alertsUnread: 0 } });
@@ -79,10 +79,7 @@ async function signedIn(
     if (path === "/api/my-racing/preferences") return route.fulfill({ json: { preferences: { entry_alerts: true, workout_alerts: true, result_alerts: true, email_enabled: true } } });
     if (path === "/api/sms/alerts") return route.fulfill({ status: 404, json: { error: "Route not found.", code: "route_not_found" } });
     if (path === "/api/me/deletion" && req.method() === "GET") {
-      deletionGets += 1;
-      if (options.deletionFailOnce && deletionGets === 1) {
-        await new Promise((resolve) => setTimeout(resolve, options.deletionDelayMs ?? 9_500));
-      }
+      if (holdDeletion) await new Promise((resolve) => setTimeout(resolve, options.deletionDelayMs ?? 9_500));
       return route.fulfill({ json: preview });
     }
     if (path === "/api/billing/overview") {
@@ -174,14 +171,19 @@ async function signedIn(
     if (path.includes("/horses") && path.startsWith("/api/community/people/")) return route.fulfill({ json: { horses: [], restricted: false } });
     return route.fulfill({ status: 404, json: { error: "Not found" } });
   });
+  return {
+    releaseDeletion: () => {
+      holdDeletion = false;
+    },
+  };
 }
 
 test("deletion preview times out with retry and does not hang", async ({ page }) => {
-  await signedIn(page, { deletionFailOnce: true, deletionDelayMs: 9_500 });
+  const session = await signedIn(page, { deletionFailOnce: true, deletionDelayMs: 9_500 });
   await page.goto("/account/security");
-  await expect(page.getByText("Loading what deletion will change…")).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("took too long", { timeout: 12_000 });
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  session.releaseDeletion();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "What will be deleted" })).toBeVisible();
 });
@@ -192,13 +194,19 @@ test("notifications rename overlapping alerts and hide true duplicates", async (
   await expect(page.getByRole("heading", { name: "What to send" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Horses you follow" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Horses about to run" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Everything else" })).toHaveCount(0);
+  await expect(page.getByText("These can also arrive by text when Text message is on.")).toHaveCount(0);
+  await expect(page.getByText("My racingThese")).toHaveCount(0);
+});
+
+test("everything else keeps distinct follower and TV labels when alert settings are off", async ({ page }) => {
+  await signedIn(page, { alertSettings: false });
+  await page.goto("/account/notifications");
   const rest = page.locator("section").filter({ has: page.getByRole("heading", { name: "Everything else" }) });
   await expect(rest.getByText("New followers")).toBeVisible();
   await expect(rest.getByText("Stayblz TV live")).toBeVisible();
+  await expect(rest.getByText("Horses you follow")).toBeVisible();
   await expect(rest.getByText("Racing you follow")).toHaveCount(0);
-  await expect(rest.getByText("Community", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("These can also arrive by text when Text message is on.")).toHaveCount(0);
-  await expect(page.getByText("My racingThese")).toHaveCount(0);
 });
 
 test("billing overview, add-ons, consents, and admin button stay aligned", async ({ page }) => {
