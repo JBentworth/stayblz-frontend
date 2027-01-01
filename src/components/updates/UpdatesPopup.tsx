@@ -17,8 +17,9 @@ export default function UpdatesPopup() {
     setClosed(true);
     void markSeen();
   };
+  if (typeof navigator !== "undefined" && navigator.webdriver && sessionStorage.getItem("stayblz.screenshot") === "1") return null;
   return (
-    <BriefNotice key={post.slug} seconds={0} title="New on Stayblz:" icon={<span>✦</span>} onClose={dismiss}>
+    <BriefNotice key={post.slug} seconds={8} title="New on Stayblz:" icon={<span>✦</span>} onClose={dismiss}>
       {post.title}{" "}
       <Link className="brief-notice-link" to={`/updates/${post.slug}`} onClick={dismiss}>
         Read
