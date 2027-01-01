@@ -81,6 +81,7 @@ import {
   showBufferingDot,
   stallDisplayHealth,
   tileIdleLabel,
+  tileStatusBadge,
 } from "../src/barn-watch/recover.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
@@ -700,4 +701,10 @@ test("LIVE shows only while frames are advancing", () => {
   assert.equal(playbackBadge(live, "interrupted"), "Feed interrupted");
   assert.equal(playbackBadge(live, "idle"), "Reconnecting…");
   assert.equal(cameraBadge(live), "LIVE");
+  assert.equal(tileIdleLabel({ offscreen: true, waitingToPlay: false }), "Tap to view");
+  assert.equal(tileIdleLabel({ offscreen: false, waitingToPlay: false, thumbnails: true, snapshotShowing: true }), "Thumbnail");
+  assert.equal(tileStatusBadge(live, { stream: false, health: "idle", idleLabel: "Thumbnail" }), "Thumbnail");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "reconnecting", idleLabel: null }), "Retrying");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "interrupted", idleLabel: null }), "Interrupted");
+  assert.equal(tileStatusBadge(live, { stream: false, health: "idle", idleLabel: null }), "Tap to view");
 });

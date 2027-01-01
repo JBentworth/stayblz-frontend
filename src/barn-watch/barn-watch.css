@@ -168,12 +168,17 @@
   flex: none;
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   background: var(--gx-field-strong);
   color: var(--gx-text);
@@ -884,6 +889,11 @@
   font-weight: 650;
 }
 
+.bw-tile-meta .bw-badge {
+  flex: none;
+  margin-left: auto;
+}
+
 .bw-tile-meta span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -899,6 +909,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 719px) {
+  .bw-tile-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .bw-tile-meta span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .bw-tile-meta .bw-badge {
+    grid-column: 2;
+    grid-row: 1;
+    margin-left: 0;
+  }
+
+  .bw-tile-meta .bw-mode {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
 }
 
 .bw-watch.is-compact .bw-stage {

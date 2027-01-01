@@ -7,7 +7,7 @@ import { resumeCamera } from "./api";
 import { alertControlErrorMessage, isPauseLive, pauseStripCopy } from "./alertCopy";
 import { modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
-import { badgeClass, playbackBadge, tileIdleLabel, type PlaybackHealth } from "./recover";
+import { badgeClass, tileIdleLabel, tileStatusBadge, type PlaybackHealth } from "./recover";
 import { SNAPSHOT_REFRESH_MS } from "./grid";
 import type { BarnCamera, CameraModeState } from "./types";
 
@@ -52,10 +52,11 @@ export default function CameraTile({
   const foaling = modeState.status === "ready" && modeState.mode === "foaling";
   const eager = foaling && !thumbnails && camera.status !== "offline";
   const stream = (visible || eager) && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
-  const offscreen = !visible && !stream && !thumbnails && camera.status !== "offline";
+  const offscreen = !visible && !stream && camera.status !== "offline";
   const waitingToPlay = visible && !thumbnails && camera.status !== "offline" && !canStream && !forcePlay;
-  const idleLabel = tileIdleLabel({ offscreen, waitingToPlay });
-  const badge = idleLabel ?? playbackBadge(camera, stream ? health : "idle");
+  const snapshotShowing = thumbnails && visible && camera.hasSnapshot;
+  const idleLabel = tileIdleLabel({ offscreen, waitingToPlay, thumbnails, snapshotShowing });
+  const badge = tileStatusBadge(camera, { stream, health, idleLabel });
   const alertsPaused = alertControls && isPauseLive(camera.pausedUntil);
 
   useEffect(() => {
@@ -126,7 +127,7 @@ export default function CameraTile({
                 <div className="bw-preview">No snapshot</div>
               )
             ) : (
-              <div className="bw-preview">Waiting</div>
+              <div className="bw-preview">Tap to view</div>
             )
           ) : camera.status === "offline" ? (
             <div className="bw-preview">Offline</div>

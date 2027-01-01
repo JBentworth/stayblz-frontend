@@ -1163,6 +1163,49 @@ test("off-screen live tiles stay idle and Foaling tiles start within the live ca
   await noHorizontalOverflow(page);
 });
 
+test("tile pills fit, thumbnails stay neutral, and idle tiles say Tap to view at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 520 });
+  const rows = manyCameras(8).map((row) => ({
+    ...cameraRow(row.id, row.name, true),
+    hasSnapshot: true,
+    snapshotPath: `/api/barns/${stable}/cameras/${row.id}/snapshot.jpg`,
+  }));
+  await mockBarnWatch(page, { camerasBody: rows, foalingIds: [rows[7]!.id] });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "16", exact: true }).click();
+  await expect(page.locator(".bw-tile")).toHaveCount(8);
+  await expect(page.locator(".bw-tile .bw-mode", { hasText: "Just watch" }).first()).toBeVisible();
+  await expect.poll(() => page.locator('.bw-tile[data-offscreen="true"]').count()).toBeGreaterThan(0);
+  const idle = page.locator('.bw-tile[data-offscreen="true"]').first();
+  await expect(idle.getByText("Tap to view")).toBeVisible();
+  await expect(idle.getByText("Waiting")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const tile of await page.locator(".bw-tile").all()) {
+    const tileBox = await tile.boundingBox();
+    const badgeBox = await tile.locator(".bw-badge").boundingBox();
+    expect(tileBox && badgeBox).toBeTruthy();
+    expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(tileBox!.x + tileBox!.width + 1);
+    expect(badgeBox!.x).toBeGreaterThanOrEqual(tileBox!.x - 1);
+    const clipped = await tile.locator(".bw-badge").evaluate((node) => node.scrollWidth > node.clientWidth + 1);
+    expect(clipped).toBe(false);
+  }
+  await page.screenshot({ path: `${ART}/barn-watch-tile-live-390.png` });
+
+  await page.getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.locator(".bw-tile .bw-badge", { hasText: "Reconnecting…" })).toHaveCount(0);
+  await expect(page.locator(".bw-tile .bw-badge", { hasText: "Thumbnail" }).first()).toBeVisible();
+  await expect(page.locator(".bw-tile-shot").first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 520 });
+  await expect(page.locator('.bw-tile[data-visible="false"]').first().locator(".bw-preview")).toHaveText("Tap to view");
+  await expect(page.locator(".bw-tile").getByText("Waiting")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".bw-tile .bw-badge", { hasText: "Thumbnail" }).first()).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-tile-pills-390.png` });
+  await noHorizontalOverflow(page);
+});
+
 test("horse not in view and during cleaning pause labels stay distinct from lying down", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockBarnWatch(page, {
