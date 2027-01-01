@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import SaddleTowel from "../SaddleTowel";
 import { isNonClaimingRace, runnerClaimText } from "./raceMoney";
 import { formatHorsePedigree } from "../../horses/horsePedigree";
+import { formatPersonName } from "../../share/personName";
 
 type Loose = Record<string, unknown>;
 
@@ -42,10 +43,24 @@ function seasonLine(value: unknown): SeasonLine | null {
   return { starts, winPct, itmPct };
 }
 
+const KG_TO_LB = 2.2046226218;
+
+/**
+ * FormFav stores rider weight in kilograms, even on US cards. A bare 56 is kg
+ * (about 123 lb), not 56 lb. Values already marked lb, or 90 and up, stay pounds.
+ */
 export function weightLabel(value: string | null): string | null {
   if (!value) return null;
-  if (/\blb\b/i.test(value)) return value;
-  return /^\d+(\.\d+)?$/.test(value) ? `${value} lb` : value;
+  const raw = value.trim();
+  if (!raw) return null;
+  const kg = raw.match(/^(\d+(?:\.\d+)?)\s*kgs?$/i);
+  const lb = raw.match(/^(\d+(?:\.\d+)?)\s*lbs?$/i);
+  const bare = raw.match(/^(\d+(?:\.\d+)?)$/);
+  const amount = Number((kg ?? lb ?? bare)?.[1]);
+  if (!Number.isFinite(amount)) return raw;
+  if (kg || (bare && amount > 0 && amount < 80)) return `${Math.round(amount * KG_TO_LB)} lb`;
+  if (lb || bare) return `${Number.isInteger(amount) ? amount : amount} lb`;
+  return raw;
 }
 
 export function medicationLabel(value: string | null): string | null {
@@ -116,8 +131,8 @@ export function readRunnerCard(raw: unknown): RunnerCardFields {
     sire: text(obj, ["sire"]),
     dam: text(obj, ["dam"]),
     damSire: text(obj, ["damSire", "dam_sire", "broodmareSire", "broodmare_sire", "damsire"]),
-    jockey: text(obj, ["jockey"]),
-    trainer: text(obj, ["trainer"]),
+    jockey: formatPersonName(text(obj, ["jockey"])) || null,
+    trainer: formatPersonName(text(obj, ["trainer"])) || null,
     owner: text(obj, ["owner", "ownerName", "owner_name"]),
     breeder: text(obj, ["breeder", "breederName", "breeder_name"]),
     age: text(obj, ["age"]),

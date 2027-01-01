@@ -210,7 +210,7 @@ export default function AlertSettingsSections({
         <div className="as-row">
           <span>
             <strong>Email</strong>
-            <small>Used when push is off, so an alert can still reach you.</small>
+            <small>Email sending isn't configured yet. We'll save your choice for when email alerts start.</small>
           </span>
           <Toggle label="Email" on={emailOn} disabled={busy} onChange={(next) => void toggleEmail(next)} />
         </div>

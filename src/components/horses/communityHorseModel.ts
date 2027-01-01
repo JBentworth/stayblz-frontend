@@ -7,6 +7,8 @@ import { displayBreed } from "../../displayBreed";
 import { breedLabels, money as racingMoney, ordinal, raceTypeLabels, surfaceLabels } from "../racing/format";
 import type { HistoryStart, Horse, Start, Stats, Workout } from "../racing/types";
 import { displayDistance, horseSexLabel, resolveBreed } from "../../share/horseDisplay";
+import { racingAgeText } from "../../share/racingAge";
+import { friendlySourceList } from "../../share/sourceLabel";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
 import { formatPostTime } from "../../share/postTime";
 import {
@@ -264,7 +266,7 @@ export function viewFromPublicHorse(input: {
     sire,
   }) || displayBreed(horse.breed);
   const sex = horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(claimSex) || horseSexLabel(card?.sex);
-  const age = horse.age || card?.age || "";
+  const age = racingAgeText(history?.profile?.foaled || history?.foaled, horse.age || card?.age || "");
   const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
   const photos = photo?.url ? [{ url: photo.url, label: horse.name }] : [];
   const last = past[0];
@@ -288,7 +290,7 @@ export function viewFromPublicHorse(input: {
   const contextBits = [
     starts != null ? `${starts} start${starts === 1 ? "" : "s"} on the public racing record` : "",
     last?.date ? `Last raced ${fmtDay(last.date.slice(0, 10))}` : "",
-    history?.sources?.length ? `Sources: ${history.sources.join(", ")}` : horse.raceData ? "Public race data" : "",
+    history?.sources?.length ? `Sources: ${friendlySourceList(history.sources)}` : horse.raceData ? "Public race data" : "",
   ].filter(Boolean);
   return {
     name: horse.name,

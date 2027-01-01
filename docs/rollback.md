@@ -1,8 +1,8 @@
 # Results page width at 390px
 
-Before merge, main was `810ce6607e1967cd2d4fc78269a75a058cf2160e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Results page width and the nomination barn-horse check that used a fixed 2025 foal. Main already keeps the hero glow inside the card. No schema or flag change.
+Before merge, main was `3072bce2554a111875bfc13c1e02dc834a8fdbad`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Results page width and the nomination barn-horse check that used a fixed 2025 foal. Main already keeps the hero glow inside the card. No schema or flag change.
 
-Rollback SHA: `810ce6607e1967cd2d4fc78269a75a058cf2160e`.
+Rollback SHA: `3072bce2554a111875bfc13c1e02dc834a8fdbad`.
 
 # Horse watch groups
 
