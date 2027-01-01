@@ -54,7 +54,7 @@
   color: var(--gx-text-2);
 }
 .gd-growth-list a, .gd-growth-list span { min-width: 0; overflow-wrap: anywhere; }
-.gd-growth-list small { color: var(--gx-muted); }
+.gd-growth-list small { color: var(--gx-text-2); }
 .gd-growth-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .gd-growth .gd-btn { min-height: 44px; height: auto; }
 .gd-start {
