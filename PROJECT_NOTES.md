@@ -1,3 +1,4 @@
+- 2027-01-01: Horse profit UI (branch `cursor/barn-horse-pnl-ui-fd67`, from `origin/main` after #610). Barn Office has Horse profit, with income by horse and owner for a date range. Checks: `npx tsc -b`, `npm run test:unit`.
 - 2026-12-31: Split rules defaults (branch `cursor/barn-split-rules-defaults-fd67`, from `origin/main` after #609). The Clients split-rule card fills horse and owner after those lists load, so Save dated shares does not post an empty horse id. Checks: `npx tsc -b`, `npm run test:unit`.
 - 2026-12-31: Split rules UI (branch `cursor/barn-split-rules-ui-fd67`, from `origin/main` after #608). Clients can save a charge-type split rule and a dated owner-share change. Checks: `npx tsc -b`, `npm run test:unit`.
 - 2026-12-31: Bill check UI (branch `cursor/barn-bill-check-ui-fd67`, from `origin/main` after #607). Bill owners can run Check before bills go out and lists missing charges or owner shares. Checks: `npx tsc -b`, `npm run test:unit`.
