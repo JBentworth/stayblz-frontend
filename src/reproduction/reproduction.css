@@ -1219,10 +1219,36 @@
   display: grid;
   gap: 8px;
 }
-.fb-actions .rp-btn {
+.fb-actions .rp-btn,
+.fb-settle,
+.fb-clear {
   width: 100%;
   min-height: 48px;
 }
+.fb-preview {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--gx-field);
+  border: 1px solid var(--gx-border);
+  color: var(--gx-text);
+  font-weight: 650;
+}
+.fb-choice {
+  display: grid;
+  gap: 8px;
+}
+.fb-choice .rp-btn { width: 100%; min-height: 48px; }
+.fb-warn {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  background: color-mix(in srgb, var(--gx-warn) 12%, var(--gx-field));
+}
+.fb-warn p { margin: 0; color: var(--gx-text); }
+.fb-warn .rp-btn { width: 100%; min-height: 48px; }
 .fb-charges-head {
   display: grid;
   gap: 10px;
@@ -1337,7 +1363,7 @@
   .fb-summary { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
   .fb-checkin { width: auto; min-width: 240px; }
   .fb-office { grid-column: 1 / -1; }
-  .fb-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fb-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fb-facts div { display: grid; gap: 2px; }
   .fb-facts dd { text-align: left; }
   .fb-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }

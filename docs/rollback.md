@@ -162,6 +162,12 @@ Before merge, `main` was `b12b18968c563aad99a6cd4d78c983f9088bf8ba`. After a squ
 
 Rollback SHA: `b12b18968c563aad99a6cd4d78c983f9088bf8ba`.
 
+# Foaling Billing already-paid days
+
+Before merge, main was d7e4abfa. After a squash-merge, git revert `<squash-sha>` restores Foaling Billing without **Already paid through…**, without the check-in paid-through question, and with Bill Days always posting today. Cards stop showing **Paid through** or **Billed through**. Older backends that omit `canSettle` already hide the settle controls. No frontend schema change. Companion backend is stayblz-backend PR #504. Main's client-mare add-in-place, payouts clarity, and Expenses & profit tab stay.
+
+Rollback SHA: d7e4abfaedb371d9046ef0ce02737fc3bc03a3da.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.

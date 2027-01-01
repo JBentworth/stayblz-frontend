@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { ApiError } from "../api";
 import { zoneDateInput } from "../appTime";
 import { stablePhotoUrl } from "../components/stablePhoto";
 import { useReproApi } from "./api";
@@ -7,19 +8,34 @@ import { isSchemaPending, reproError } from "./errors";
 import {
   FOALING_LOCATION_DEFAULT,
   FOALING_RATE_CHIPS,
+  MANY_UNBILLED_DAYS,
   activeStays,
+  billPreviewThrough,
   billThroughToast,
   categoryLabel,
   chargeStatusLabel,
   checkInMaresFrom,
   centsToDollarInput,
+  coveredThroughFieldLabel,
+  defaultSettleDate,
   departToast,
   dollarsToCents,
+  endOfLastMonth,
+  firstUnbilledDay,
+  foalingDayRange,
+  leftoverAfterPaidThrough,
   mareInitial,
   matchesMareQuery,
   parseBillResult,
   parseCharges,
   parseOverview,
+  parseSettleResult,
+  settleDateError,
+  settleEarliestDate,
+  settleLatestDate,
+  settlePreviewText,
+  settleQuickPicks,
+  settleToast,
   unbilledBoardTotal,
   unbilledPillLabel,
   foalingMoney,
@@ -39,6 +55,7 @@ type Sheet =
   | { kind: "check-in" }
   | { kind: "service"; stay: FoalingStay }
   | { kind: "bill"; stay: FoalingStay }
+  | { kind: "settle"; stay: FoalingStay }
   | { kind: "depart"; stay: FoalingStay }
   | null;
 
@@ -61,6 +78,7 @@ export default function FoalingBilling({
   const [stays, setStays] = useState<FoalingStay[]>([]);
   const [charges, setCharges] = useState<FoalingCharge[]>([]);
   const [presets, setPresets] = useState<FoalingPreset[]>([]);
+  const [canSettle, setCanSettle] = useState(false);
   const [clients, setClients] = useState<BarnClient[]>([]);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [toast, setToast] = useState("");
@@ -84,6 +102,7 @@ export default function FoalingBilling({
         setStays(overview.stays);
         setCharges(overview.charges);
         setPresets(overview.presets);
+        setCanSettle(overview.canSettle);
         setClients(clientBody.clients ?? []);
       })
       .catch((reason) => {
@@ -173,7 +192,11 @@ export default function FoalingBilling({
 
           <section className="fb-section" aria-labelledby="fb-boarders-title">
             <h2 id="fb-boarders-title">Mares on foaling board</h2>
-            <p className="fb-help">Tap a mare to log a service, bill her days, or check her out. Everything here goes to Barn Office.</p>
+            <p className="fb-help">
+              Tap a mare to log a service, bill her days, or check her out.
+              {canSettle ? " If her owner already paid outside Stayblz, mark those days paid." : ""}
+              {" "}Everything billed here goes to Barn Office.
+            </p>
             {loading ? <p className="rp-muted" role="status">Loading foaling board…</p> : null}
             {!loading && boarders.length === 0 ? (
               <div className="fb-empty gx-glass">
@@ -201,6 +224,9 @@ export default function FoalingBilling({
                     <div><dt>Location</dt><dd>{stay.locationName || FOALING_LOCATION_DEFAULT}</dd></div>
                     <div><dt>Arrived</dt><dd>{showDay(stay.arrivedOn)}</dd></div>
                     <div><dt>Daily rate</dt><dd>{foalingMoney(stay.dayRateCents)}/day</dd></div>
+                    {coveredThroughFieldLabel(stay, canSettle) ? (
+                      <div><dt>{coveredThroughFieldLabel(stay, canSettle)}</dt><dd>{showDay(stay.billedThrough)}</dd></div>
+                    ) : null}
                   </dl>
                   {stay.notes ? <p className="fb-note">{stay.notes}</p> : null}
                   <div className="fb-actions">
@@ -213,12 +239,17 @@ export default function FoalingBilling({
                       disabled={stay.unbilledDays <= 0 || busy}
                       onClick={() => setSheet({ kind: "bill", stay })}
                     >
-                      Bill Days to Today
+                      Bill Days
                     </button>
                     <button type="button" className="rp-btn" onClick={() => setSheet({ kind: "depart", stay })}>
                       Check Out Mare
                     </button>
                   </div>
+                  {canSettle ? (
+                    <button type="button" className="rp-btn fb-settle" onClick={() => setSheet({ kind: "settle", stay })}>
+                      Already paid through…
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -276,6 +307,7 @@ export default function FoalingBilling({
           mares={checkInMares}
           clients={clients}
           today={today}
+          canSettle={canSettle}
           busy={busy}
           onClose={() => setSheet(null)}
           onSave={async (body) => {
@@ -316,15 +348,50 @@ export default function FoalingBilling({
       {sheet?.kind === "bill" ? (
         <BillSheet
           stay={sheet.stay}
+          today={today}
+          canSettle={canSettle}
           busy={busy}
           onClose={() => setSheet(null)}
-          onConfirm={async () => {
+          onMarkPaid={() => setSheet({ kind: "settle", stay: sheet.stay })}
+          onConfirm={async (throughDate) => {
             setBusy(true);
             try {
-              const result = parseBillResult(await api.billFoalingStay(sheet.stay.id, { throughDate: today }));
+              const preview = billPreviewThrough(sheet.stay, throughDate, today);
+              const result = parseBillResult(await api.billFoalingStay(sheet.stay.id, { throughDate }));
               setSheet(null);
-              setToast(billThroughToast(result.days, result.charge?.amountCents ?? result.days * sheet.stay.dayRateCents, foalingMoney));
+              setToast(billThroughToast(result.days, result.charge?.amountCents ?? preview.cents, foalingMoney));
               load();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+      {sheet?.kind === "settle" ? (
+        <SettleSheet
+          stay={sheet.stay}
+          today={today}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onSave={async (throughDate) => {
+            setBusy(true);
+            try {
+              const result = parseSettleResult(await api.settleFoalingStay(sheet.stay.id, {
+                throughDate,
+                expectedBilledThrough: sheet.stay.billedThrough,
+              }));
+              const leftover = leftoverAfterPaidThrough(result.stay ?? sheet.stay, throughDate, today);
+              setSheet(null);
+              setToast(settleToast(throughDate, leftover.days, leftover.cents, foalingMoney));
+              load();
+            } catch (reason) {
+              if (reason instanceof ApiError && reason.status === 409) {
+                setSheet(null);
+                setToast("This stay changed somewhere else. The board was reloaded.");
+                load();
+                return;
+              }
+              throw reason;
             } finally {
               setBusy(false);
             }
@@ -368,6 +435,7 @@ function CheckInSheet({
   mares,
   clients,
   today,
+  canSettle,
   busy,
   onClose,
   onSave,
@@ -375,6 +443,7 @@ function CheckInSheet({
   mares: CheckInMare[];
   clients: BarnClient[];
   today: string;
+  canSettle: boolean;
   busy: boolean;
   onClose: () => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
@@ -388,10 +457,21 @@ function CheckInSheet({
   const [rateCents, setRateCents] = useState<number | null>(3500);
   const [customRate, setCustomRate] = useState("");
   const [notes, setNotes] = useState("");
+  const [alreadyPaid, setAlreadyPaid] = useState<"no" | "yes" | "">("");
+  const [settledThrough, setSettledThrough] = useState("");
   const [error, setError] = useState("");
   const visible = mares.filter((mare) => matchesMareQuery(mare, query));
   const customCents = dollarsToCents(customRate);
   const dayRateCents = customRate.trim() ? customCents : rateCents;
+  const askPaid = canSettle && !!arrivedOn && arrivedOn < today;
+  const totalSteps = askPaid ? 4 : 3;
+  const draftStay = {
+    arrivedOn,
+    billedThrough: null as string | null,
+    settleFloor: null as string | null,
+    dayRateCents: dayRateCents ?? 0,
+  };
+  const paidPicks = settleQuickPicks(draftStay, today);
 
   const pickMare = (mare: CheckInMare) => {
     setPicked(mare);
@@ -402,7 +482,7 @@ function CheckInSheet({
 
   return (
     <ReproSheet title="Check In Client Mare" onClose={onClose} wide>
-      <p className="fb-step">Step {step} of 3</p>
+      <p className="fb-step">Step {step} of {totalSteps}</p>
       {step === 1 ? (
         <>
           <p className="fb-help">First, pick the mare who just arrived. Client mares are listed first.</p>
@@ -532,6 +612,12 @@ function CheckInSheet({
                   return;
                 }
                 setError("");
+                if (askPaid) {
+                  setAlreadyPaid("");
+                  setSettledThrough(defaultSettleDate(draftStay, today));
+                  setStep(4);
+                  return;
+                }
                 void onSave({
                   memberHorseId: picked.memberHorseId,
                   dayRateCents,
@@ -541,6 +627,86 @@ function CheckInSheet({
                   notes: notes.trim() || undefined,
                   reproMareId: picked.reproMareId || undefined,
                   horseName: picked.horseName,
+                }).catch((reason) => setError(reproError(reason, "This mare couldn't be checked in just now.")));
+              }}
+            >
+              {askPaid ? "Next: already paid?" : "Start Foaling Board"}
+            </button>
+          </div>
+        </>
+      ) : null}
+      {step === 4 && picked ? (
+        <>
+          <p className="fb-help">
+            {picked.horseName} arrived {showDay(arrivedOn)}. Has her owner already paid some of those days outside Stayblz?
+          </p>
+          <div className="fb-choice" role="group" aria-label="Already paid">
+            <button
+              type="button"
+              className={`rp-btn${alreadyPaid === "no" ? " is-primary" : ""}`}
+              onClick={() => {
+                setAlreadyPaid("no");
+                setError("");
+              }}
+            >
+              No, bill from arrival
+            </button>
+            <button
+              type="button"
+              className={`rp-btn${alreadyPaid === "yes" ? " is-primary" : ""}`}
+              onClick={() => {
+                setAlreadyPaid("yes");
+                setSettledThrough((current) => current || defaultSettleDate(draftStay, today));
+                setError("");
+              }}
+            >
+              Yes, already paid through…
+            </button>
+          </div>
+          {alreadyPaid === "yes" ? (
+            <PaidThroughFields
+              stay={draftStay}
+              today={today}
+              value={settledThrough}
+              picks={paidPicks}
+              onChange={setSettledThrough}
+            />
+          ) : null}
+          {alreadyPaid === "yes" && settledThrough && !settleDateError(draftStay, settledThrough, today) ? (
+            <p className="fb-preview">{settlePreviewText(draftStay, settledThrough, today, foalingMoney)}</p>
+          ) : null}
+          {alreadyPaid === "no" ? (
+            <p className="fb-preview">All days from {showDay(arrivedOn)} will show as unbilled until you bill them.</p>
+          ) : null}
+          <div className="rp-actions">
+            <button type="button" className="rp-btn" onClick={() => setStep(3)}>Back</button>
+            <button
+              type="button"
+              className="rp-btn is-primary"
+              disabled={busy || dayRateCents == null || !alreadyPaid}
+              onClick={() => {
+                if (dayRateCents == null) {
+                  setError("Pick a daily rate, or type one in dollars.");
+                  return;
+                }
+                if (alreadyPaid === "yes") {
+                  const problem = settleDateError(draftStay, settledThrough, today);
+                  if (problem) {
+                    setError(problem);
+                    return;
+                  }
+                }
+                setError("");
+                void onSave({
+                  memberHorseId: picked.memberHorseId,
+                  dayRateCents,
+                  billingClientId: billingClientId || undefined,
+                  arrivedOn,
+                  locationName: locationName.trim() || FOALING_LOCATION_DEFAULT,
+                  notes: notes.trim() || undefined,
+                  reproMareId: picked.reproMareId || undefined,
+                  horseName: picked.horseName,
+                  settledThrough: alreadyPaid === "yes" ? settledThrough : undefined,
                 }).catch((reason) => setError(reproError(reason, "This mare couldn't be checked in just now.")));
               }}
             >
@@ -655,29 +821,192 @@ function ServiceSheet({
   );
 }
 
-function BillSheet({
+function PaidThroughFields({
   stay,
+  today,
+  value,
+  picks,
+  onChange,
+}: {
+  stay: Pick<FoalingStay, "arrivedOn" | "settleFloor">;
+  today: string;
+  value: string;
+  picks: Array<{ id: string; label: string; date: string }>;
+  onChange: (day: string) => void;
+}) {
+  const earliest = settleEarliestDate(stay);
+  const latest = settleLatestDate(today);
+  return (
+    <>
+      <div className="fb-rates" role="group" aria-label="Paid-through quick picks">
+        {picks.map((pick) => (
+          <button
+            key={pick.id}
+            type="button"
+            className={`rp-chip${value === pick.date ? " is-on" : ""}`}
+            onClick={() => onChange(pick.date)}
+          >
+            {pick.label}
+          </button>
+        ))}
+      </div>
+      <div className="rp-field">
+        <label htmlFor="fb-paid-through">Or pick a custom date</label>
+        <input
+          id="fb-paid-through"
+          type="date"
+          value={value}
+          min={earliest}
+          max={latest}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+    </>
+  );
+}
+
+function SettleSheet({
+  stay,
+  today,
   busy,
   onClose,
+  onSave,
+}: {
+  stay: FoalingStay;
+  today: string;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (throughDate: string | null) => Promise<void>;
+}) {
+  const [throughDate, setThroughDate] = useState(defaultSettleDate(stay, today));
+  const [error, setError] = useState("");
+  const picks = settleQuickPicks(stay, today);
+  const problem = settleDateError(stay, throughDate, today);
+  const preview = !problem ? settlePreviewText(stay, throughDate, today, foalingMoney) : "";
+  const canClear = !!stay.billedThrough && !stay.settleFloor;
+  const coveredLabel = coveredThroughFieldLabel(stay, true);
+
+  return (
+    <ReproSheet title={`Already paid through for ${stay.horseName}`} onClose={onClose}>
+      <p className="fb-help">
+        Use this when her owner already paid outside Stayblz. Stayblz will mark those days paid and will not create a charge.
+      </p>
+      {coveredLabel ? <p className="rp-muted">Currently {coveredLabel.toLowerCase()} {showDay(stay.billedThrough)}.</p> : null}
+      {stay.settleFloor ? (
+        <p className="rp-muted">Days already billed in Stayblz go through {showDay(stay.settleFloor)}. The date can't go before that.</p>
+      ) : null}
+      <PaidThroughFields stay={stay} today={today} value={throughDate} picks={picks} onChange={setThroughDate} />
+      {preview ? <p className="fb-preview">{preview}</p> : null}
+      {error ? <p role="alert">{error}</p> : null}
+      <div className="rp-actions">
+        <button type="button" className="rp-btn" onClick={onClose}>Not now</button>
+        <button
+          type="button"
+          className="rp-btn is-primary"
+          disabled={busy || !!problem || !throughDate}
+          onClick={() => {
+            const nextProblem = settleDateError(stay, throughDate, today);
+            if (nextProblem) {
+              setError(nextProblem);
+              return;
+            }
+            setError("");
+            void onSave(throughDate).catch((reason) => setError(reproError(reason, "Those paid days couldn't be saved just now.")));
+          }}
+        >
+          Save paid-through date
+        </button>
+      </div>
+      {canClear ? (
+        <button
+          type="button"
+          className="rp-btn fb-clear"
+          disabled={busy}
+          onClick={() => {
+            setError("");
+            void onSave(null).catch((reason) => setError(reproError(reason, "The paid-through date couldn't be cleared just now.")));
+          }}
+        >
+          Clear paid-through date
+        </button>
+      ) : null}
+    </ReproSheet>
+  );
+}
+
+function BillSheet({
+  stay,
+  today,
+  canSettle,
+  busy,
+  onClose,
+  onMarkPaid,
   onConfirm,
 }: {
   stay: FoalingStay;
+  today: string;
+  canSettle: boolean;
   busy: boolean;
   onClose: () => void;
-  onConfirm: () => Promise<void>;
+  onMarkPaid: () => void;
+  onConfirm: (throughDate: string) => Promise<void>;
 }) {
+  const firstDay = firstUnbilledDay(stay);
+  const lastMonth = endOfLastMonth(today);
+  const lastMonthOk = !!lastMonth && lastMonth >= firstDay && lastMonth <= today;
+  const [throughDate, setThroughDate] = useState(today);
   const [error, setError] = useState("");
-  const days = stay.unbilledDays;
-  const dayWord = days === 1 ? "1 day" : `${days} days`;
+  const preview = billPreviewThrough(stay, throughDate, today);
+  const dayWord = preview.days === 1 ? "1 day" : `${preview.days} days`;
+  const manyDays = stay.unbilledDays > MANY_UNBILLED_DAYS;
+
   return (
-    <ReproSheet title="Bill Days to Today" onClose={onClose}>
+    <ReproSheet title={`Bill days for ${stay.horseName}`} onClose={onClose}>
+      {canSettle && manyDays ? (
+        <div className="fb-warn">
+          <p>
+            {stay.horseName} has {stay.unbilledDays} unbilled days. If her owner already paid some of those days, mark them paid first so you don't bill months by accident.
+          </p>
+          <button type="button" className="rp-btn" onClick={onMarkPaid}>Already paid through…</button>
+        </div>
+      ) : null}
+      <p className="fb-help">Pick the last day to bill. The default is today. Monthly board can stop at the end of last month.</p>
+      <div className="fb-rates" role="group" aria-label="Bill-through quick picks">
+        <button
+          type="button"
+          className={`rp-chip${throughDate === today ? " is-on" : ""}`}
+          onClick={() => setThroughDate(today)}
+        >
+          Today
+        </button>
+        {lastMonthOk ? (
+          <button
+            type="button"
+            className={`rp-chip${throughDate === lastMonth ? " is-on" : ""}`}
+            onClick={() => setThroughDate(lastMonth)}
+          >
+            End of last month
+          </button>
+        ) : null}
+      </div>
+      <div className="rp-field">
+        <label htmlFor="fb-bill-through">Bill through</label>
+        <input
+          id="fb-bill-through"
+          type="date"
+          value={throughDate}
+          min={firstDay}
+          max={today}
+          onChange={(e) => setThroughDate(e.target.value)}
+        />
+      </div>
       <p className="fb-help">
-        This will add <strong>{dayWord}</strong> of foaling board for {stay.horseName} — <strong>{foalingMoney(stay.unbilledBoardCents)}</strong> — to Barn Office billing.
+        This will add <strong>{dayWord}</strong> of foaling board for {stay.horseName} — <strong>{foalingMoney(preview.cents)}</strong> — to Barn Office billing.
       </p>
       <p className="rp-muted">
-        {stay.unbilledFrom && stay.unbilledThrough
-          ? `${showDay(stay.unbilledFrom)} through ${showDay(stay.unbilledThrough)} at ${foalingMoney(stay.dayRateCents)}/day.`
-          : `${foalingMoney(stay.dayRateCents)}/day.`}
+        {preview.start && preview.end
+          ? `${foalingDayRange(preview.start, preview.end)} at ${foalingMoney(stay.dayRateCents)}/day.`
+          : "No days to bill for that date."}
       </p>
       {error ? <p role="alert">{error}</p> : null}
       <div className="rp-actions">
@@ -685,10 +1014,10 @@ function BillSheet({
         <button
           type="button"
           className="rp-btn is-primary"
-          disabled={busy}
+          disabled={busy || preview.days <= 0 || !throughDate}
           onClick={() => {
             setError("");
-            void onConfirm().catch((reason) => setError(reproError(reason, "Those days couldn't be billed just now.")));
+            void onConfirm(throughDate).catch((reason) => setError(reproError(reason, "Those days couldn't be billed just now.")));
           }}
         >
           Yes, bill these days

@@ -175,6 +175,8 @@ export function useReproApi(stableId: string) {
       patch<{ stay: unknown }>(`/foaling-billing/stays/${encodeURIComponent(id)}`, body),
     billFoalingStay: (id: string, body: Record<string, unknown> = {}) =>
       post<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/bill-through`, body),
+    settleFoalingStay: (id: string, body: Record<string, unknown>) =>
+      post<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/settle`, body),
     departFoalingStay: (id: string, body: Record<string, unknown> = {}) =>
       post<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/depart`, body),
     logFoalingService: (body: Record<string, unknown>) => post<{ charge: unknown }>("/foaling-billing/services", body),

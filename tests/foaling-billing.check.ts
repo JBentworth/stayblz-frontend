@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  billPreviewThrough,
   billThroughToast,
   chargeStatusLabel,
   checkInMaresFrom,
+  defaultSettleDate,
   dollarsToCents,
+  endOfLastMonth,
+  inclusiveFoalingDays,
+  leftoverAfterPaidThrough,
   parseOverview,
+  coveredThroughFieldLabel,
+  settleDateError,
+  settlePreviewText,
+  settleQuickPicks,
   sortCheckInMares,
   unbilledBoardTotal,
   unbilledPillLabel,
@@ -53,6 +62,67 @@ test("empty overview still offers the default foaling service tiles", () => {
   const overview = parseOverview({});
   assert.equal(overview.stays.length, 0);
   assert.equal(overview.presets.some((preset) => preset.id === "custom_service"), true);
+  assert.equal(overview.canSettle, false);
+});
+
+test("overview canSettle and settleFloor parse from the backend", () => {
+  const overview = parseOverview({
+    canSettle: true,
+    stays: [{
+      id: "stay-1",
+      memberHorseId: "horse-1",
+      arrivedOn: "2026-08-15",
+      billedThrough: "2026-11-30",
+      settleFloor: "2026-10-31",
+      dayRateCents: 1500,
+      unbilledDays: 29,
+      horseName: "Grant Me a Wish",
+    }],
+  });
+  assert.equal(overview.canSettle, true);
+  assert.equal(overview.stays[0]?.billedThrough, "2026-11-30");
+  assert.equal(overview.stays[0]?.settleFloor, "2026-10-31");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: "2026-10-31" }, true), "Paid through");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: "2026-11-30" }, true), "Billed through");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: null }, true), "Paid through");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: null }, false), "Billed through");
+});
+
+test("paid-through preview uses inclusive days and plain words", () => {
+  const stay = { arrivedOn: "2026-08-15", billedThrough: null, settleFloor: null, dayRateCents: 1500 };
+  assert.equal(inclusiveFoalingDays("2026-08-15", "2026-11-30"), 108);
+  assert.equal(endOfLastMonth("2026-12-29"), "2026-11-30");
+  assert.deepEqual(leftoverAfterPaidThrough(stay, "2026-11-30", "2026-12-29"), {
+    start: "2026-12-01",
+    end: "2026-12-29",
+    days: 29,
+    cents: 43500,
+  });
+  assert.equal(
+    settlePreviewText(stay, "2026-11-30", "2026-12-29", money),
+    "Aug 15 – Nov 30 marked paid. 29 days ($435) left to bill. No charge is created.",
+  );
+  assert.equal(settleDateError(stay, "2026-08-14", "2026-12-29"), "The paid-through date can't be before she arrived.");
+  assert.equal(settleDateError({ ...stay, settleFloor: "2026-10-31" }, "2026-10-30", "2026-12-29"), "Days already billed in Stayblz go through Oct 31, 2026.");
+  assert.equal(settleDateError({ ...stay, settleFloor: "2026-10-31" }, null, "2026-12-29"), "Days already billed in Stayblz can't be cleared.");
+  assert.equal(defaultSettleDate(stay, "2026-12-29"), "2026-11-30");
+  assert.deepEqual(settleQuickPicks(stay, "2026-12-29").map((pick) => pick.label), ["End of last month", "End of this month"]);
+});
+
+test("bill-through preview counts inclusive days up to the chosen date", () => {
+  const stay = { arrivedOn: "2026-08-15", billedThrough: "2026-11-30", dayRateCents: 1500, departedOn: null };
+  assert.deepEqual(billPreviewThrough(stay, "2026-12-29", "2026-12-29"), {
+    start: "2026-12-01",
+    end: "2026-12-29",
+    days: 29,
+    cents: 43500,
+  });
+  assert.deepEqual(billPreviewThrough(stay, "2026-11-30", "2026-12-29"), {
+    start: null,
+    end: null,
+    days: 0,
+    cents: 0,
+  });
 });
 
 test("unbilled pills and bill-through toasts stay in plain English", () => {
@@ -102,6 +172,7 @@ test("check-in list puts client mares first and skips mares already on board", (
       departedOn: null,
       dayRateCents: 3500,
       billedThrough: null,
+      settleFloor: null,
       notes: "",
       active: true,
       unbilledDays: 1,
@@ -130,6 +201,7 @@ test("check-in list puts client mares first and skips mares already on board", (
     departedOn: null,
     dayRateCents: 3500,
     billedThrough: null,
+    settleFloor: null,
     notes: "",
     active: true,
     unbilledDays: 7,

@@ -1,6 +1,46 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockWorkspace, stableId } from "./workspace-fixture";
 
+function denverToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date());
+}
+
+function addDays(day: string, days: number) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return day;
+  return new Date(Date.UTC(+match[1], +match[2] - 1, +match[3] + days)).toISOString().slice(0, 10);
+}
+
+function inclusiveDays(start: string, end: string) {
+  if (end < start) return 0;
+  return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
+function endOfLastMonth(today: string) {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(today);
+  if (!match) return today;
+  return new Date(Date.UTC(+match[1], +match[2] - 1, 0)).toISOString().slice(0, 10);
+}
+
+function money(cents: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+}
+
+function shortDay(day: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return day;
+  return new Date(Date.UTC(+match[1], +match[2] - 1, +match[3], 12)).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 const member = { id: "11111111-1111-4111-8111-111111111111", displayName: "Ada Owner", role: "member" };
 const horseId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const stayId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -54,11 +94,16 @@ const presets = [
   { id: "custom_service", label: "Custom Service", category: "other", unitCents: null, description: "", custom: true },
 ];
 
-async function mockFoaling(page: Page, role = "owner", startEmpty = false) {
+async function mockFoaling(page: Page, role = "owner", startEmpty = false, options: {
+  canSettle?: boolean;
+  stay?: typeof stay & { settleFloor?: string | null };
+  conflictSettle?: boolean;
+} = {}) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await mockWorkspace(page, role);
   const posted: { path: string; body: Record<string, unknown> }[] = [];
-  let stays = startEmpty ? [] as typeof stay[] : [stay];
+  const boardStay = options.stay ?? stay;
+  let stays = startEmpty ? [] as Array<typeof boardStay> : [boardStay];
   let charges = [{
     id: "chg-board",
     horseId,
@@ -124,7 +169,7 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false) {
     if (path === "/api/workspace/billing/clients") return json({ clients: [{ id: clientId, name: "Riley Client" }] });
     if (path === "/api/workspace/reproduction/billing/clients") return json({ clients: [{ id: clientId, name: "Riley Client" }] });
     if (path === "/api/workspace/reproduction/foaling-billing/overview") {
-      return json({ stays, charges, presets });
+      return json({ stays, charges, presets, ...(options.canSettle ? { canSettle: true } : {}) });
     }
     if (path === "/api/workspace/reproduction/foaling-billing/charges") {
       const horse = url.searchParams.get("memberHorseId");
@@ -134,11 +179,21 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false) {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       posted.push({ path: "stays", body });
       stays = [];
-      return json({ stay: { ...stay, ...body, unbilledDays: 1, unbilledBoardCents: Number(body.dayRateCents ?? 3500) } }, 201);
+      const settledThrough = typeof body.settledThrough === "string" ? body.settledThrough : null;
+      return json({
+        stay: {
+          ...boardStay,
+          ...body,
+          billedThrough: settledThrough,
+          unbilledDays: settledThrough ? 0 : 1,
+          unbilledBoardCents: settledThrough ? 0 : Number(body.dayRateCents ?? 3500),
+        },
+      }, 201);
     }
     if (path === `/api/workspace/reproduction/foaling-billing/stays/${stayId}/bill-through` && method === "POST") {
       posted.push({ path: "bill-through", body: (route.request().postDataJSON() as Record<string, unknown>) ?? {} });
-      stays = [{ ...stay, unbilledDays: 0, unbilledBoardCents: 0, billedThrough: "2026-12-26" }];
+      const throughDate = String((route.request().postDataJSON() as Record<string, unknown>)?.throughDate ?? boardStay.unbilledThrough ?? "2026-12-26");
+      stays = [{ ...boardStay, unbilledDays: 0, unbilledBoardCents: 0, billedThrough: throughDate }];
       return json({
         billed: true,
         days: 7,
@@ -163,7 +218,7 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false) {
     if (path === `/api/workspace/reproduction/foaling-billing/stays/${stayId}/depart` && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       posted.push({ path: "depart", body });
-      stays = [{ ...stay, active: false, departedOn: String(body.departedOn ?? "2026-12-26"), unbilledDays: 0, unbilledBoardCents: 0 }];
+      stays = [{ ...boardStay, active: false, departedOn: String(body.departedOn ?? "2026-12-26"), unbilledDays: 0, unbilledBoardCents: 0 }];
       return json({
         billed: body.billRemaining !== false,
         days: 7,
@@ -184,6 +239,26 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false) {
           createdAt: "2026-12-26T12:00:00.000Z",
         },
       });
+    }
+    if (path === `/api/workspace/reproduction/foaling-billing/stays/${stayId}/settle` && method === "POST") {
+      const body = (route.request().postDataJSON() as Record<string, unknown>) ?? {};
+      posted.push({ path: "settle", body });
+      if (options.conflictSettle) {
+        return json({ error: "This stay changed while you were working.", code: "stay_changed" }, 409);
+      }
+      const throughDate = body.throughDate == null ? null : String(body.throughDate);
+      const today = denverToday();
+      const leftoverStart = throughDate ? addDays(throughDate, 1) : boardStay.arrivedOn;
+      const leftoverDays = inclusiveDays(leftoverStart, today);
+      stays = [{
+        ...boardStay,
+        billedThrough: throughDate,
+        unbilledDays: leftoverDays,
+        unbilledBoardCents: leftoverDays * boardStay.dayRateCents,
+        unbilledFrom: leftoverDays ? leftoverStart : null,
+        unbilledThrough: leftoverDays ? today : null,
+      }];
+      return json({ stay: stays[0], days: throughDate ? boardStay.unbilledDays : 0 });
     }
     if (path === "/api/workspace/reproduction/foaling-billing/services" && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -277,12 +352,14 @@ test("log service, bill days, and check out stay obvious on a phone", async ({ p
   });
   await expect(page.getByText("Saved Foaling Fee for Silver Mare.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Bill Days to Today" }).click();
-  const bill = page.getByRole("dialog", { name: "Bill Days to Today" });
-  await expect(bill.getByText("7 days")).toBeVisible();
-  await expect(bill.getByText("$245")).toBeVisible();
+  await page.getByRole("button", { name: "Bill Days" }).click();
+  const bill = page.getByRole("dialog", { name: "Bill days for Silver Mare" });
+  const today = denverToday();
+  const billDays = inclusiveDays("2026-12-20", today);
+  await expect(bill.getByText(billDays === 1 ? "1 day" : `${billDays} days`)).toBeVisible();
+  await expect(bill.getByText(money(billDays * 3500))).toBeVisible();
   await bill.getByRole("button", { name: "Yes, bill these days" }).click();
-  await expect.poll(() => posted.some((call) => call.path === "bill-through")).toBe(true);
+  await expect.poll(() => posted.find((call) => call.path === "bill-through")?.body).toMatchObject({ throughDate: today });
   await expect(page.getByText("Added 7 days ($245) to Barn Office billing")).toBeVisible();
 
   await page.getByRole("button", { name: "Check Out Mare" }).click();
@@ -309,4 +386,121 @@ test("members cannot log foaling board charges", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Foaling Billing" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/owner and managers/)).toBeVisible();
   await expect(page.getByRole("button", { name: "+ Check In Client Mare" })).toHaveCount(0);
+});
+
+const longStay = {
+  ...stay,
+  arrivedOn: "2026-08-15",
+  dayRateCents: 1500,
+  billedThrough: null as string | null,
+  settleFloor: null as string | null,
+  unbilledDays: 137,
+  unbilledBoardCents: 205500,
+  unbilledFrom: "2026-08-15",
+  unbilledThrough: "2026-12-29",
+  horseName: "Grant Me a Wish",
+  collarNumber: "1",
+  clientName: "Colton Vantassel",
+};
+
+test("older backends hide already-paid controls", async ({ page }) => {
+  await mockFoaling(page, "owner", false, { stay: { ...longStay, billedThrough: "2026-11-30" } });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("heading", { name: "Grant Me a Wish" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Already paid through…" })).toHaveCount(0);
+  await expect(page.getByText("Billed through", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paid through", { exact: true })).toHaveCount(0);
+});
+
+test("a stay billed in Stayblz says billed through, not paid through", async ({ page }) => {
+  await mockFoaling(page, "owner", false, {
+    canSettle: true,
+    stay: { ...longStay, billedThrough: "2026-11-30", settleFloor: "2026-11-30", unbilledDays: 29, unbilledBoardCents: 43500 },
+  });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("heading", { name: "Grant Me a Wish" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Billed through", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paid through", { exact: true })).toHaveCount(0);
+});
+
+test("staff can mark outside payments as already paid through a date", async ({ page }) => {
+  const posted = await mockFoaling(page, "owner", false, { canSettle: true, stay: longStay });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("heading", { name: "Grant Me a Wish" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Already paid through…" }).click();
+  const sheet = page.getByRole("dialog", { name: "Already paid through for Grant Me a Wish" });
+  const today = denverToday();
+  const lastMonth = endOfLastMonth(today);
+  await sheet.getByRole("button", { name: "End of last month" }).click();
+  const leftoverDays = inclusiveDays(addDays(lastMonth, 1), today);
+  await expect(sheet.getByText(`${shortDay("2026-08-15")} – ${shortDay(lastMonth)} marked paid.`)).toBeVisible();
+  await expect(sheet.getByText(`${leftoverDays} days (${money(leftoverDays * 1500)}) left to bill. No charge is created.`)).toBeVisible();
+  await sheet.getByRole("button", { name: "Save paid-through date" }).click();
+  await expect.poll(() => posted.find((call) => call.path === "settle")?.body).toMatchObject({
+    throughDate: lastMonth,
+    expectedBilledThrough: null,
+  });
+  await expect(page.getByText(/Marked paid through/)).toBeVisible();
+  await expect(page.getByText("Paid through", { exact: true })).toBeVisible();
+});
+
+test("bill sheet hides the already-paid prompt for a normal monthly balance", async ({ page }) => {
+  await mockFoaling(page, "owner", false, {
+    canSettle: true,
+    stay: { ...longStay, unbilledDays: 30, unbilledBoardCents: 45000 },
+  });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("button", { name: "Bill Days" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Bill Days" }).click();
+  const bill = page.getByRole("dialog", { name: "Bill days for Grant Me a Wish" });
+  await expect(bill.getByRole("button", { name: "Already paid through…" })).toHaveCount(0);
+});
+
+test("bill sheet offers already paid when many days are unbilled, and can bill through last month", async ({ page }) => {
+  const posted = await mockFoaling(page, "owner", false, { canSettle: true, stay: longStay });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("button", { name: "Bill Days" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Bill Days" }).click();
+  const bill = page.getByRole("dialog", { name: "Bill days for Grant Me a Wish" });
+  await expect(bill.getByText(/137 unbilled days/)).toBeVisible();
+  await expect(bill.getByRole("button", { name: "Already paid through…" })).toBeVisible();
+  const today = denverToday();
+  const lastMonth = endOfLastMonth(today);
+  await bill.getByRole("button", { name: "End of last month" }).click();
+  const days = inclusiveDays("2026-08-15", lastMonth);
+  await expect(bill.getByText(days === 1 ? "1 day" : `${days} days`)).toBeVisible();
+  await expect(bill.getByText(money(days * 1500))).toBeVisible();
+  await bill.getByRole("button", { name: "Yes, bill these days" }).click();
+  await expect.poll(() => posted.find((call) => call.path === "bill-through")?.body).toMatchObject({ throughDate: lastMonth });
+});
+
+test("check-in asks about past payments when arrival is in the past", async ({ page }) => {
+  const posted = await mockFoaling(page, "owner", true, { canSettle: true });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  const sheet = page.getByRole("dialog", { name: "Check In Client Mare" });
+  await sheet.getByRole("button", { name: /Silver Mare/ }).click();
+  await sheet.getByLabel("Arrival date").fill("2026-08-15");
+  await sheet.getByRole("button", { name: "Next: set the daily rate" }).click();
+  await expect(sheet.getByText("Step 3 of 4")).toBeVisible();
+  await sheet.getByRole("button", { name: "Next: already paid?" }).click();
+  await expect(sheet.getByText("Step 4 of 4")).toBeVisible();
+  await sheet.getByRole("button", { name: "Yes, already paid through…" }).click();
+  const lastMonth = endOfLastMonth(denverToday());
+  await sheet.getByRole("button", { name: "End of last month" }).click();
+  await sheet.getByRole("button", { name: "Start Foaling Board" }).click();
+  await expect.poll(() => posted.find((call) => call.path === "stays")?.body).toMatchObject({
+    arrivedOn: "2026-08-15",
+    settledThrough: lastMonth,
+  });
+});
+
+test("a settle conflict reloads the board", async ({ page }) => {
+  await mockFoaling(page, "owner", false, { canSettle: true, stay: longStay, conflictSettle: true });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "Already paid through…" }).click();
+  const sheet = page.getByRole("dialog", { name: "Already paid through for Grant Me a Wish" });
+  await sheet.getByRole("button", { name: "Save paid-through date" }).click();
+  await expect(page.getByText("This stay changed somewhere else. The board was reloaded.")).toBeVisible();
 });
