@@ -2,8 +2,22 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../auth";
 import { ApiError } from "../api";
 import Modal from "../components/Modal";
+import DialogHead from "../components/ui/DialogHead";
 import { watchGroupsApi, type WatchGroupSummary } from "./api";
 import "./watch-groups.css";
+
+function formatUsdInput(raw: string) {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  return `$${Number(digits).toLocaleString("en-US")}`;
+}
+
+function parseUsdInput(raw: string) {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return null;
+  const value = Number(digits);
+  return Number.isFinite(value) ? value : null;
+}
 
 export default function AddToGroupButton({
   horseName,
@@ -20,7 +34,7 @@ export default function AddToGroupButton({
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<WatchGroupSummary[]>([]);
   const [groupId, setGroupId] = useState("");
-  const [target, setTarget] = useState("20000");
+  const [target, setTarget] = useState("$20,000");
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,9 +72,9 @@ export default function AddToGroupButton({
         Add to group
       </button>
       {open ? (
-        <Modal onClose={() => setOpen(false)} label={`Add ${horseName} to a group`}>
-          <div className="wg-form">
-            <h2>Add {horseName}</h2>
+        <Modal onClose={() => setOpen(false)} label={`Add ${horseName} to a group`} className="gx-glass wg-add-sheet">
+          <DialogHead kicker="Watch group" title={`Add ${horseName}`} onClose={() => setOpen(false)} />
+          <div className="dlg wg-form">
             {groups.length === 0 ? <p className="wg-note">Create a group first from Watch groups.</p> : null}
             <label>
               Group
@@ -72,7 +86,11 @@ export default function AddToGroupButton({
             </label>
             <label>
               Target max claim price
-              <input inputMode="numeric" value={target} onChange={(event) => setTarget(event.target.value)} />
+              <input
+                inputMode="numeric"
+                value={target}
+                onChange={(event) => setTarget(formatUsdInput(event.target.value))}
+              />
             </label>
             <label>
               Why this horse
@@ -83,18 +101,18 @@ export default function AddToGroupButton({
             <div className="wg-actions">
               <button
                 type="button"
-                className="btn-primary"
+                className="btn btn-primary"
                 disabled={busy || !groupId}
                 onClick={() => {
                   setBusy(true);
                   setError("");
-                  const price = Number(String(target).replace(/[$,]/g, ""));
+                  const price = parseUsdInput(target);
                   void watchGroupsApi
                     .addHorse(groupId, {
                       horseName,
                       horseKey,
                       code: code || undefined,
-                      targetClaimUsd: Number.isFinite(price) ? price : null,
+                      targetClaimUsd: price,
                       comment: comment.trim() || undefined,
                     })
                     .then(() => setDone(true))
@@ -106,7 +124,7 @@ export default function AddToGroupButton({
               >
                 {busy ? "Adding…" : "Add horse"}
               </button>
-              <button type="button" className="btn-quiet" onClick={() => setOpen(false)}>Close</button>
+              <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)}>Close</button>
             </div>
           </div>
         </Modal>

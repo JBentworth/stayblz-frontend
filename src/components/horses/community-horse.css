@@ -28,23 +28,29 @@
 .ch-gallery-empty {
   display: grid;
   place-items: center;
-  width: 100%;
-  aspect-ratio: 4 / 3;
+  width: 72px;
+  height: 72px;
+  aspect-ratio: 1;
   border-radius: 16px;
   background: radial-gradient(90% 120% at 50% 110%, color-mix(in srgb, var(--gx-accent) 22%, transparent), transparent 60%), var(--gx-field);
   color: var(--gx-muted);
-  font-size: clamp(2rem, 6vw, 3.4rem);
+  font-size: 1.35rem;
   font-weight: 800;
   letter-spacing: -0.04em;
 }
-@media (min-width: 1025px) {
-  .ch-profile .cm-gallery:has(.ch-gallery-empty) { align-self: stretch; min-height: 100%; }
-  .ch-gallery-empty {
-    flex: 1 1 auto;
-    aspect-ratio: auto;
-    min-height: 220px;
-    max-height: none;
-  }
+.ch-profile .cm-gallery:has(.ch-gallery-empty) { width: 72px; }
+.ch-profile .cm-horse-hero:has(.ch-gallery-empty) {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+.ch-profile .cm-horse-hero:has(.ch-gallery-empty) > .cm-gallery { grid-column: 1; grid-row: 1; }
+.ch-profile .cm-horse-hero:has(.ch-gallery-empty) > .cm-horse-identity { grid-column: 2; grid-row: 1; }
+.ch-profile .cm-horse-hero:has(.ch-gallery-empty) > :not(.cm-gallery):not(.cm-horse-identity) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1024px) {
+  .ch-profile .cm-horse-hero:has(.ch-gallery-empty) > .cm-gallery,
+  .ch-profile .cm-horse-hero:has(.ch-gallery-empty) > .cm-horse-identity { grid-row: 1; }
+  .ch-profile .cm-horse-hero:has(.ch-gallery-empty) > .cm-horse-identity { grid-column: 2; }
 }
 .ch-gallery-empty img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ch-source {
@@ -88,6 +94,11 @@
 }
 .ch-empty { margin: 0; color: var(--gx-muted); }
 .ch-profile .cm-big-stats dd { overflow-wrap: anywhere; white-space: normal; font-variant-numeric: tabular-nums; }
+.ch-profile .cm-horse-hero-metrics { padding-right: 8px; }
+@media (max-width: 900px) {
+  .ch-profile { padding-bottom: calc(var(--gx-tabbar-space, 86px) + 72px + env(safe-area-inset-bottom, 0px)); }
+  .ch-source { margin-right: 56px; }
+}
 .ch-profile .ch-race-data dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .ch-workout { grid-template-columns: minmax(0, 1fr); }
