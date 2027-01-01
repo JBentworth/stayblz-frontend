@@ -872,6 +872,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 }
 .cm-my .cm-seg-scroll::-webkit-scrollbar { display: none; }
 .cm-my-horse { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cm-following { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 .cm-my-horse .cm-horse { height: auto; }
 .cm-horse-papers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cm-horse-papers .cm-btn { min-height: 44px; }

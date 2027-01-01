@@ -36,6 +36,7 @@ import { HorseShareBlock } from "./HorseShare";
 import ReportButton from "../safety/ReportButton";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { careerView, catalogLinked, catalogPageUrl, honestStatLabels } from "../../horses/careerSummary";
+import { followedHorsePath, isFollowedHorse } from "../../horses/followedHorse";
 import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import { formatHorsePedigree } from "../../horses/horsePedigree";
 import { displayHorseName } from "../../nominations/horseName";
@@ -236,12 +237,13 @@ export function HorseCard({
   const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
   const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
-  const canEdit = !!showOwnerTools && !!onEdit;
-  const ownerContext = Boolean(profileTo || showOwnerTools);
+  const followed = isFollowedHorse(horse);
+  const canEdit = !!showOwnerTools && !!onEdit && !followed;
+  const ownerContext = Boolean(profileTo || showOwnerTools) && !followed;
   const publicHref = horse.raceData?.name && horse.raceData.code
     ? horseSharePath(horse.raceData.code, horse.raceData.name, horse.trainer, { breed: horse.breed, sire: horse.sire, dam: horse.dam, damSire: horse.damSire })
     : `/community/horses/${horse.id}?view=public`;
-  const href = profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
+  const href = followed ? followedHorsePath(horse) : profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
   const shownName = displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear, color: horse.color, sex: horse.sex });
   return (
@@ -256,14 +258,15 @@ export function HorseCard({
         {!!horse.imageCount && horse.imageCount > 1 && (
           <span className="cm-photo-count" aria-label={`${horse.imageCount} photos`}><Icon.Photo /> {horse.imageCount}</span>
         )}
-        {showOwnerTools && horse.visibility && horse.visibility !== "inherit" && horse.visibility !== "members" && (
+        {followed && <span className="cm-private-chip">Following</span>}
+        {showOwnerTools && !followed && horse.visibility && horse.visibility !== "inherit" && horse.visibility !== "members" && (
           <span className="cm-private-chip"><Icon.Lock /> {horse.visibility === "private" ? "Only you" : "Followers"}</span>
         )}
       </Link>
       <div className="cm-horse-body">
         <div className="cm-horse-title">
           <h3><Link to={href}>{shownName}</Link></h3>
-          {showOwnerTools && (onEdit || onShare) && (
+          {showOwnerTools && !followed && (onEdit || onShare) && (
             <span className="cm-horse-tools">
               {onShare && (
                 <button type="button" className="cm-icon-btn" onClick={onShare} aria-label={`Share ${horse.name}`} title="Share">
@@ -292,10 +295,10 @@ export function HorseCard({
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
         <CatalogEntry show={catalogLinked(horse.catalog)} href={catalogPageUrl(horse.catalog)} catalogPage={horse.catalogPage} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear, horseId: horse.id }} from="/account/horses" />
-        {careHref && (
+        {careHref && !followed && (
           <Link className="cm-btn cm-horse-care" to={careHref}>Care</Link>
         )}
-        {showOwnerTools && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
+        {showOwnerTools && !followed && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
           <p className="cm-horse-owners">
             {(horse.role === "coowner" || !!horse.coOwners) && (
               <span className="cm-tag is-muted">
