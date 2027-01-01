@@ -162,6 +162,12 @@ function meetingPanelKey(meeting: Meeting) {
   return `${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
 }
 
+/** Date prefix of `?meeting=2026-12-31-gallops-us-belmont-park`. */
+function urlMeetingDate(key: string | null) {
+  const day = (key ?? "").slice(0, 10);
+  return isISODate(day) ? day : null;
+}
+
 /** Race cards already opened in this session. Search can use them without requesting the rest of the card. */
 function cachedMeetingCards(meetings: Meeting[]) {
   const details = new Map<string, RaceDetail>();
@@ -213,9 +219,20 @@ function MeetingsView({
   const rawTo = params.get("to");
   // No from/to in the address means every upcoming day the search can cover. A chosen date, including today, stays put.
   const custom = inWindow(rawFrom) || inWindow(rawTo);
-  const queryFrom = !custom ? today : inWindow(rawFrom) ? rawFrom : today;
+  const linkedDate = urlMeetingDate(params.get("meeting"));
+  const queryFrom = !custom
+    ? linkedDate && inWindow(linkedDate) && linkedDate < today
+      ? linkedDate
+      : today
+    : inWindow(rawFrom)
+      ? rawFrom
+      : today;
   const queryCap = [max, shiftDate(queryFrom, maxSpan - 1)].sort()[0];
-  const queryTo = !custom ? horizon : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap ? rawTo : queryFrom;
+  const queryTo = !custom
+    ? horizon
+    : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap
+      ? rawTo
+      : queryFrom;
   const codes = listParam(params.get("codes"), CODES);
   const zones = listParam(params.get("tz"), ZONES);
   const countries = listParam(params.get("country"), COUNTRIES);
@@ -236,6 +253,8 @@ function MeetingsView({
   const pushedMeetingRef = useRef(false);
   const pushedRaceRef = useRef(false);
   const prevUrlRaceRef = useRef<string | null>(urlRace);
+  const openedUrlRaceRef = useRef(false);
+  const holdUrlRaceRef = useRef(false);
   const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
     if (!meeting.slug || r.number === null) return null;
     return {
@@ -286,6 +305,7 @@ function MeetingsView({
       navigate(-1);
       return;
     }
+    holdUrlRaceRef.current = true;
     setRace(null);
     setBriefOnOpen(false);
     if (params.get("race") || params.get("track")) {
@@ -365,14 +385,14 @@ function MeetingsView({
   const groups = useMemo(() => groupByDate(shown), [shown]);
   const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? null;
   useEffect(() => {
-    if (!data) return;
+    if (!data || meetings.loading) return;
     if (urlMeetingKey && !openMeeting) {
       pushedMeetingRef.current = false;
       set({ meeting: "", race: "" }, { replace: true });
     } else if (autoMeetingKey && !openMeeting) {
       setAutoMeetingKey(null);
     }
-  }, [data, openMeeting, urlMeetingKey, autoMeetingKey]);
+  }, [data, meetings.loading, openMeeting, urlMeetingKey, autoMeetingKey]);
   useEffect(() => {
     if (!filter.trim()) {
       if (autoMeetingKey) setAutoMeetingKey(null);
@@ -400,13 +420,20 @@ function MeetingsView({
   useEffect(() => {
     const prev = prevUrlRaceRef.current;
     prevUrlRaceRef.current = urlRace;
+    if (!urlRace) {
+      openedUrlRaceRef.current = false;
+      holdUrlRaceRef.current = false;
+    }
     if (prev && !urlRace) {
       pushedRaceRef.current = false;
       setRace(null);
-    } else if (!prev && urlRace && openMeeting && !race) {
+    } else if (urlRace && openMeeting && !race && !openedUrlRaceRef.current && !holdUrlRaceRef.current) {
       const num = Number(urlRace);
       const chosen = Number.isInteger(num) ? (Array.isArray(openMeeting.races) ? openMeeting.races : []).find((item) => item.number === num) : null;
-      if (chosen) openRace(openMeeting, chosen, false);
+      if (chosen) {
+        openedUrlRaceRef.current = true;
+        openRace(openMeeting, chosen, false);
+      }
     }
   }, [urlRace, openMeeting, race]);
 
@@ -423,6 +450,7 @@ function MeetingsView({
       set({ from: value, to: value });
       return;
     }
+    // Keep the chosen From. A To past the span cap stays on the last day that range can cover.
     set({ from: displayFrom, to: value > toCap ? toCap : value });
   };
 
@@ -601,12 +629,14 @@ function MeetingsView({
           }}
           onStats={(t) => {
             pushedRaceRef.current = false;
+            holdUrlRaceRef.current = true;
             setRace(null);
             if (params.get("race")) set({ race: "" }, { replace: true });
             onStats(t);
           }}
           onHorse={(h) => {
             pushedRaceRef.current = false;
+            holdUrlRaceRef.current = true;
             setRace(null);
             if (params.get("race")) set({ race: "" }, { replace: true });
             setHorse(h);

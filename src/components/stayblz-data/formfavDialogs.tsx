@@ -316,7 +316,7 @@ function RaceDialogBody({
         if (!result || !briefingHasVisibleContent(result)) setBriefError("Stayblz AI returned no briefing. Nothing was added.");
         else setBrief(result);
       })
-      .catch((reason) => setBriefError(reason instanceof Error ? reason.message : "The briefing could not be loaded."))
+      .catch((reason) => setBriefError(reason instanceof Error && reason.message.trim() ? reason.message : "The briefing could not be loaded."))
       .finally(() => {
         if (briefLoads.get(key) === pending) briefLoads.delete(key);
         setBriefBusy(false);
@@ -333,6 +333,13 @@ function RaceDialogBody({
     // The old race link spent a run once the race was known. Open that same briefing here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ai?.phase, ai?.status, form, startBriefing]);
+  useEffect(() => {
+    if (view !== "briefing" || !form) return;
+    if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
+    loadBrief();
+    // A Briefing click while AI status is still loading should start once that status arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ai?.phase, ai?.status, form, view]);
   const runnerPrice = (row: { number: number | null; name: string | null }) =>
     form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
   const openHorse = (name: string) => {
