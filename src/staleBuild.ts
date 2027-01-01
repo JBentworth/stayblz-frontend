@@ -262,7 +262,34 @@ export async function reloadAppForUpdate(): Promise<void> {
   navigateFresh();
 }
 
-function recoverFromChunkMiss() {
+/** True while a Barn Watch camera page is open, including the live grid. */
+export function barnWatchPlaybackOpen(pathname = typeof window === "undefined" ? "" : window.location.pathname) {
+  return /^\/workspace\/barn-watch(?:\/|$)/.test(pathname) || /^\/barn-watch\//.test(pathname);
+}
+
+async function failedAssetsStillMissing() {
+  const urls = failedAssetUrls();
+  if (!urls.length) return false;
+  const results = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        const response = await fetch(url, { cache: "reload", credentials: "same-origin" });
+        return response.status === 404;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  return results.some(Boolean);
+}
+
+export async function recoverFromChunkMiss() {
+  const persists = await failedAssetsStillMissing();
+  if (!persists) return;
+  if (barnWatchPlaybackOpen()) {
+    noteBackgroundStaleChunk();
+    return;
+  }
   if (activeLazyLoadPending()) {
     reloadForUpdate();
     return;
@@ -276,10 +303,10 @@ export function watchStaleBuild() {
     // Leave the event uncancelled. Vite's preload helper resolves to undefined when
     // vite:preloadError is preventDefaulted, and React.lazy then throws a generic
     // "Cannot read properties of undefined (reading 'default')" instead of the stale-chunk error.
-    recoverFromChunkMiss();
+    void recoverFromChunkMiss();
   });
   window.addEventListener("unhandledrejection", (event) => {
-    if (isStaleBuildError(event.reason)) recoverFromChunkMiss();
+    if (isStaleBuildError(event.reason)) void recoverFromChunkMiss();
   });
 }
 

@@ -31,6 +31,7 @@ import {
   hlsAuthConfig,
   hlsFatalNetworkRecovery,
   hlsLivePlaybackConfig,
+  hlsSessionRestart,
 } from "../src/barn-watch/hlsLoader.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
@@ -198,6 +199,13 @@ test("Barn Watch live HLS stays a few seconds behind the edge", () => {
   assert.equal(config.backBufferLength, 10);
   assert.equal(bufferedAheadSeconds({ length: 0, end: () => 0 }, 0), 0);
   assert.equal(bufferedAheadSeconds({ length: 1, end: () => 2.4 }, 0.9), 1.5);
+});
+
+test("a dead camera session restarts from a fresh master playlist", () => {
+  assert.equal(hlsSessionRestart("levelLoadError", 404), true);
+  assert.equal(hlsSessionRestart("levelLoadTimeOut"), true);
+  assert.equal(hlsSessionRestart("levelLoadError", 410), true);
+  assert.equal(hlsSessionRestart("fragLoadError", 500), false);
 });
 
 test("fatal manifest network errors reload the playlist instead of startLoad", () => {
