@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../../api";
 import { useAuth } from "../../auth";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
@@ -147,8 +148,15 @@ export function useQuickSearch(query: string, enabled: boolean) {
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
       searchPublishedHorses(text, c.signal).then(
         (r) => finish({ published: r }),
-        () => {
-          if (!c.signal.aborted) setPublishedFailed(true);
+        (error) => {
+          if (c.signal.aborted) return;
+          // A missing racing-search route counts as no published matches.
+          // 503 and other failures say the source is unavailable.
+          if (error instanceof ApiError && error.status === 404) {
+            finish({ published: [] });
+            return;
+          }
+          setPublishedFailed(true);
           finish();
         },
       );
