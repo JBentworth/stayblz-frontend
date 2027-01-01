@@ -1062,3 +1062,158 @@
   justify-content: center;
   text-decoration: none;
 }
+
+.bw-foal-watch {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bw-foal-watch h2 {
+  margin: 0;
+  font-size: clamp(1.1rem, 2vw, 1.3rem);
+}
+
+.bw-foal-watch ul,
+.bw-mare-picks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bw-foal-watch-row,
+.bw-mare-pick {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  cursor: pointer;
+}
+
+.bw-mare-pick.is-on {
+  border-color: var(--gx-accent);
+}
+
+.bw-tile-mare {
+  padding: 0 2px 2px;
+  color: var(--gx-text-2);
+  font-size: 0.82rem;
+}
+
+.bw-foal-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+
+.bw-foal-bar.is-compact {
+  margin: 0 8px 8px;
+}
+
+.bw-full-stage .bw-foal-bar {
+  margin-top: 8px;
+}
+
+.bw-foal-bar-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bw-foal-bar-toggle span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bw-foal-bar-caret {
+  flex: none;
+  color: var(--gx-accent-text);
+  font-size: 0.78rem;
+}
+
+.bw-foal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.bw-foal-card p,
+.bw-foal-card ul {
+  margin: 0;
+  color: var(--gx-text-2);
+  font-size: 0.88rem;
+}
+
+.bw-foal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bw-foal-actions .bw-btn,
+.bw-foal-actions .bw-btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  min-height: 44px;
+}
+
+.bw-field,
+.bw-check {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+  color: var(--gx-text);
+}
+
+.bw-check {
+  flex-direction: row;
+  align-items: center;
+}
+
+.bw-field input,
+.bw-field select,
+.bw-field textarea {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.bw-sheet-foot .bw-btn {
+  border-radius: 999px;
+  min-height: 44px;
+}

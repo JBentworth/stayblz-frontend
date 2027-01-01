@@ -26,6 +26,7 @@ import {
 import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import { kitForCameraCount } from "../src/barn-watch/kit.ts";
+import { foalingBarLabel } from "../src/barn-watch/foalingCopy.ts";
 import {
   bufferedAheadSeconds,
   hlsAuthConfig,
@@ -229,4 +230,38 @@ test("reconnect uses exponential backoff and then stops", () => {
   assert.equal(reconnectDelayMs(8), 15_000);
   assert.equal(shouldGiveUpReconnect(3), false);
   assert.equal(shouldGiveUpReconnect(4), true);
+});
+
+test("foaling bar names the mare, gestation day, due days, and posture", () => {
+  assert.equal(
+    foalingBarLabel(
+      {
+        cameraId: "foalingstall1",
+        cameraName: "Foaling Stall 1",
+        memberHorseId: "h1",
+        pregnancyId: "p1",
+        mareName: "Truge",
+        stallionName: "Rock Your World",
+        coverDate: "2026-02-18",
+        dueDate: "2027-01-24",
+        dueWindowStart: "2027-01-04",
+        dueWindowEnd: "2027-02-23",
+        gestationDay: 335,
+        daysUntilDue: 5,
+        posture: "high_alert",
+        postureLabel: "HIGH ALERT",
+        summary: "",
+        signs: {},
+        previousFoalings: [],
+        foalingRecordPath: "/workspace/reproduction/mares/h1",
+        mode: "foaling",
+      },
+      "Foaling Stall 1",
+      "foaling",
+      false,
+    ),
+    "Truge · Day 335 · due in 5 days · HIGH ALERT",
+  );
+  assert.equal(foalingBarLabel(null, "Foaling Stall 1", "foaling", false), "Assign a mare from your foaling list");
+  assert.equal(foalingBarLabel(null, "Foaling Stall 1", "foaling", true), "Add a mare to your foaling list");
 });

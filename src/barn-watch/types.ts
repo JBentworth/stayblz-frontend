@@ -1,4 +1,5 @@
 export type CameraStatus = "live" | "offline" | "test";
+export type MonitorMode = "watch" | "foaling" | "security" | "vet_alert";
 
 export type BarnCamera = {
   id: string;
@@ -10,6 +11,13 @@ export type BarnCamera = {
   playbackPath: string;
   mainPlaybackPath: string;
   snapshotPath: string;
+  mode?: MonitorMode;
+  mareName?: string | null;
+  dueDate?: string | null;
+  daysUntilDue?: number | null;
+  gestationDay?: number | null;
+  posture?: string | null;
+  mareSummary?: string | null;
 };
 
 export type CameraToken = {
@@ -76,7 +84,51 @@ export type WatchEvent = {
   feedback: WatchFeedback;
 };
 
-export type MonitorMode = "watch" | "foaling" | "security" | "vet_alert";
+export type FoalingPosture = "normal" | "watch_closely" | "high_alert" | "post_foaling";
+
+export type MareSigns = {
+  waxing?: boolean;
+  baggingUp?: boolean;
+  udderScore?: number | null;
+  tailheadRelaxation?: number | null;
+  milkCalciumPpm?: number | null;
+  milkPh?: number | null;
+  markedHighAlert?: boolean;
+};
+
+export type MareWatch = {
+  cameraId: string;
+  cameraName: string;
+  memberHorseId: string | null;
+  pregnancyId: string | null;
+  mareName: string;
+  stallionName: string;
+  coverDate: string | null;
+  dueDate: string | null;
+  dueWindowStart: string | null;
+  dueWindowEnd: string | null;
+  gestationDay: number | null;
+  daysUntilDue: number | null;
+  posture: FoalingPosture;
+  postureLabel: string;
+  summary: string;
+  signs: MareSigns;
+  previousFoalings: { foaledAt: string | null; foalSex: string; foalColor: string; gestationDays: number | null }[];
+  foalingRecordPath: string | null;
+  mode: string;
+};
+
+export type FoalingPickerMare = {
+  source: "foaling_list" | "barn_horse";
+  memberHorseId: string;
+  pregnancyId: string | null;
+  mareName: string;
+  stallionName: string;
+  coverDate: string | null;
+  dueDate: string | null;
+  status: string;
+};
+
 export type MonitorSensitivity = "low" | "med" | "high";
 
 export type MonitorWindow = {

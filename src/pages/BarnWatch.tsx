@@ -10,9 +10,13 @@ import FullscreenWatch from "../barn-watch/FullscreenWatch";
 import SetupBarnWatch from "../barn-watch/SetupBarnWatch";
 import WatchAlertsPanel from "../barn-watch/WatchAlertsPanel";
 import WhoCanWatch from "../barn-watch/WhoCanWatch";
-import { getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
+import AssignMareSheet from "../barn-watch/AssignMareSheet";
+import FoalWatchList from "../barn-watch/FoalWatchList";
+import LogSignSheet from "../barn-watch/LogSignSheet";
+import MarkFoaledSheet from "../barn-watch/MarkFoaledSheet";
+import { getCameraMonitoring, getWatchFoaling, listBarnCameras, listFoalingPicker } from "../barn-watch/api";
 import { alarmCameraIds, camerasForGrid } from "../barn-watch/grid";
-import type { BarnCamera, MonitorMode, WatchEvent } from "../barn-watch/types";
+import type { BarnCamera, MareWatch, MonitorMode, WatchEvent } from "../barn-watch/types";
 import { StayblzLoading } from "../components/StartupLoader";
 import { useFeatureGate } from "../features/flags";
 import { useWorkspace } from "../workspace";
@@ -45,6 +49,12 @@ export default function BarnWatch() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupOffered, setSetupOffered] = useState(false);
   const [tab, setTab] = useState<WatchTab>("cameras");
+  const [mares, setMares] = useState<Record<string, MareWatch | null>>({});
+  const [foalWatch, setFoalWatch] = useState<MareWatch[]>([]);
+  const [foalingListEmpty, setFoalingListEmpty] = useState(false);
+  const [assignId, setAssignId] = useState("");
+  const [signId, setSignId] = useState("");
+  const [foaledId, setFoaledId] = useState("");
 
   useEffect(() => {
     const previous = document.title;
@@ -95,6 +105,30 @@ export default function BarnWatch() {
   }, [barnId, cameras]);
 
   useEffect(() => {
+    if (!barnId || !cameras?.length) return;
+    const controller = new AbortController();
+    void Promise.all([
+      getWatchFoaling(barnId, controller.signal).catch(() => ({ mares: [] as MareWatch[], cameras: [] })),
+      canManage ? listFoalingPicker(barnId, controller.signal).catch(() => []) : Promise.resolve([]),
+    ]).then(([watch, picker]) => {
+      if (controller.signal.aborted) return;
+      const next: Record<string, MareWatch | null> = {};
+      for (const row of watch.cameras) next[row.id] = row.mare;
+      setMares(next);
+      setFoalWatch(watch.mares);
+      setFoalingListEmpty(!picker.some((row) => row.source === "foaling_list"));
+      setModes((current) => {
+        const merged = { ...current };
+        for (const row of watch.cameras) {
+          if (row.mode === "foaling" || row.mode === "watch" || row.mode === "security" || row.mode === "vet_alert") merged[row.id] = row.mode;
+        }
+        return merged;
+      });
+    });
+    return () => controller.abort();
+  }, [barnId, cameras, canManage, reload]);
+
+  useEffect(() => {
     if (setupOffered || !canManage || !cameras || cameras.length > 0) return;
     setSetupOpen(true);
     setSetupOffered(true);
@@ -103,6 +137,9 @@ export default function BarnWatch() {
   const camera = cameras?.find((row) => row.id === cameraId) ?? null;
   const settingsCamera = cameras?.find((row) => row.id === settingsId) ?? null;
   const historyCamera = cameras?.find((row) => row.id === historyId) ?? null;
+  const assignCamera = cameras?.find((row) => row.id === assignId) ?? null;
+  const signCamera = cameras?.find((row) => row.id === signId) ?? null;
+  const foaledCamera = cameras?.find((row) => row.id === foaledId) ?? null;
   const barnName = useMemo(() => barn?.name ?? "this barn", [barn?.name]);
   const alarmIds = useMemo(() => alarmCameraIds(events, cameras ?? []), [cameras, events]);
   const ordered = useMemo(() => camerasForGrid(cameras ?? [], alarmIds), [alarmIds, cameras]);
@@ -221,6 +258,7 @@ export default function BarnWatch() {
 
       {!unavailable && !error && cameras && tab === "cameras" && cameras.length > 0 && (
         <div role="tabpanel" id="bw-panel-cameras" aria-labelledby="bw-tab-cameras">
+          <FoalWatchList mares={foalWatch} onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)} />
           <CameraGrid
             barnId={barnId}
             cameras={cameras}
@@ -228,9 +266,12 @@ export default function BarnWatch() {
             modes={modes}
             canManage={!!canManage}
             paused={!!cameraId}
+            mares={mares}
+            foalingListEmpty={foalingListEmpty}
             onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
             onSettings={setSettingsId}
             onHistory={setHistoryId}
+            onAssign={canManage ? setAssignId : undefined}
           />
         </div>
       )}
@@ -276,11 +317,38 @@ export default function BarnWatch() {
           onChange={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
           canManage={!!canManage}
           onSettings={() => setSettingsId(camera.id)}
+          mare={mares[camera.id] ?? null}
+          mode={modes[camera.id] ?? camera.mode ?? "watch"}
+          foalingListEmpty={foalingListEmpty}
+          onAssign={canManage ? () => setAssignId(camera.id) : undefined}
+          onLogSign={canManage ? () => setSignId(camera.id) : undefined}
+          onMarkFoaled={canManage ? () => setFoaledId(camera.id) : undefined}
         />
       )}
 
       {!unavailable && !error && historyCamera && barnId ? (
-        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} onClose={() => setHistoryId("")} />
+        <AlertHistory
+          barnId={barnId}
+          camera={historyCamera}
+          canTrain={!!canManage}
+          onClose={() => setHistoryId("")}
+          mare={mares[historyCamera.id] ?? null}
+          mode={modes[historyCamera.id] ?? historyCamera.mode ?? "watch"}
+          foalingListEmpty={foalingListEmpty}
+          onAssign={canManage ? () => setAssignId(historyCamera.id) : undefined}
+          onLogSign={canManage ? () => setSignId(historyCamera.id) : undefined}
+          onMarkFoaled={canManage ? () => setFoaledId(historyCamera.id) : undefined}
+        />
+      ) : null}
+
+      {assignCamera && canManage ? (
+        <AssignMareSheet barnId={barnId} camera={assignCamera} onClose={() => setAssignId("")} onSaved={() => setReload((n) => n + 1)} />
+      ) : null}
+      {signCamera && canManage ? (
+        <LogSignSheet barnId={barnId} camera={signCamera} onClose={() => setSignId("")} onSaved={() => setReload((n) => n + 1)} />
+      ) : null}
+      {foaledCamera && canManage ? (
+        <MarkFoaledSheet barnId={barnId} camera={foaledCamera} onClose={() => setFoaledId("")} onSaved={() => setReload((n) => n + 1)} />
       ) : null}
 
       {settingsCamera && canManage ? (

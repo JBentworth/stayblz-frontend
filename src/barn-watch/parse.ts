@@ -60,6 +60,13 @@ export function camerasFrom(body: unknown): BarnCamera[] | null {
       playbackPath: text(bag.playbackPath),
       mainPlaybackPath: text(bag.mainPlaybackPath),
       snapshotPath: text(bag.snapshotPath),
+      mode: bag.mode === "foaling" || bag.mode === "security" || bag.mode === "vet_alert" || bag.mode === "watch" ? bag.mode : undefined,
+      mareName: text(bag.mareName) || null,
+      dueDate: text(bag.dueDate) || null,
+      daysUntilDue: typeof bag.daysUntilDue === "number" ? bag.daysUntilDue : null,
+      gestationDay: typeof bag.gestationDay === "number" ? bag.gestationDay : null,
+      posture: text(bag.posture) || null,
+      mareSummary: text(bag.mareSummary) || null,
     });
   }
   return cameras;

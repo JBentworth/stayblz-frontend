@@ -4,7 +4,9 @@ import CameraPlayer from "./CameraPlayer";
 import { cameraBadge, modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
 import { SNAPSHOT_REFRESH_MS } from "./grid";
-import type { BarnCamera, MonitorMode } from "./types";
+import { Link } from "react-router-dom";
+import { foalingBarLabel, foalingListPath } from "./foalingCopy";
+import type { BarnCamera, MareWatch, MonitorMode } from "./types";
 
 export default function CameraTile({
   barnId,
@@ -18,6 +20,9 @@ export default function CameraTile({
   onSettings,
   onHistory,
   onVisibleChange,
+  mare = null,
+  foalingListEmpty = false,
+  onAssign,
 }: {
   barnId: string;
   camera: BarnCamera;
@@ -30,6 +35,9 @@ export default function CameraTile({
   onSettings: () => void;
   onHistory: () => void;
   onVisibleChange: (cameraId: string, visible: boolean) => void;
+  mare?: MareWatch | null;
+  foalingListEmpty?: boolean;
+  onAssign?: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -108,7 +116,22 @@ export default function CameraTile({
           <span className={`bw-mode is-${mode}`}>{modeLabel(mode)}</span>
           <span className={`bw-badge ${badge === "LIVE" ? "is-live" : badge === "TEST FEED" ? "is-test" : "is-offline"}`}>{badge}</span>
         </div>
+        {mode === "foaling" || mare?.mareName ? (
+          <div className="bw-tile-mare">{foalingBarLabel(mare ?? null, camera.name, mode, foalingListEmpty)}</div>
+        ) : null}
       </button>
+      {mode === "foaling" && !mare?.mareName ? (
+        <div className="bw-tile-tools">
+          <Link className="bw-btn-quiet" to={foalingListEmpty ? "/workspace/reproduction?tab=foaling" : foalingListPath(null)}>
+            {foalingListEmpty ? "Add a mare to your foaling list" : "Assign a mare from your foaling list"}
+          </Link>
+          {canManage && onAssign ? (
+            <button type="button" className="bw-btn" onClick={onAssign}>
+              Assign mare
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="bw-tile-tools">
         <button type="button" className="bw-btn-quiet" onClick={onHistory}>
           History

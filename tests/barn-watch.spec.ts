@@ -167,6 +167,77 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       setup.added = true;
       return json({ ok: true });
     }
+    if (path === `/api/barns/${stable}/watch-foaling`) {
+      return json({
+        mares: [
+          {
+            cameraId,
+            cameraName: "Foaling stall",
+            memberHorseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            pregnancyId: "preg-truge",
+            mareName: "Truge",
+            stallionName: "Rock Your World",
+            coverDate: "2026-02-18",
+            dueDate: "2027-01-24",
+            dueWindowStart: "2027-01-04",
+            dueWindowEnd: "2027-02-23",
+            gestationDay: 317,
+            daysUntilDue: 23,
+            posture: "watch_closely",
+            postureLabel: "Watch closely",
+            summary: "Truge, Day 317 of gestation, due in 23 days",
+            signs: { waxing: false },
+            previousFoalings: [],
+            foalingRecordPath: "/workspace/reproduction/mares/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            mode: "foaling",
+          },
+        ],
+        cameras: [
+          {
+            id: cameraId,
+            name: "Foaling stall",
+            mode: "foaling",
+            mare: {
+              cameraId,
+              cameraName: "Foaling stall",
+              memberHorseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              pregnancyId: "preg-truge",
+              mareName: "Truge",
+              stallionName: "Rock Your World",
+              coverDate: "2026-02-18",
+              dueDate: "2027-01-24",
+              dueWindowStart: "2027-01-04",
+              dueWindowEnd: "2027-02-23",
+              gestationDay: 317,
+              daysUntilDue: 23,
+              posture: "watch_closely",
+              postureLabel: "Watch closely",
+              summary: "Truge, Day 317 of gestation, due in 23 days",
+              signs: { waxing: false },
+              previousFoalings: [],
+              foalingRecordPath: "/workspace/reproduction/mares/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              mode: "foaling",
+            },
+          },
+        ],
+      });
+    }
+    if (path === `/api/barns/${stable}/watch-mares/picker`) {
+      return json({
+        mares: [
+          {
+            source: "foaling_list",
+            memberHorseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            pregnancyId: "preg-truge",
+            mareName: "Truge",
+            stallionName: "Rock Your World",
+            coverDate: "2026-02-18",
+            dueDate: "2027-01-24",
+            status: "in_foal",
+          },
+        ],
+      });
+    }
     const monitoringMatch = path.match(new RegExp(`^/api/barns/${stable}/cameras/([^/]+)/monitoring$`));
     if (monitoringMatch) {
       if (route.request().method() === "PUT") return json(route.request().postDataJSON());
@@ -564,6 +635,30 @@ for (const width of [390, 1440] as const) {
     await noHorizontalOverflow(page);
   });
 }
+
+test("foal watch mare bar stays glanceable on a 390px camera view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page);
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-foal-watch-list")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-foal-watch-list")).toContainText("Truge");
+  await expect(page.locator(".bw-tile-mare")).toContainText("Truge");
+  await page.screenshot({ path: `${ART}/barn-watch-foaling-bar-390.png`, fullPage: true });
+  await page.locator(".bw-tile-open").click();
+  await expect(page.getByTestId("barn-watch-fullscreen")).toBeVisible();
+  const liveBar = page.getByTestId("barn-watch-fullscreen").getByTestId("barn-watch-foaling-bar");
+  await expect(liveBar).toContainText("Truge · Day 317 · due in 23 days · Watch closely");
+  await liveBar.getByRole("button").click();
+  await expect(page.getByText("Open foaling record")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log a sign" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark foaled" })).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-live-foaling-390.png` });
+  await page.getByRole("button", { name: "Assign mare" }).click();
+  await expect(page.getByTestId("barn-watch-assign-mare")).toBeVisible();
+  await expect(page.getByTestId("barn-watch-assign-mare")).toContainText("Truge");
+  await page.screenshot({ path: `${ART}/barn-watch-assign-mare-390.png` });
+  await noHorizontalOverflow(page);
+});
 
 test("signed-in invite continues to the Barn Watch live view", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
