@@ -994,8 +994,24 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
 }
 .sd-race-modal .sd-eq,
 .sd-race-modal .sd-pred,
-.sd-race-modal .sd-table-wrap {
+.sd-race-modal .sd-table-wrap,
+.sd-race-modal .sd-result-table {
   min-height: min-content;
+}
+/* Result / Form names wrap only at spaces. The shared table uses overflow-wrap: anywhere,
+   which splits a squeezed jockey last name mid-word on a phone. */
+.sd-race-modal .sd-result-table .sd-table th:last-child,
+.sd-race-modal .sd-result-table .sd-table td:last-child,
+.sd-race-modal .sd-result-table .sd-table td:last-child .cm-link,
+.sd-race-modal .sd-eq-sub,
+.sd-race-modal .sd-eq-sub .cm-link {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+.sd-race-modal .sd-result-table .sd-table td:last-child .cm-link {
+  max-width: 100%;
+  white-space: normal;
 }
 
 @media (min-width: 561px) {
@@ -1037,5 +1053,43 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   }
   .sd-race-modal .sd-eq-row {
     padding: 8px 10px;
+  }
+  /* Phone Result: keep Jockey on screen. Margin and SP hide so Runner and
+     Jockey keep a readable min-width; names wrap only at spaces. */
+  .sd-race-modal .sd-result-table {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sd-race-modal .sd-result-table .sd-table-wrap {
+    overflow-x: auto;
+    max-width: 100%;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sd-race-modal .sd-result-table .sd-table th,
+  .sd-race-modal .sd-result-table .sd-table td {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+  .sd-race-modal .sd-result-table .sd-table th:nth-child(1),
+  .sd-race-modal .sd-result-table .sd-table td:nth-child(1),
+  .sd-race-modal .sd-result-table .sd-table th:nth-child(2),
+  .sd-race-modal .sd-result-table .sd-table td:nth-child(2) {
+    white-space: nowrap;
+  }
+  .sd-race-modal .sd-result-table .sd-table th:nth-child(4),
+  .sd-race-modal .sd-result-table .sd-table td:nth-child(4),
+  .sd-race-modal .sd-result-table .sd-table th:nth-child(5),
+  .sd-race-modal .sd-result-table .sd-table td:nth-child(5) {
+    display: none;
+  }
+  .sd-race-modal .sd-result-table .sd-table th:nth-child(3),
+  .sd-race-modal .sd-result-table .sd-table td:nth-child(3) {
+    min-width: 7.5rem;
+  }
+  .sd-race-modal .sd-result-table .sd-table th:last-child,
+  .sd-race-modal .sd-result-table .sd-table td:last-child {
+    min-width: 8.25rem;
   }
 }

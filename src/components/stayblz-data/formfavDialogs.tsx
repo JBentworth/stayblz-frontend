@@ -530,26 +530,28 @@ function RaceDialogBody({
                 <p className="sd-muted">
                   {label(data.results.status)} result{data.results.revised && " (revised)"}
                 </p>
-                <Table
-                  head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
-                  rows={[...data.results.placings]
-                    .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
-                    .map((p) => ({
-                      key: `${p.number}-${p.name}`,
-                      scratched: p.scratched,
-                      cells: [
-                        p.scratched ? "SCR" : (p.position ?? "—"),
-                        <SaddleTowel program={p.number} />,
-                        <>
-                          {runner(p.name, p)}
-                          <RunnerClaimTag race={form} runner={runnerPrice(p)} />
-                        </>,
-                        formatRaceMargin(p.margin) || "—",
-                        p.startingPrice != null ? `$${Number(p.startingPrice).toFixed(2)}` : "—",
-                        person("jockey", p.jockey),
-                      ],
-                    }))}
-                />
+                <div className="sd-result-table">
+                  <Table
+                    head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
+                    rows={[...data.results.placings]
+                      .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
+                      .map((p) => ({
+                        key: `${p.number}-${p.name}`,
+                        scratched: p.scratched,
+                        cells: [
+                          p.scratched ? "SCR" : (p.position ?? "—"),
+                          <SaddleTowel program={p.number} />,
+                          <>
+                            {runner(p.name, p)}
+                            <RunnerClaimTag race={form} runner={runnerPrice(p)} />
+                          </>,
+                          formatRaceMargin(p.margin) || "—",
+                          p.startingPrice != null ? `$${Number(p.startingPrice).toFixed(2)}` : "—",
+                          person("jockey", p.jockey),
+                        ],
+                      }))}
+                  />
+                </div>
               </>
             ) : (
               <p className="sd-muted">No result yet.</p>

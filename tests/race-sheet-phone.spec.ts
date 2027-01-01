@@ -51,7 +51,20 @@ function meetingsBody(url: URL) {
   return { from, to, partial: false, meetings: out };
 }
 
-function raceBody(number: number) {
+const LONG_JOCKEYS = [
+  "Tyler Gaffalione",
+  "Gokhan Kocakaya",
+  "Juan Velazquez",
+  "Ricardo Santana Jr",
+  "Irad Ortiz Jr",
+  "Flavien Prat",
+  "Jose L Ortiz",
+  "Joel Rosario",
+  "John Velazquez",
+  "Luis Saez",
+];
+
+function raceBody(number: number, jockeys: readonly string[] = RUNNERS.map(() => "Gokhan Kocakaya")) {
   return {
     saved: true,
     savedAt: "2026-12-29T21:02:00Z",
@@ -72,7 +85,7 @@ function raceBody(number: number) {
       runners: RUNNERS.map((name, i) => ({
         number: i + 1,
         name,
-        jockey: "Gokhan Kocakaya",
+        jockey: jockeys[i] ?? "Gokhan Kocakaya",
         trainer: "Chetram Bhigroo",
         weight: 122,
         barrier: i + 1,
@@ -92,7 +105,7 @@ function raceBody(number: number) {
         position: i + 1,
         number: i + 1,
         name,
-        jockey: "Gokhan Kocakaya",
+        jockey: jockeys[i] ?? "Gokhan Kocakaya",
         margin: i === 0 ? null : "1",
         startingPrice: 4.5,
         scratched: false,
@@ -101,7 +114,7 @@ function raceBody(number: number) {
   };
 }
 
-async function mock(page: Page) {
+async function mock(page: Page, jockeys?: readonly string[]) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -113,7 +126,7 @@ async function mock(page: Page) {
     if (!path.startsWith("/api/stayblz-data/formfav")) return route.fulfill({ status: 403, json: { error: "Private workspace" } });
     if (path.endsWith("/status")) return route.fulfill({ json: { enabled: true } });
     if (path.endsWith("/meetings")) return route.fulfill({ json: meetingsBody(url) });
-    if (path.endsWith("/race")) return route.fulfill({ json: raceBody(Number(url.searchParams.get("race") ?? "2")) });
+    if (path.endsWith("/race")) return route.fulfill({ json: raceBody(Number(url.searchParams.get("race") ?? "2"), jockeys) });
     return route.fulfill({ status: 404, json: { error: "Not found." } });
   });
 }
@@ -196,6 +209,56 @@ async function expectLastRunnerReachable(dialog: Locator) {
   expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1);
 }
 
+async function nameLineBreaks(target: Locator) {
+  return target.evaluate((node) => {
+    const textNode = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE) ?? node;
+    const text = textNode.textContent ?? "";
+    const range = document.createRange();
+    const lines: string[] = [];
+    let current = "";
+    let lastTop: number | null = null;
+    for (let i = 0; i < text.length; i++) {
+      range.setStart(textNode, i);
+      range.setEnd(textNode, i + 1);
+      const rect = range.getBoundingClientRect();
+      if (lastTop !== null && Math.abs(rect.top - lastTop) > 2) {
+        lines.push(current);
+        current = "";
+      }
+      current += text[i];
+      lastTop = rect.top;
+    }
+    if (current) lines.push(current);
+    const midWord = lines.some((line, index) => {
+      if (index === 0) return false;
+      const prev = lines[index - 1];
+      return prev.length > 0 && !/\s$/.test(prev) && !/^\s/.test(line) && !/-$/.test(prev);
+    });
+    const style = getComputedStyle(node);
+    return {
+      text: text.trim(),
+      lines,
+      midWord,
+      wordBreak: style.wordBreak,
+      overflowWrap: style.overflowWrap,
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+    };
+  });
+}
+
+async function expectNamesStayWhole(targets: Locator, label: string) {
+  const count = await targets.count();
+  expect(count, `${label} names are listed`).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const measured = await nameLineBreaks(targets.nth(i));
+    expect(measured.wordBreak, `${label} "${measured.text}" word-break`).not.toBe("break-all");
+    expect(measured.overflowWrap, `${label} "${measured.text}" overflow-wrap`).not.toBe("anywhere");
+    expect(measured.midWord, `${label} "${measured.text}" wraps mid-word as ${measured.lines.join(" | ")}`).toBe(false);
+    expect(measured.scrollWidth, `${label} "${measured.text}" stays inside its cell`).toBeLessThanOrEqual(measured.clientWidth + 1);
+  }
+}
+
 test("Race Detail sheet at 390px keeps tabs clear and scrolls by wheel and script", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mock(page);
@@ -241,6 +304,33 @@ test("Race Detail sheet at 390px keeps tabs clear and scrolls by wheel and scrip
   await resetBody(dialog);
   await expectTabsClearOfTable(dialog);
   await page.screenshot({ path: "/opt/cursor/artifacts/race-sheet-after-top-390.png" });
+});
+
+test("Race Detail Result and Form names stay whole at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mock(page, LONG_JOCKEYS);
+  const dialog = await openRaceFromUrl(page);
+
+  await expectNamesStayWhole(dialog.locator(".sd-eq-sub .cm-link"), "Form");
+
+  await dialog.getByRole("button", { name: "Result" }).click();
+  await expect(dialog.getByRole("button", { name: "Result" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("row", { name: /Girvinite/ })).toBeVisible();
+  await expectNamesStayWhole(dialog.locator(".sd-result-table .sd-table tbody td:last-child .cm-link"), "Result jockey");
+
+  const last = dialog.getByRole("row", { name: /Sonoran Storm/ });
+  await dialog.locator(".sd-modal-body").evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+  });
+  await expect(last).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
+  const lastBox = await last.boundingBox();
+  const sheetBox = await dialog.boundingBox();
+  expect(lastBox && sheetBox).toBeTruthy();
+  expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1);
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("Race Detail sheet at 1280px still shows every runner by scrolling", async ({ page }) => {
