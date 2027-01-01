@@ -309,6 +309,7 @@ const GROUPS = [
     label: "RACING",
     items: [
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
+      { to: "/pps", label: "Past performances", icon: <EntriesIcon /> },
       { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon /> },
       { to: "/watch-groups", label: "Watch groups", icon: <ClaimIcon /> },

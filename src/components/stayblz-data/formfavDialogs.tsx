@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { dateLabel } from "../racing/format";
 import { formatRaceMargin } from "./resultsFormat";
 import { DetailShell, DetailState, useDetail } from "./detail";
@@ -435,6 +436,12 @@ function RaceDialogBody({
               >
                 Track bias
               </button>
+              <Link
+                className="sd-glass-pill"
+                to={`/pps/by-track?track=${encodeURIComponent(form.track || where.track)}&date=${encodeURIComponent(where.date)}`}
+              >
+                Past performances
+              </Link>
             </p>
           </header>
 

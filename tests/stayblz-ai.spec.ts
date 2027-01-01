@@ -116,6 +116,7 @@ test("the paywall shows $19/month, 100 runs, and $0.25, then records consent", a
   const api = await install(page, "gate");
   await page.goto("/ai");
   await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByRole("dialog", { name: "Stayblz AI" })).toBeVisible();
   await page.goto("/billing");
   await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
   await page.goto("/billing?stayblzAi=1");
