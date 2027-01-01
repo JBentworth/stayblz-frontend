@@ -68,14 +68,14 @@ export function armAppUpdateNotice() {
 }
 
 /** A newer build is live. Ignored until the page has finished its first load, and after Dismiss for that build. */
-export function markAppUpdateAvailable(build = "") {
+export function markAppUpdateAvailable(build = "", force = false) {
   if (build) deployedBuild = build;
   if (!armed) {
     pending = true;
     return;
   }
   if (wasDismissed(deployedBuild)) return;
-  if (alreadyReloadedFor(deployedBuild)) return;
+  if (!force && alreadyReloadedFor(deployedBuild)) return;
   if (available) return;
   available = true;
   emit();

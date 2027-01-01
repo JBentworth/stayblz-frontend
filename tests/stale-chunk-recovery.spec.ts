@@ -77,5 +77,5 @@ test("Reload on the stale-chunk recovery screen opens Claim Game after the file 
   expect(after).not.toBe(before);
   await expect(page.getByRole("heading", { name: "A newer version of Stayblz is ready" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Claim Game", exact: true })).toBeVisible();
-  await expect(page).not.toHaveURL(/[?&]_sv=/);
+  await expect(page).not.toHaveURL(/[?&](?:v|_sv)=/);
 });

@@ -22,4 +22,14 @@ jobs:
       - run: npm install --global vercel@latest
       - run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
       - run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Keep the previous deploy's hashed assets reachable
+        run: |
+          if [ -d .vercel/output/static ]; then
+            node scripts/keep-previous-assets.mjs .vercel/output/static
+          elif [ -d dist ]; then
+            node scripts/keep-previous-assets.mjs dist
+          else
+            echo "No static build directory found for previous assets" >&2
+            exit 1
+          fi
       - run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
