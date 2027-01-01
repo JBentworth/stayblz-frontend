@@ -46,6 +46,7 @@ const expected = [
   "Dashboard",
   "RACING",
   "Entries & Results",
+  "Past performances",
   "Stayblz TV",
   "Claim Game",
   "Racing Challenge",
@@ -101,6 +102,7 @@ test("desktop sidebar uses the four grouped sections with Dashboard solo at the 
   );
   await page.goto("/ai");
   await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByRole("dialog", { name: "Stayblz AI" })).toBeVisible();
 });
 
 test("phone drawer uses the same grouped sections and closes after a tap", async ({ page }) => {

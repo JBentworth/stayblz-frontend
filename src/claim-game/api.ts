@@ -130,7 +130,7 @@ export const claimApi = {
     if (cached && Date.now() - cached.at < 10 * 60_000) return cached.value;
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background, priority: "high" }), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background, priority: "high", timeoutMs: 20_000 }), parseEntry);
       if (parsed && parsed.picks.length > 0) picksCache.set(withWindow, { at: Date.now(), value: parsed });
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -140,7 +140,7 @@ export const claimApi = {
       const rejectedWindow = window && error instanceof ApiError && error.status === 400;
       if (rejectedWindow) {
         try {
-          parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal, background }), parseEntry);
+          parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal, background, timeoutMs: 20_000 }), parseEntry);
         } catch (retryError) {
           if (signal?.aborted) throw retryError;
           if (!isMissingRoute(retryError)) throw retryError;

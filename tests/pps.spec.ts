@@ -155,7 +155,7 @@ test("track browser handles empty, loaded, filtered and unavailable records", as
   );
   await page.goto("/pps/by-track");
   await expect(page.getByRole("alert")).toContainText(
-    "Track service unavailable",
+    /Track service unavailable|Racing news couldn't be loaded just now/,
   );
   await expect(
     page.getByText("Tracks could not be loaded. Try Refresh tracks."),

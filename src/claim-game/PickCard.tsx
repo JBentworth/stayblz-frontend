@@ -137,7 +137,7 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
   );
 }
 
-export function ValueMeter({ entry, shownClaimLabel }: { entry: ClaimEntry; shownClaimLabel?: string }) {
+export function ValueMeter({ entry, shownClaimLabel, rank = 0, poolSize = 0 }: { entry: ClaimEntry; shownClaimLabel?: string; rank?: number; poolSize?: number }) {
   const commercial = commercialValueView(entry);
   const hasGrades = claimGameHasGrades(entry);
   if (!hasGrades && !commercial) return null;
@@ -149,6 +149,8 @@ export function ValueMeter({ entry, shownClaimLabel }: { entry: ClaimEntry; show
           horseName={entry.horseName}
           hideClaimingBasis={Boolean(shownClaimLabel)}
           shownClaimLabel={shownClaimLabel}
+          rank={rank}
+          poolSize={poolSize}
         />
       ) : null}
       {commercial ? (
@@ -341,6 +343,7 @@ function repeatsBlackType(line: string, entry: ClaimEntry): boolean {
 export default function PickCard({
   entry,
   rank,
+  poolSize = 0,
   watch,
   busy,
   matchType = "",
@@ -350,6 +353,7 @@ export default function PickCard({
 }: {
   entry: ClaimEntry;
   rank: number;
+  poolSize?: number;
   watch: WatchItem | null;
   busy: boolean;
   matchType?: "" | "exact" | "closest";
@@ -406,7 +410,7 @@ export default function PickCard({
         ) : null}
       </div>
       {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
-      <ValueMeter entry={entry} shownClaimLabel={pill} />
+      <ValueMeter entry={entry} shownClaimLabel={pill} rank={rank} poolSize={poolSize} />
       <AuctionSales entry={entry} />
       <BlackTypeBlock entry={entry} />
       <UpcomingRace entry={entry} hideTrainer={Boolean(entry.trainer.trim())} />

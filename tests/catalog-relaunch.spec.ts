@@ -365,7 +365,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(plain).toHaveAttribute("data-status", "emphasis-unknown");
     await expect(plain.getByText(NOTE)).toBeVisible();
     await expect(plain.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "All auctions" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
     await expect(plain.getByText("HANSEN").first()).toBeVisible();
     await layout(page, `emphasis-unknown ${width}`);
     await page.screenshot({ path: `${ART}/catalog-relaunch-emphasis-unknown-${width}.png`, fullPage: true, animations: "disabled" });
@@ -376,7 +377,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(blocked.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
     await expect(blocked.getByText("Two catalogs disagree on this page. See the official catalog.")).toBeVisible();
     await expect(blocked.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "All auctions" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
     await expect(blocked.locator(".sc-ped")).toHaveCount(0);
     await expect(blocked.getByText("HANSEN")).toHaveCount(0);
     await expect(blocked.getByText("SECRET PEDIGREE")).toHaveCount(0);
@@ -387,7 +389,7 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await layout(page, `blocked ${width}`);
     await page.screenshot({ path: `${ART}/catalog-relaunch-blocked-${width}.png`, fullPage: true, animations: "disabled" });
 
-    const linkBottom = await page.getByRole("link", { name: "All auctions" }).evaluate((el) => {
+    const linkBottom = await page.getByRole("link", { name: "Official catalog" }).first().evaluate((el) => {
       el.scrollIntoView({ block: "end" });
       const tab = document.querySelector(".gx-tabbar");
       const box = el.getBoundingClientRect();
@@ -475,7 +477,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Heritage Place" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Fasig-Tipton" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");
+  await expect(page.getByRole("link", { name: "All auctions" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
   await expect(page.getByText("didn't open")).toHaveCount(0);
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
