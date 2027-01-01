@@ -14,7 +14,7 @@
 .bl-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
@@ -40,6 +40,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-left: auto;
+  align-items: center;
+  align-self: center;
 }
 .bl-kicker,
 .bl-label {
@@ -2371,8 +2374,9 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   }
 }
 
-/* SB-126: the floating assistant sits over the right end of client row actions on narrow screens.
-   Keep those actions, including the last row, clear of the orb. The orb itself is unchanged. */
+/* The floating assistant sits over the corner. Page cards keep full width.
+   Barn Office invoice and client rows still inset so a scrolled field stays
+   clear of the orb; extra bottom padding lets the last rows move above it. */
 @media (max-width: 900px) {
   body:has(.ai-orb) .bl-page .bl-client-row {
     padding-right: 72px;
@@ -2391,9 +2395,6 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   }
   body:has(.ai-orb) .bl-page section[aria-labelledby="sb-owners-h"] .bl-list {
     padding-bottom: 72px;
-  }
-  body:has(.ai-orb) .bl-page .bl-stats .bl-stat:nth-child(even) {
-    padding-right: 80px;
   }
 }
 

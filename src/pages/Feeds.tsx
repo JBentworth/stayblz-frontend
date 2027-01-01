@@ -124,7 +124,7 @@ export default function Feeds() {
         <div className="cm-hero-main">
           <span className="cm-kicker"><span className="cm-pulse" aria-hidden="true" /> Stayblz community</span>
           <h1>{tab === "members" ? "Members" : "Community"}<span>.</span></h1>
-          <p>Horse updates, race results and news from owners across Stayblz. Follow people to keep up with their stable.</p>
+          <p>Horse updates, race results and news from owners and trainers across Stayblz. Follow people to keep up with their stable.</p>
         </div>
         <nav className="cm-seg cm-hero-tabs" aria-label="Community sections">
           <button type="button" aria-pressed={tab === "feed"} onClick={() => setTab("feed")}><Icon.Comment /> Feed</button>
@@ -336,20 +336,8 @@ function MeCard({ me }: { me: Person | null }) {
 
 async function loadTopEarners(signal: AbortSignal) {
   const listed = await community.people({ sort: "earnings", page: 1 }, signal);
-  const candidates = listed.people.filter((person) => !person.me);
-  const confirmed = await Promise.all(
-    candidates.map(async (person) => {
-      try {
-        const next = await community.person(person.id, signal);
-        if (!next.person) return person;
-        return { ...person, ...next.person, earningsCents: next.person.earningsCents };
-      } catch {
-        return person;
-      }
-    }),
-  );
-  return confirmed
-    .filter((person) => isTopEarner(person.earningsCents))
+  return listed.people
+    .filter((person) => !person.me && isTopEarner(person.earningsCents))
     .sort((a, b) => (b.earningsCents ?? 0) - (a.earningsCents ?? 0))
     .slice(0, 5);
 }

@@ -309,11 +309,13 @@ export function resultFromRace(raw: Record<string, unknown>): StakeResult | null
   );
 }
 
+export const UNKNOWN_STATE = "Other";
+
 export function stateCountsFor(races: { state: string }[]): [string, number][] {
   const counts = new Map<string, number>();
   for (const race of races) {
-    if (!race.state) continue;
-    counts.set(race.state, (counts.get(race.state) ?? 0) + 1);
+    const key = race.state?.trim() || UNKNOWN_STATE;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return [...counts.entries()];
 }

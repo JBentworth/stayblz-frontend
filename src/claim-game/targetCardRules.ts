@@ -90,10 +90,13 @@ export function targetValueLine(entry: ClaimEntry): string {
 
 export function targetWhyPills(entry: ClaimEntry): string[] {
   const grade = stakesGradeFor(entry);
-  const winner = Boolean(grade && (/winner/i.test(grade.counts) || /\bwin/.test(grade.counts)));
+  const text = [entry.ownBlackTypeText, entry.stakesFinishNote].filter(Boolean).join(" ");
+  const textPlaced = /\b(?:2nd|3rd|4th|second|third|placed)\b/i.test(text) && !/\b(?:1st|won|wins|winner)\b/i.test(text);
+  const winner = !textPlaced && Boolean(grade && /winner/i.test(grade.counts));
   return whyPillsFor(entry).map((pill) => {
     if (!/^black-type (placed|winner)$/i.test(pill.trim())) return pill;
-    return winner ? "Black-type winner" : pill;
+    if (textPlaced) return "Black-type placed";
+    return winner ? "Black-type winner" : "Black-type placed";
   });
 }
 

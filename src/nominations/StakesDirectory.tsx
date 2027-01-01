@@ -21,6 +21,7 @@ const STATE_NAMES: Record<string, string> = {
   NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma",
   OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee",
   TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+  Other: "Other / unknown state",
 };
 
 function isBreed(value: string | null): value is BreedChoice {
@@ -148,10 +149,32 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [eligibleIds, setEligibleIds] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     setDraft(qParam);
   }, [qParam]);
+
+  useEffect(() => {
+    if (!horse) {
+      setEligibleIds(null);
+      return;
+    }
+    let live = true;
+    setEligibleIds(null);
+    nominationsApi
+      .suggestions(horse)
+      .then((next) => {
+        if (!live) return;
+        setEligibleIds(new Set(next.eligible.map((row) => row.raceId).filter(Boolean)));
+      })
+      .catch(() => {
+        if (live) setEligibleIds(new Set());
+      });
+    return () => {
+      live = false;
+    };
+  }, [horse, attempt]);
 
   useEffect(() => {
     if (isBreed(urlBreed)) {
@@ -284,32 +307,40 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
 
   const listedRaces = useMemo(() => {
     return windowed.filter((race) => {
-      if (onlyFits && Object.keys(fits).length > 0 && race.payable !== false && !fits[race.id]) return false;
+      if (horse && (!eligibleIds || !eligibleIds.has(race.id))) return false;
+      if (!horse && onlyFits && Object.keys(fits).length > 0 && race.payable !== false && !fits[race.id]) return false;
       return true;
     });
-  }, [windowed, onlyFits, fits]);
+  }, [windowed, onlyFits, fits, horse, eligibleIds]);
 
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const race of listedRaces) {
-      if (!race.state) continue;
-      counts.set(race.state, (counts.get(race.state) ?? 0) + 1);
+      const key = race.state?.trim() || "Other";
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => (STATE_NAMES[a[0]] || a[0]).localeCompare(STATE_NAMES[b[0]] || b[0]));
   }, [listedRaces]);
 
   const shown = useMemo(() => {
     const rows = windowed.filter((race) => {
-      if (state && race.state !== state) return false;
+      if (horse && (!eligibleIds || !eligibleIds.has(race.id))) return false;
+      if (state === "Other") {
+        if (race.state?.trim()) return false;
+      } else if (state && race.state !== state) return false;
       if (track && race.trackSlug !== track && race.trackId !== track) return false;
-      if (onlyFits && Object.keys(fits).length > 0 && race.payable !== false && !fits[race.id]) return false;
+      if (!horse && onlyFits && Object.keys(fits).length > 0 && race.payable !== false && !fits[race.id]) return false;
       return true;
     });
     return rows.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
-  }, [windowed, state, track, onlyFits, fits]);
+  }, [windowed, state, track, onlyFits, fits, horse, eligibleIds]);
 
   const tracks = useMemo(() => {
-    const pool = listedRaces.filter((race) => !state || race.state === state);
+    const pool = listedRaces.filter((race) => {
+      if (!state) return true;
+      if (state === "Other") return !race.state?.trim();
+      return race.state === state;
+    });
     const map = new Map<string, { slug: string; name: string; state: string; count: number; preview: string[] }>();
     const ordered = [...pool].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
     for (const race of ordered) {
@@ -334,7 +365,12 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
 
   const open = tracks.find((item) => item.slug === track) ?? null;
   const featured = useMemo(() => {
-    const ranked = [...windowed].filter((race) => (!state || race.state === state) && (!onlyFits || fits[race.id]));
+    const ranked = [...windowed].filter((race) => {
+      if (horse && (!eligibleIds || !eligibleIds.has(race.id))) return false;
+      if (state === "Other" ? Boolean(race.state?.trim()) : state && race.state !== state) return false;
+      if (!horse && onlyFits && !fits[race.id]) return false;
+      return true;
+    });
     const open = ranked.filter((race) => (race.payable !== false && !race.closedLabel) || (splitOn && latePayOffer(race)));
     const pool = open.length ? open : ranked;
     const withPurse = pool.filter((race) => (race.purseAddedCents ?? 0) > 0 || (race.purseEstimatedCents ?? 0) > 0);
@@ -342,7 +378,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return source
       .sort((a, b) => (b.purseAddedCents ?? b.purseEstimatedCents ?? 0) - (a.purseAddedCents ?? a.purseEstimatedCents ?? 0) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999"))
       .slice(0, 6);
-  }, [windowed, state, onlyFits, fits, splitOn]);
+  }, [windowed, state, onlyFits, fits, splitOn, horse, eligibleIds]);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof tracks>();

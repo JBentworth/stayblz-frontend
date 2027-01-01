@@ -1109,7 +1109,7 @@ export default function StayblzTV() {
                       <LiveThumb videoId={x.videoId} eyebrow={eyebrow} heading={tracksLive.length === 1 ? (x.track || x.name) : heading} />
                       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                       <span className="tvg-thumb-top" aria-hidden="true">
-                        <span className="tvg-chip">{tracksLive.length === 1 ? (x.track || x.name) : heading}</span>
+                        {eyebrow ? <span className="tvg-chip">{eyebrow}</span> : tracksLive.length === 1 ? <span className="tvg-chip">{x.track || x.name}</span> : null}
                       </span>
                       {on && <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>}
                     </button>
