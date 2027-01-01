@@ -231,7 +231,6 @@ export default function CatalogLookupPage() {
 
   return (
     <article className={`sc-page${phase === "failed" ? " is-stage" : ""}`}>
-      <p className="sc-back"><Link to="/auctions">All auctions</Link></p>
       {phase === "loading" && waited !== "long" && (
         <>
           <CatalogWait slow={waited === "short"} />

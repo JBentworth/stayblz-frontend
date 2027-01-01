@@ -92,6 +92,11 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
 
   useEffect(() => {
     const c = new AbortController();
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      c.abort();
+    }, 20_000);
     setState((s) => ({ ...s, loading: true, error: "" }));
     stallionsApi
       .search(queryOf(params, page, breed), c.signal)
@@ -106,11 +111,19 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
         setState((s) => ({ loading: false, error: "", data, list: page === 0 ? stallions : [...s.list, ...stallions.filter((x) => !s.list.some((y) => y.id === x.id))] }));
       })
       .catch((e) => {
-        if (c.signal.aborted) return;
+        if (c.signal.aborted && !timedOut) return;
         // Keep what's already shown when "Show more" fails.
-        setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : "Stallions couldn't be loaded." }));
+        const message = timedOut
+          ? "This is taking too long to load."
+          : e instanceof Error
+            ? e.message
+            : "Stallions couldn't be loaded.";
+        setState((s) => ({ ...s, loading: false, error: message }));
       });
-    return () => c.abort();
+    return () => {
+      window.clearTimeout(timer);
+      c.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseQuery, page, version]);
 

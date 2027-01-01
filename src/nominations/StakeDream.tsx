@@ -6,6 +6,7 @@ import type { RaceDetail, RaceSummary } from "./api";
 import type { HeroOverlay } from "./TrackVisual";
 import { OfficialFormLink } from "./ui";
 import StakeResults from "./StakeResults";
+import { datedRaceText, dedupePayments } from "./raceDates";
 import { latePayBadge, latePayOffer, ranLabel, raceHasRun, type StakeResult } from "./stakeWindow";
 
 const STATE_NAMES: Record<string, string> = {
@@ -80,7 +81,7 @@ function fromDeadline(item: { label: string; dueOn: string | null; amountCents?:
 }
 
 function listDeadlines(race: RaceSummary): DreamDeadline[] {
-  if (race.deadlines.length) return race.deadlines.map(fromDeadline);
+  if (race.deadlines.length) return dedupePayments(race.deadlines.map(fromDeadline));
   if (race.nextDueOn || race.nextLabel) {
     return [{
       label: race.nextLabel || "Payment",
@@ -176,7 +177,7 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     latePayAmountCents: race.latePayAmountCents,
     latePayKind: race.latePayKind,
     result: race.result,
-    deadlines: race.deadlines.map((item) => fromDeadline(item)),
+    deadlines: dedupePayments(race.deadlines.map((item) => fromDeadline(item))),
   };
 }
 
@@ -204,8 +205,8 @@ function eligibilityLine(race: Dream): string {
 }
 
 function datesLine(race: Dream): { trials: string; finals: string; end: string; tba: boolean } {
-  const trials = race.trialsText;
-  const finals = race.finalsText;
+  const trials = datedRaceText(race.trialsText);
+  const finals = datedRaceText(race.finalsText);
   const end = race.raceDateEnd ? dayLabel(race.raceDateEnd, race.raceDateEnd) : "";
   return { trials, finals, end, tba: !trials && !finals && !end };
 }
@@ -240,8 +241,9 @@ export default function StakeDream({
   const dates = datesLine(race);
   const eligibility = eligibilityLine(race);
   const distance = distanceLabel(race.distance);
-  const shown = open ? race.deadlines : race.deadlines.slice(0, SCHEDULE_PREVIEW);
-  const extra = race.deadlines.length - shown.length;
+  const payments = dedupePayments(race.deadlines);
+  const shown = open ? payments : payments.slice(0, SCHEDULE_PREVIEW);
+  const extra = payments.length - shown.length;
   const formUrl = race.formUrl || race.officialPageUrl;
   const Title = compact ? "h2" : "h1";
   const splitOn = flags.stakesUpcomingPast;
@@ -338,7 +340,7 @@ export default function StakeDream({
           </dl>
         </>
       )}
-      {(shop || compact) && race.deadlines.length ? (
+      {(shop || compact) && payments.length ? (
         <div className="nom-pay-schedule">
           <p className="nom-kicker">Payment schedule</p>
           <ol>
@@ -350,7 +352,7 @@ export default function StakeDream({
               </li>
             ))}
           </ol>
-          {race.deadlines.length > SCHEDULE_PREVIEW ? (
+          {payments.length > SCHEDULE_PREVIEW ? (
             <button type="button" className="nom-btn nom-btn-quiet nom-more" onClick={() => setOpen((value) => !value)}>
               {open ? "Show fewer payments" : `+${extra} more`}
             </button>
@@ -361,7 +363,15 @@ export default function StakeDream({
       {late ? <p className="nom-late-pay">{late}</p> : null}
       {closed ? <p className="nom-closed">{closed}</p> : null}
       {ran ? <StakeResults result={race.result} /> : null}
-      {bare || ((closed || race.payable === false) && !lateOpen) ? null : (
+      {bare ? null : (closed || race.payable === false) && !lateOpen ? (
+        shop ? (
+          <div className="nom-stake-actions">
+            <Link className="nom-btn nom-btn-quiet" to={`/nominations/races/${race.id}`}>
+              View details
+            </Link>
+          </div>
+        ) : null
+      ) : (
         <div className="nom-stake-actions">
           {race.seedOnly ? (
             <OfficialFormLink url={formUrl} />

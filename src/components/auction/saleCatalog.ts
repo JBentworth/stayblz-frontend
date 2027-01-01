@@ -773,6 +773,7 @@ export type StayblzBuiltPage = {
   blockedReason?: "" | "conflict" | "undated" | "shifted-index";
   official?: OfficialCatalogLink[];
   officialCatalogUrl?: string;
+  saleCompany?: string;
   breedingStatus?: CatalogBreedingStatus;
 };
 
@@ -945,6 +946,8 @@ function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   page.official = officialFrom(bag.official);
   const officialUrl = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
   if (officialUrl) page.officialCatalogUrl = officialUrl;
+  const saleCompany = str(bag.saleCompany ?? bag.sale_company ?? bag.company ?? record(bag.provenance)?.company ?? record(bag.source)?.company);
+  if (saleCompany) page.saleCompany = saleCompany;
   const breeding = breedingFrom(bag.breedingStatus);
   if (breeding) page.breedingStatus = breeding;
   if ((status === "emphasis-unknown" || page.emphasisKnown === false) && !str(page.note)) page.note = EMPHASIS_UNKNOWN_NOTE;
@@ -1362,7 +1365,7 @@ export function catalogCompanyFromUrl(url: string): string {
     if (host.includes("digital.fasigtipton")) return "Fasig-Tipton Digital";
     if (host.includes("fasigtipton")) return "Fasig-Tipton";
     if (host.includes("keeneland")) return "Keeneland";
-    if (host.includes("obssales") || host === "www.obs.com" || host.endsWith(".obs.com")) return "OBS";
+    if (host.includes("obssales") || host.includes("obscatalog") || host === "www.obs.com" || host.endsWith(".obs.com")) return "OBS";
     if (host.includes("heritageplace")) return "Heritage Place";
     if (host.includes("ruidoso")) return "Ruidoso";
     return "";
