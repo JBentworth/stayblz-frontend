@@ -3,13 +3,15 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Empty, LoadNotice, RacingHead, useRacing } from "../../components/racing/RacingParts";
 import { breedLabels, dateLabel, earnings, money, shiftDate, todayISO, winPct } from "../../components/racing/format";
+import { isoDateInput, orderedDateRange } from "../../components/racing/dateInput";
 import type { Race, Track, Workout } from "../../components/racing/types";
 import { WorkoutTable } from "./ProfilePages";
 
 export function WorkoutsPage() {
   const [search, setSearch] = useSearchParams();
-  const to = search.get("to") ?? todayISO();
-  const from = search.get("from") ?? shiftDate(to, -6);
+  const rawTo = isoDateInput(search.get("to")) || todayISO();
+  const rawFrom = isoDateInput(search.get("from")) || shiftDate(rawTo, -6);
+  const { from, to } = orderedDateRange(rawFrom, rawTo);
   const track = search.get("track") ?? "";
   const [query, setQuery] = useState("");
   const path = `/api/public/racing/workouts?from=${from}&to=${to}${track ? `&track=${encodeURIComponent(track)}` : ""}`;
@@ -31,11 +33,29 @@ export function WorkoutsPage() {
       <div className="rc-filters">
         <label>
           From
-          <input type="date" value={from} max={to} onChange={(e) => e.target.value && update({ from: e.target.value })} />
+          <input
+            key={`from-${from}`}
+            type="date"
+            value={from}
+            max={to}
+            onChange={(e) => {
+              const next = isoDateInput(e.target.value);
+              if (next) update({ from: next, to });
+            }}
+          />
         </label>
         <label>
           To
-          <input type="date" value={to} min={from} onChange={(e) => e.target.value && update({ to: e.target.value })} />
+          <input
+            key={`to-${to}`}
+            type="date"
+            value={to}
+            min={from}
+            onChange={(e) => {
+              const next = isoDateInput(e.target.value);
+              if (next) update({ from, to: next });
+            }}
+          />
         </label>
         <label>
           Track
@@ -55,7 +75,7 @@ export function WorkoutsPage() {
         </label>
       </div>
       <LoadNotice loading={loading && !data} error={error} retry={retry} />
-      {data && !shown.length && <Empty title="No published workouts for these dates">Try a wider date range or another track.</Empty>}
+      {!error && data && !shown.length && <Empty title="No published workouts for these dates">Try a wider date range or another track.</Empty>}
       {shown.length > 0 && <WorkoutTable workouts={shown} />}
     </div>
   );
