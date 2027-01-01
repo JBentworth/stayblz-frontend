@@ -144,10 +144,15 @@ async function expectTabsClearOfTable(dialog: Locator) {
     expect(hit.mid, `${name} tab center is not covered`).toBe(true);
     expect(hit.lower, `${name} tab is not half covered by the runner table`).toBe(true);
   }
-  const tabBox = await tabs.boundingBox();
-  const tableBox = await dialog.locator(".sd-eq").boundingBox();
-  expect(tabBox && tableBox).toBeTruthy();
-  expect(tabBox!.y + tabBox!.height).toBeLessThanOrEqual(tableBox!.y + 1);
+  await dialog.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
+  const gap = await dialog.evaluate((node) => {
+    const tabs = node.querySelector(".cm-seg");
+    const table = node.querySelector(".sd-eq");
+    if (!tabs || !table) return null;
+    return table.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom;
+  });
+  expect(gap, "runner table starts below the tab bar").not.toBeNull();
+  expect(gap!).toBeGreaterThanOrEqual(-1);
 }
 
 async function expectLastRunnerReachable(dialog: Locator) {
