@@ -62,6 +62,8 @@ export default function CameraPlayer({
     let hls: Hls | null = null;
     let refreshTimer = 0;
     let reconnectTimer = 0;
+    let stableTimer = 0;
+    let mediaRecoveries = 0;
     let stopped = false;
     tokenRef.current = "";
 
@@ -105,8 +107,9 @@ export default function CameraPlayer({
         armRefresh(next.expiresAt);
         const url = playlistUrl(next.token, next.playbackPath);
         currentPlaylist = url;
-        if (hls) hls.loadSource(url);
-        else if (element.canPlayType("application/vnd.apple.mpegurl")) {
+        // hls.js reads the fresh token from tokenRef on the next request. Reloading
+        // the source would start a new upstream session and drop the picture.
+        if (!hls && element.canPlayType("application/vnd.apple.mpegurl")) {
           element.src = url;
           void element.play().catch(() => undefined);
         }
@@ -116,8 +119,12 @@ export default function CameraPlayer({
     };
 
     const onPlaying = () => {
-      reconnectsRef.current = 0;
       setPhase("playing");
+      window.clearTimeout(stableTimer);
+      stableTimer = window.setTimeout(() => {
+        reconnectsRef.current = 0;
+        mediaRecoveries = 0;
+      }, 8000);
     };
     const onNativeError = () => scheduleReconnect();
     element.addEventListener("playing", onPlaying);
@@ -166,6 +173,15 @@ export default function CameraPlayer({
       hls.on(HlsPlayer.Events.ERROR, (_event, data) => {
         if (stopped) return;
         const status = data.response?.code;
+        if (status === 401 || status === 403) {
+          void refreshToken();
+          return;
+        }
+        if (data.fatal && data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && hls && mediaRecoveries < 2) {
+          mediaRecoveries += 1;
+          hls.recoverMediaError();
+          return;
+        }
         const gateway = status === 502 || status === 503 || status === 504;
         if (!data.fatal && !gateway) return;
         hls?.destroy();
@@ -185,6 +201,7 @@ export default function CameraPlayer({
       controller.abort();
       window.clearTimeout(refreshTimer);
       window.clearTimeout(reconnectTimer);
+      window.clearTimeout(stableTimer);
       element.removeEventListener("playing", onPlaying);
       element.removeEventListener("error", onNativeError);
       hls?.destroy();
