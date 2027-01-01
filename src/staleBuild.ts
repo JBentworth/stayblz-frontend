@@ -264,7 +264,7 @@ export async function reloadAppForUpdate(): Promise<void> {
 
 /** True while a Barn Watch camera page is open, including the live grid. */
 export function barnWatchPlaybackOpen(pathname = typeof window === "undefined" ? "" : window.location.pathname) {
-  return /^\/workspace\/barn-watch(?:\/|$)/.test(pathname) || /^\/barn-watch\//.test(pathname);
+  return /^\/workspace\/barn-watch(?:\/|$)/.test(pathname) || /^\/barn-watch\//.test(pathname) || pathname === "/tv/barn-watch";
 }
 
 async function failedAssetsStillMissing() {
