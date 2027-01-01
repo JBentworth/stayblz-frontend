@@ -245,7 +245,7 @@ export function HorseCard({
     : `/community/horses/${horse.id}?view=public`;
   const href = followed ? followedHorsePath(horse) : profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
-  const shownName = displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear });
+  const shownName = displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear, color: horse.color, sex: horse.sex });
   return (
     <article className="cm-horse gx-glass">
       <Link to={href} className="cm-horse-media" aria-label={`Open ${shownName}'s profile`}>
