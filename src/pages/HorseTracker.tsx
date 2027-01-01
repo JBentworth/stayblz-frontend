@@ -97,7 +97,7 @@ export default function HorseTracker() {
               >
                 {h.saddlecloth}
               </span>
-              <div>
+              <div className="horse-card-copy">
                 <div className="n">{h.name}</div>
                 <HorsePedigreeLine horse={h} />
                 <div className="d">{trackerFactLine(h)}</div>
