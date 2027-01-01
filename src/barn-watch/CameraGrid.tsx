@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CameraTile from "./CameraTile";
 import {
   GRID_LAYOUTS,
   LIVE_TILE_CAP,
+  OFFSCREEN_DETACH_MS,
   camerasForGrid,
-  defaultGridLayout,
   gridColumns,
-  pageCount,
-  pageSlice,
-  preferThumbnails,
+  readStoredGridLayout,
+  readStoredThumbnails,
+  writeStoredGridLayout,
+  writeStoredThumbnails,
 } from "./grid";
 import type { BarnCamera, GridLayout, MonitorMode } from "./types";
 
@@ -34,10 +35,12 @@ export default function CameraGrid({
   paused?: boolean;
 }) {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
-  const [layout, setLayout] = useState<GridLayout>(() => defaultGridLayout(typeof window === "undefined" ? 1280 : window.innerWidth));
-  const [page, setPage] = useState(0);
-  const [thumbnails, setThumbnails] = useState(() => preferThumbnails());
+  const [layout, setLayout] = useState<GridLayout>(() =>
+    readStoredGridLayout(barnId, typeof window === "undefined" ? 1280 : window.innerWidth),
+  );
+  const [thumbnails, setThumbnails] = useState(() => readStoredThumbnails(barnId));
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
+  const leaveTimers = useRef<Record<string, number>>({});
 
   useEffect(() => {
     const onResize = () => setWidth(window.innerWidth);
@@ -45,23 +48,49 @@ export default function CameraGrid({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  useEffect(() => {
+    const nextWidth = typeof window === "undefined" ? 1280 : window.innerWidth;
+    setLayout(readStoredGridLayout(barnId, nextWidth));
+    setThumbnails(readStoredThumbnails(barnId));
+  }, [barnId]);
+
+  useEffect(
+    () => () => {
+      Object.values(leaveTimers.current).forEach((timer) => window.clearTimeout(timer));
+    },
+    [],
+  );
+
+  const chooseLayout = (choice: GridLayout) => {
+    setLayout(choice);
+    writeStoredGridLayout(barnId, choice);
+  };
+
+  const toggleThumbnails = () => {
+    setThumbnails((on) => {
+      const next = !on;
+      writeStoredThumbnails(barnId, next);
+      return next;
+    });
+  };
+
   const ordered = useMemo(() => camerasForGrid(cameras, alarmIds), [alarmIds, cameras]);
-  const pages = pageCount(ordered.length, layout);
-  const safePage = Math.min(page, pages - 1);
-  const visible = pageSlice(ordered, safePage, layout);
   const columns = gridColumns(layout, width);
 
-  useEffect(() => {
-    setPage(0);
-  }, [layout, cameras.length]);
-
   const onVisibleChange = useCallback((cameraId: string, visible: boolean) => {
-    setVisibleIds((current) => {
-      const has = current.includes(cameraId);
-      if (visible && !has) return [...current, cameraId];
-      if (!visible && has) return current.filter((id) => id !== cameraId);
-      return current;
-    });
+    const pending = leaveTimers.current[cameraId];
+    if (pending) {
+      window.clearTimeout(pending);
+      delete leaveTimers.current[cameraId];
+    }
+    if (visible) {
+      setVisibleIds((current) => (current.includes(cameraId) ? current : [...current, cameraId]));
+      return;
+    }
+    leaveTimers.current[cameraId] = window.setTimeout(() => {
+      delete leaveTimers.current[cameraId];
+      setVisibleIds((current) => current.filter((id) => id !== cameraId));
+    }, OFFSCREEN_DETACH_MS);
   }, []);
   const liveIds = paused || thumbnails ? [] : visibleIds.slice(0, LIVE_TILE_CAP);
 
@@ -75,7 +104,7 @@ export default function CameraGrid({
               type="button"
               className={`bw-btn-quiet${layout === choice ? " is-on" : ""}`}
               aria-pressed={layout === choice}
-              onClick={() => setLayout(choice)}
+              onClick={() => chooseLayout(choice)}
             >
               {choice}
             </button>
@@ -85,7 +114,7 @@ export default function CameraGrid({
           type="button"
           className={`bw-btn-quiet${thumbnails ? " is-on" : ""}`}
           aria-pressed={thumbnails}
-          onClick={() => setThumbnails((on) => !on)}
+          onClick={toggleThumbnails}
         >
           Thumbnails
         </button>
@@ -97,7 +126,7 @@ export default function CameraGrid({
         data-layout={layout}
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
-        {visible.map((camera) => (
+        {ordered.map((camera) => (
           <CameraTile
             key={camera.id}
             barnId={barnId}
@@ -114,25 +143,6 @@ export default function CameraGrid({
           />
         ))}
       </div>
-
-      {pages > 1 && (
-        <div className="bw-pager">
-          <button type="button" className="bw-btn-quiet" disabled={safePage === 0} onClick={() => setPage((n) => Math.max(0, n - 1))}>
-            Previous cameras
-          </button>
-          <span>
-            {safePage + 1} / {pages}
-          </span>
-          <button
-            type="button"
-            className="bw-btn-quiet"
-            disabled={safePage >= pages - 1}
-            onClick={() => setPage((n) => Math.min(pages - 1, n + 1))}
-          >
-            More cameras
-          </button>
-        </div>
-      )}
     </section>
   );
 }

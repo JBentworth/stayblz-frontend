@@ -3,6 +3,7 @@ import type { BarnCamera, GridLayout, WatchEvent } from "./types";
 export const GRID_LAYOUTS: GridLayout[] = [1, 4, 9, 16];
 export const LIVE_TILE_CAP = 16;
 export const SNAPSHOT_REFRESH_MS = 4_000;
+export const OFFSCREEN_DETACH_MS = 10_000;
 
 type ConnectionInfo = { saveData?: boolean; type?: string; effectiveType?: string };
 
@@ -22,6 +23,59 @@ export function defaultGridLayout(width: number): GridLayout {
   if (width < 720) return 4;
   if (width < 1200) return 9;
   return 16;
+}
+
+export function layoutStorageKey(barnId: string): string {
+  return `bw-layout:${barnId}`;
+}
+
+export function thumbnailsStorageKey(barnId: string): string {
+  return `bw-thumbnails:${barnId}`;
+}
+
+export function parseGridLayout(value: string | null | undefined): GridLayout | null {
+  const layout = Number(value);
+  return GRID_LAYOUTS.includes(layout as GridLayout) ? (layout as GridLayout) : null;
+}
+
+export function readStoredGridLayout(barnId: string, width: number): GridLayout {
+  const fallback = defaultGridLayout(width);
+  if (!barnId || typeof localStorage === "undefined") return fallback;
+  try {
+    return parseGridLayout(localStorage.getItem(layoutStorageKey(barnId))) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStoredGridLayout(barnId: string, layout: GridLayout): void {
+  if (!barnId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(layoutStorageKey(barnId), String(layout));
+  } catch {
+    /* private mode can block storage */
+  }
+}
+
+export function readStoredThumbnails(barnId: string, fallback = preferThumbnails()): boolean {
+  if (!barnId || typeof localStorage === "undefined") return fallback;
+  try {
+    const stored = localStorage.getItem(thumbnailsStorageKey(barnId));
+    if (stored === "1") return true;
+    if (stored === "0") return false;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStoredThumbnails(barnId: string, thumbnails: boolean): void {
+  if (!barnId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(thumbnailsStorageKey(barnId), thumbnails ? "1" : "0");
+  } catch {
+    /* private mode can block storage */
+  }
 }
 
 export function gridColumns(layout: GridLayout, width: number): number {
@@ -52,11 +106,3 @@ export function camerasForGrid(cameras: BarnCamera[], alarmIds: Set<string>): Ba
   return [...alarmed, ...rest];
 }
 
-export function pageCount(total: number, layout: GridLayout): number {
-  return Math.max(1, Math.ceil(total / layout));
-}
-
-export function pageSlice<T>(rows: T[], page: number, layout: GridLayout): T[] {
-  const start = Math.max(0, page) * layout;
-  return rows.slice(start, start + layout);
-}

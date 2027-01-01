@@ -391,20 +391,82 @@ for (const width of [390, 1440] as const) {
   });
 }
 
+test("Barn Watch layout 1 stacks cameras and does not play offscreen tiles", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, { camerasBody: manyCameras(6) });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1", exact: true }).click();
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await expect(page.locator(".bw-tile")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Previous cameras" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More cameras" })).toHaveCount(0);
+  const first = page.locator(".bw-tile").nth(0);
+  const last = page.locator(".bw-tile").nth(5);
+  const firstBox = await first.boundingBox();
+  const lastBox = await last.boundingBox();
+  expect(firstBox && lastBox && lastBox.y).toBeGreaterThan((firstBox?.y ?? 0) + (firstBox?.height ?? 0) - 1);
+  await first.scrollIntoViewIfNeeded();
+  await expect(first).toHaveAttribute("data-live", "true");
+  await expect(last).toHaveAttribute("data-visible", "false");
+  await expect(last).toHaveAttribute("data-live", "false", { timeout: 12_000 });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toHaveAttribute("data-visible", "true");
+  await expect(last).toHaveAttribute("data-live", "true");
+});
+
+test("Barn Watch keeps the chosen grid layout and Thumbnails after leaving", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, { camerasBody: manyCameras(12) });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1", exact: true }).click();
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await page.getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.getByRole("button", { name: "Thumbnails" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/workspace");
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await expect(page.getByRole("button", { name: "Thumbnails" })).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate((barnId) => {
+    localStorage.setItem(`bw-layout:${barnId}`, "2");
+    localStorage.setItem(`bw-thumbnails:${barnId}`, "maybe");
+  }, stable);
+  await page.reload();
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "4");
+  await expect(page.getByRole("button", { name: "Thumbnails" })).toHaveAttribute("aria-pressed", "false");
+});
+
 for (const width of [390, 1440] as const) {
-  test(`Barn Watch grid of 12 cameras streams only visible tiles at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const rows = manyCameras(12);
+  test(`Barn Watch grid of 16 cameras streams only visible tiles at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    const rows = manyCameras(16);
     const mock = await mockBarnWatch(page, { camerasBody: rows });
     await page.goto("/workspace/barn-watch");
     await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: "4", exact: true }).click();
     await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "4");
-    await expect(page.locator(".bw-tile")).toHaveCount(4);
+    await expect(page.locator(".bw-tile")).toHaveCount(rows.length);
+    await expect(page.getByRole("button", { name: "Previous cameras" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "More cameras" })).toHaveCount(0);
     await expect(page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" })).toBeVisible();
     await expect.poll(() => page.locator('.bw-tile[data-live="true"]').count()).toBeGreaterThan(0);
-    expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThanOrEqual(4);
-    expect(await page.locator(".bw-tile").count()).toBeLessThan(rows.length);
+    await expect.poll(() => page.locator('.bw-tile[data-visible="false"]').count()).toBeGreaterThan(0);
+    await expect
+      .poll(async () => {
+        const offscreen = page.locator('.bw-tile[data-visible="false"]');
+        const count = await offscreen.count();
+        if (count === 0) return false;
+        for (let index = 0; index < count; index += 1) {
+          if ((await offscreen.nth(index).getAttribute("data-live")) === "true") return false;
+        }
+        return true;
+      }, { timeout: 12_000 })
+      .toBe(true);
+    expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThan(rows.length);
+    expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThanOrEqual(16);
     expect(mock.hlsHits.some((hit) => hit.quality === "sub")).toBeTruthy();
     expect(mock.hlsHits.every((hit) => hit.quality === "sub")).toBeTruthy();
     await noHorizontalOverflow(page);
