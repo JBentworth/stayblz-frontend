@@ -7,7 +7,8 @@ import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, va
 import type { User } from "../../types";
 import { googleButtonWidth } from "./googleButton";
 import { loadAuthProviders, loadGoogleClientId, loadGoogleIdentity } from "./providers";
-import { deviceSignInLabel, platformPasskeyReady, signInWithPasskey } from "./webauthn";
+import { deviceSignInLabel, passkeySignInProblem, platformPasskeyReady, signInWithPasskey } from "./webauthn";
+import { clearPasskeyJustUsed, faceIdStandaloneUnsupportedMessage, iosHomeScreenApp } from "./passkeyPrompt";
 import { signInWithApple } from "../../lib/appleSignIn";
 import { TERMS_VERSION as APPLE_TERMS } from "../../content/legal";
 
@@ -59,6 +60,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
   const latest = useRef({ mode, remember, agreed, firstName, lastName, search });
   latest.current = { mode, remember, agreed, firstName, lastName, search };
   const label = deviceSignInLabel();
+  const googleInSafari = iosHomeScreenApp();
 
   useEffect(() => {
     let live = true;
@@ -83,6 +85,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
   }, []);
 
   async function completeGoogle(idToken: string, extra: Record<string, unknown> = {}) {
+    clearPasskeyJustUsed();
     const current = latest.current;
     const typedFirst = (typeof extra.firstName === "string" ? extra.firstName : current.firstName).trim();
     const typedLast = (typeof extra.lastName === "string" ? extra.lastName : current.lastName).trim();
@@ -147,7 +150,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
 
   useEffect(() => {
     const slot = googleSlot.current;
-    if (!google || !clientId || !slot || finish) return;
+    if (!google || !clientId || !slot || finish || googleInSafari) return;
     let cancel = false;
     setGoogleProblem("");
     loadGoogleIdentity()
@@ -203,7 +206,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
     return () => {
       cancel = true;
     };
-  }, [google, clientId, theme, finish]);
+  }, [google, clientId, theme, finish, googleInSafari]);
 
   async function startPasskey() {
     if (busy || lock.current) return;
@@ -220,11 +223,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
         onError("Device sign-in isn't available right now.");
         return;
       }
-      if (reason instanceof DOMException && (reason.name === "NotAllowedError" || reason.name === "AbortError")) {
-        onError("Device sign-in was cancelled.");
-        return;
-      }
-      onError(reason instanceof Error ? reason.message : "Device sign-in didn't finish. Try again, or use your email and password.");
+      onError(passkeySignInProblem(reason));
     } finally {
       lock.current = false;
       setPending("");
@@ -267,7 +266,17 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
           Sign in with Apple
         </button>
       )}
-      {google && !finish && <div className="au-google-slot" ref={googleSlot} />}
+      {google && !finish && googleInSafari && (
+        <>
+          <p className="au-alt-note" role="note">
+            Google sign-in opens in Safari
+          </p>
+          <a className="au-passkey" href="https://stayblz-app.com/login" target="_blank" rel="noopener noreferrer">
+            Open Stayblz in Safari
+          </a>
+        </>
+      )}
+      {google && !finish && !googleInSafari && <div className="au-google-slot" ref={googleSlot} />}
       {googleProblem ? <p className="au-alt-note" role="alert">{googleProblem}</p> : null}
       {finish && (
         <form
@@ -347,7 +356,9 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
       )}
       {showPasskey && support === "none" && (
         <p className="au-alt-note" role="note">
-          This browser can't use Face ID, a fingerprint, or a device passkey.
+          {googleInSafari
+            ? faceIdStandaloneUnsupportedMessage()
+            : "This browser can't use Face ID, a fingerprint, or a device passkey."}
         </p>
       )}
       <p className="au-or">or</p>

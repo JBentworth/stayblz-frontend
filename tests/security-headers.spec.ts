@@ -34,7 +34,8 @@ test("every page is sent with the protective headers", () => {
   expect(h["strict-transport-security"]).toMatch(/max-age=\d{8,}/);
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["x-frame-options"]).toBe("DENY");
-  expect(h["referrer-policy"]).toBe("no-referrer");
+  expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(readFileSync("index.html", "utf8")).toContain('<meta name="referrer" content="strict-origin-when-cross-origin" />');
   expect(h["cross-origin-opener-policy"]).toBe("same-origin-allow-popups");
   // Calls need camera/mic/screen for Stayblz itself. Catalog checkout may use the browser Payment Request API
   // for Apple Pay and Google Pay (Billing's card fields keep wallets off). Card numbers still stay inside Stripe's frame.
