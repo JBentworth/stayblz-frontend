@@ -1,3 +1,9 @@
+# SB-111 and SB-112 phone sheets
+
+Before merge, main was `949d0e4dfb0cddd8fb7591f91970b2c805b4397e`. After a squash-merge, git revert `<squash-sha>` restores the previous Add to group sheet and the fixed phone horse profile. No schema or production data change.
+
+Rollback SHA: `949d0e4dfb0cddd8fb7591f91970b2c805b4397e`.
+
 # SB-095 stale shell after deploy
 
 Before merge, main was `c1df244440d4aa8f563c6478ff67f40171570156`. After a squash-merge, git revert `<squash-sha>` restores the previous service worker shell cache, chunk-miss Reload path, and deploy asset set. No schema, flag, or production data change.

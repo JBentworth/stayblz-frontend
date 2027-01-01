@@ -7,6 +7,9 @@
   min-width: 0;
 }
 .ph-signed-in { padding-bottom: 8px; }
+@media (max-width: 900px) {
+  .ph { padding-bottom: calc(var(--gx-tabbar-space, 86px) + 72px + env(safe-area-inset-bottom, 0px)); }
+}
 .ph-profile-facts { gap: 16px; }
 .ph-fact-grid {
   display: grid;

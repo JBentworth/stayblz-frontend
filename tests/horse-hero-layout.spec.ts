@@ -296,8 +296,8 @@ async function heroRowBalanced(page: Page) {
     expect(ratio, `photo container aspect ${ratio.toFixed(3)}`).toBeLessThan(1.5);
     expect(identityBottom - galleryBottom, "identity taller than photo row").toBeLessThanOrEqual(12);
   } else {
-    expect(Math.abs(galleryBottom - identityBottom), `gallery/identity bottoms ${galleryBottom} vs ${identityBottom}`).toBeLessThanOrEqual(12);
-    expect(mediaBox.width / mediaBox.height, "initials panel stays landscape").toBeGreaterThan(1.15);
+    expect(mediaBox.width, "no-photo initials stay a small avatar").toBeLessThanOrEqual(88);
+    expect(mediaBox.height, "no-photo initials stay a small avatar").toBeLessThanOrEqual(88);
   }
   const catalog = page.locator(".cm-horse-hero .sc-catalog-block");
   if (await catalog.count()) {

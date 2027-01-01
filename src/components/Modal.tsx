@@ -64,7 +64,7 @@ export default function Modal({ onClose, children, label, role = 'dialog', class
   return createPortal(
     <div className="modal-overlay" onClick={onClose}>
       <div
-        className={`modal panel${className ? ` ${className}` : ''}`}
+        className={`modal panel gx-layer${className ? ` ${className}` : ''}`}
         ref={dialogRef}
         tabIndex={-1}
         role={role}
