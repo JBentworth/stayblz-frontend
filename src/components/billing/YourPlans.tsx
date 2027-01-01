@@ -231,7 +231,7 @@ export default function YourPlans({
             ))}
           </ul>
         ) : (
-          <p className="bl-muted">Nothing paid yet.</p>
+          <p className="bl-muted">No paid Stayblz features yet.</p>
         )}
         {!TV_PASS_REQUIRED ? (
           <p className="bl-hint">STAYBLZ TV is free for every member.</p>

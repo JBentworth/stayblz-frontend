@@ -1,6 +1,8 @@
 /** Signed-in account deletion preview and error copy. Matches stayblz-backend docs/account-deletion-api.md. */
 
 export const DELETE_CONFIRM = "DELETE";
+/** Preview must finish quickly enough that Security never sits on a spinner. */
+export const DELETION_PREVIEW_TIMEOUT_MS = 8_000;
 
 export type DeletionPreview = {
   confirmPhrase: string;
