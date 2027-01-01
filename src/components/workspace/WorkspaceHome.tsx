@@ -7,6 +7,7 @@ import type { StableOverviewData } from "../billing/stable/stableBillingApi";
 import { useStableBilling } from "../billing/stable/stableBillingApi";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi, type ScheduleItem } from "../../nominations/api";
+import { stakesAttentionDetail } from "../../workspaceAttention";
 import { useWorkspace } from "../../workspace";
 import { type BarnHorse, type BarnInventory } from "../../barnInventory";
 import { PaidFeatureRecord, usePaidFeature } from "../billing/PaidFeature";
@@ -314,7 +315,9 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
       {flags.sms && texting.feature ? (
         <section className="paidf-note gx-glass" aria-labelledby="ws-sms-h">
           <h3 id="ws-sms-h">{texting.feature.title}</h3>
-          <p className="paidf-copy">{texting.feature.priceSummary}</p>
+          {!texting.feature.approved && texting.feature.priceSummary && texting.feature.priceSummary !== texting.feature.title ? (
+            <p className="paidf-copy">{texting.feature.priceSummary}</p>
+          ) : null}
           {texting.feature.approved ? (
             <PaidFeatureRecord feature={texting.feature} />
           ) : (
@@ -370,7 +373,7 @@ function attentionItems(pulse: Pulse, staff: boolean) {
       badge: "Stakes",
       tone: "info",
       title: deadline.raceName || "Stakes deadline",
-      detail: `${deadline.trackName || "Track"} · ${deadline.dueOn ?? ""}${deadline.label ? ` · ${deadline.label}` : ""}`,
+      detail: stakesAttentionDetail(deadline),
     });
   }
   const recent = [...(pulse.horses ?? [])].filter(hasTrainer).slice(0, 2);

@@ -897,19 +897,21 @@ html[data-theme="dark"] .modal-close:hover { background: var(--gx-field-strong, 
 
 /* ————— Horse Tracker ————— */
 
-.tracker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+.tracker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 18px; min-width: 0; }
 
 .horse-card {
   padding: 18px;
   display: flex; flex-direction: column; gap: 14px;
+  min-width: 0;
   transition: border-color 140ms ease, transform 140ms ease;
 }
 .horse-card:hover { border-color: var(--gold-dim); }
 
-.horse-card .top { display: flex; align-items: center; gap: 12px; }
-.horse-card .top .n { font-weight: 720; font-size: 17.5px; }
-.horse-card .top .d { font-size: 13.5px; color: var(--ink-soft); }
-.horse-card .top .chip { margin-left: auto; }
+.horse-card .top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.horse-card .horse-card-copy { min-width: 0; flex: 1; }
+.horse-card .top .n { font-weight: 720; font-size: 17.5px; overflow-wrap: anywhere; }
+.horse-card .top .d { font-size: 13.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.horse-card .top .chip { margin-left: auto; flex: none; }
 
 .cond {
   display: grid; grid-template-columns: auto 1fr auto;

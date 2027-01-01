@@ -317,14 +317,35 @@ const MISSING: Record<string, string> = {
   inFoalTo: "In-foal status missing",
 };
 
+function ageRangeLabel(range: string): string {
+  const trimmed = range.trim();
+  const open = /^(\d+)\s*-\s*$/.exec(trimmed);
+  if (open) return `${open[1]} and up`;
+  const closed = /^(\d+)\s*-\s*(\d+)$/.exec(trimmed);
+  if (closed) return closed[1] === closed[2] ? `${closed[1]}-year-olds` : `ages ${closed[1]} to ${closed[2]}`;
+  return trimmed.replace(/-$/, " and up");
+}
+
 /** Suggestion copy from the API, written as a sentence. A gap that already has a button is one short line. */
-export function suggestionReason(text: string, fixes: Pick<ProfileFix, "field" | "label">[]): string {
+export function suggestionReason(
+  text: string,
+  fixes: Pick<ProfileFix, "field" | "label">[],
+  currentAge?: number | null,
+): string {
   const same = fixes.find((fix) => fix.label.trim() === text.trim());
   if (same) return MISSING[same.field] ?? "A profile detail is missing";
-  return text
+  const rewritten = text
     .replace(/^Foaled (\d{4}) -> (.+) crop$/, "Foaled $1 · eligible for the $2 crop")
     .replace(/^Foaled (\d{4}) -> yearling race$/, "Foaled $1 · eligible as a yearling")
     .replace(/^Foaled (\d{4}) -> foal of that year$/, "Foaled $1 · eligible as a foal of that year")
     .replace(/^Foaled (\d{4}) -> (\d+)-year-old race$/, "Foaled $1 · eligible for a $2-year-old race")
-    .replace(/^Foaled (\d{4}) -> age (\d+) is inside (.+)$/, "Foaled $1 · age $2 is inside $3");
+    .replace(/^Foaled (\d{4}) -> age (\d+) is inside (.+)$/, (_all, foaled: string, age: string, range: string) => {
+      const raceAge = Number(age);
+      const rangeText = ageRangeLabel(range);
+      if (currentAge != null && Number.isFinite(currentAge) && currentAge !== raceAge) {
+        return `Foaled ${foaled} · age ${currentAge} now · age ${raceAge} for this race · fits ${rangeText}`;
+      }
+      return `Foaled ${foaled} · age ${raceAge} fits ${rangeText}`;
+    });
+  return rewritten;
 }
