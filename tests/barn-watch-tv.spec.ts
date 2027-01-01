@@ -3,14 +3,14 @@ import { join } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const barnId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const stall1 = "foalingstall1";
-const stall2 = "foalingstall2";
+const stall1 = "stall.1";
+const stall2 = "stall.2";
 const pairingId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const sessionId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const fixtureDir = join(process.cwd(), "tests/fixtures/barn-watch");
 const member = { id: "11111111-1111-4111-8111-111111111111", displayName: "Ada Owner", role: "member" };
 
-function snapshotBody(alarm = false) {
+function snapshotBody(alarm = false, partial: string[] = []) {
   return {
     serverTime: "2027-01-01T20:42:00.000Z",
     timezone: "America/Denver",
@@ -25,7 +25,7 @@ function snapshotBody(alarm = false) {
         hasMain: true,
         hasSnapshot: false,
         isTest: false,
-        mare: { name: "Truge", dueDate: "2027-01-24", daysUntilDue: 23, postureLabel: "Watch closely" },
+        mare: partial.includes("mare") ? null : { name: "Truge", dueDate: "2027-01-24", daysUntilDue: 23, postureLabel: "Watch closely" },
         health: { lastHeartbeatAt: "2027-01-01T20:42:00.000Z", videoOk: true, stale: false, outage: false },
       },
       {
@@ -40,7 +40,7 @@ function snapshotBody(alarm = false) {
         health: { lastHeartbeatAt: "2027-01-01T20:42:00.000Z", videoOk: true, stale: false, outage: false },
       },
     ],
-    mare: { name: "Truge", dueDate: "2027-01-24", daysUntilDue: 23, postureLabel: "Watch closely" },
+    mare: partial.includes("mare") ? null : { name: "Truge", dueDate: "2027-01-24", daysUntilDue: 23, postureLabel: "Watch closely" },
     alerts: alarm
       ? [
           {
@@ -56,7 +56,7 @@ function snapshotBody(alarm = false) {
         ]
       : [],
     recent: [],
-    partial: [],
+    partial,
   };
 }
 
@@ -70,12 +70,14 @@ async function fulfillHls(route: Route, path: string) {
 
 async function mockTvApis(
   page: Page,
-  opts: { signedIn?: boolean; approve?: boolean; alarm?: boolean; claimAfter?: number } = {},
+  opts: { signedIn?: boolean; approve?: boolean; alarm?: boolean; claimAfter?: number; partial?: string[]; failApprove?: boolean } = {},
 ) {
   const state = {
     claims: 0,
     approved: false,
+    failCount: 0,
     sessions: [] as { id: string; name: string; createdAt: string; lastSeenAt: string | null; expiresAt: string; revokedAt: string | null }[],
+    pairings: [] as { id: string; name: string; createdAt: string; expiresAt: string }[],
   };
   await page.route("**/api/**", async (route: Route) => {
     const url = new URL(route.request().url());
@@ -141,32 +143,38 @@ async function mockTvApis(
     }
     if (path === "/api/tv/barn-watch/snapshot") {
       if (!state.approved && !opts.signedIn) return json({ error: "This TV session is no longer valid.", code: "tv_session_invalid" }, 401);
-      return json(snapshotBody(opts.alarm === true));
+      return json(snapshotBody(opts.alarm === true, opts.partial ?? []));
     }
     const tvToken = path.match(/^\/api\/tv\/barn-watch\/cameras\/([^/]+)\/token$/);
     if (tvToken && method === "POST") {
-      const id = tvToken[1] ?? stall1;
+      const id = decodeURIComponent(tvToken[1] ?? stall1);
       return json({
         token: `tv-tok-${id}`,
         expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
-        playbackPath: `/api/barns/${barnId}/cameras/${id}/hls/index.m3u8?t=tv-tok-${id}`,
+        playbackPath: `/api/barns/${barnId}/cameras/${encodeURIComponent(id)}/hls/index.m3u8?t=tv-tok-${encodeURIComponent(id)}`,
       });
     }
     if (path.startsWith(`/api/barns/${barnId}/cameras/`) && path.includes("/hls/")) return fulfillHls(route, path);
     if (path === `/api/barns/${barnId}/watch-tv/pairings/approve` && method === "POST") {
       const body = route.request().postDataJSON() as { code?: string; name?: string };
-      if ((body.code ?? "").replace(/[^A-Z0-9]/gi, "") !== "K7M4QX") return json({ error: "That pairing code is not valid.", code: "barn_watch_tv_code_invalid" }, 400);
-      state.sessions = [
+      if (opts.failApprove || (body.code ?? "").replace(/[^A-Z0-9]/gi, "") !== "K7M4QX") {
+        state.failCount += 1;
+        return json({ error: "That pairing code is not valid.", code: "barn_watch_tv_code_invalid" }, 400);
+      }
+      state.pairings = [
         {
-          id: sessionId,
+          id: pairingId,
           name: body.name || "House TV",
           createdAt: "2027-01-01T20:00:00.000Z",
-          lastSeenAt: "2027-01-01T20:00:00.000Z",
-          expiresAt: "2027-03-02T20:00:00.000Z",
-          revokedAt: null,
+          expiresAt: "2027-01-01T20:10:00.000Z",
         },
       ];
       return json({ ok: true, pairingId, name: body.name || "House TV", expiresAt: "2027-01-01T20:10:00.000Z" });
+    }
+    if (path === `/api/barns/${barnId}/watch-tv/pairings` && method === "GET") return json({ pairings: state.pairings });
+    if (path === `/api/barns/${barnId}/watch-tv/pairings/${pairingId}` && method === "DELETE") {
+      state.pairings = [];
+      return json({ ok: true, pairing: { id: pairingId, name: "House TV", createdAt: "2027-01-01T20:00:00.000Z", expiresAt: "2027-01-01T20:00:00.000Z" } });
     }
     if (path === `/api/barns/${barnId}/watch-tv/sessions` && method === "GET") return json({ sessions: state.sessions });
     if (path === `/api/barns/${barnId}/watch-tv/sessions/${sessionId}` && method === "DELETE") {
@@ -189,7 +197,7 @@ test("signed-out /tv/barn-watch pairs, then shows the foaling dashboard", async 
   await page.getByTestId("barn-watch-tv-unlock").click();
   await expect(page.getByTestId("barn-watch-tv-dashboard")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("heading", { name: /Stall 1 · Foaling/ })).toBeVisible();
-  await expect(page.getByText("Truge")).toBeVisible();
+  await expect(page.getByTestId("barn-watch-tv-mare")).toContainText("Truge");
   await expect(page.getByText("Stall 2 · Just watch")).toBeVisible();
   await expect(page.getByTestId("barn-watch-tv-clock")).toBeVisible();
   await expect(page.getByRole("button", { name: /acknowledge/i })).toHaveCount(0);
@@ -227,8 +235,36 @@ test("owner can pair a TV from Barn Watch on a phone", async ({ page }) => {
   await page.getByTestId("barn-watch-pair-name").fill("House TV");
   await page.getByTestId("barn-watch-pair-approve").click();
   await expect(page.getByText("House TV")).toBeVisible();
-  await page.getByTestId(`barn-watch-revoke-${sessionId}`).click();
+  await expect(page.getByTestId(`barn-watch-waiting-${pairingId}`)).toContainText("Waiting for TV");
+  await page.getByTestId(`barn-watch-revoke-pairing-${pairingId}`).click();
   await expect(page.getByText("No TVs are paired to this barn.")).toBeVisible();
+});
+
+test("phone approve shows the expired-code message after a failed pairing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockTvApis(page, { signedIn: true, failApprove: true });
+  await page.goto("/workspace/barn-watch");
+  await page.getByTestId("barn-watch-pair-tv-entry").click();
+  await page.getByTestId("barn-watch-pair-code").fill("K7M-4QX");
+  await page.getByTestId("barn-watch-pair-approve").click();
+  await expect(page.getByTestId("barn-watch-pair-error")).toHaveText("That code expired, check the TV for a new one");
+});
+
+test("TV dashboard hides the mare panel when mare data is partial", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "stayblz.barnWatchTv.session",
+      JSON.stringify({ paired: true, barnId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", displayName: "House TV", expiresAt: "2027-03-02T20:00:00.000Z" }),
+    );
+  });
+  const mock = await mockTvApis(page, { partial: ["mare"], claimAfter: 1 });
+  mock.approved = true;
+  await page.goto("/tv/barn-watch");
+  await expect(page.getByTestId("barn-watch-tv-dashboard")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: /Stall 1 · Foaling/ })).toBeVisible();
+  await expect(page.getByTestId("barn-watch-tv-mare")).toHaveCount(0);
+  await expect(page.getByText("Mare details unavailable")).toHaveCount(0);
 });
 
 test("existing Stayblz TV route is unchanged", async ({ page }) => {

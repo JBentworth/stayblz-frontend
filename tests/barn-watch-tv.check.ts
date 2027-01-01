@@ -10,7 +10,18 @@ import {
   warningAlarms,
   writeMutedPreference,
 } from "../src/barn-watch/tv/alarms.ts";
-import { barnIdFromPlaybackPath, claimApprovedFrom, pairingCreatedFrom, snapshotFrom } from "../src/barn-watch/tv/parse.ts";
+import {
+  TV_APPROVE_EXPIRED_COPY,
+  approveErrorMessage,
+  barnIdFromPlaybackPath,
+  cameraIdFromPlaybackPath,
+  claimApprovedFrom,
+  marePanelHidden,
+  ownerPairingsFrom,
+  pairingCreatedFrom,
+  snapshotFrom,
+  tvCameraTokenPath,
+} from "../src/barn-watch/tv/parse.ts";
 import { emptyPairingState, PAIRING_INSTRUCTION, reducePairing, shouldPollClaim } from "../src/barn-watch/tv/pairing.ts";
 import type { TvAlert } from "../src/barn-watch/tv/types.ts";
 
@@ -52,6 +63,12 @@ test("pairing parsers match the backend TV payloads", () => {
     },
   );
   assert.equal(barnIdFromPlaybackPath("/api/barns/barn-1/cameras/cam-1/hls/index.m3u8?t=abc"), "barn-1");
+  assert.equal(cameraIdFromPlaybackPath("/api/barns/barn-1/cameras/stall.1/hls/index.m3u8?t=abc"), "stall.1");
+  assert.equal(tvCameraTokenPath("stall.1"), "/api/tv/barn-watch/cameras/stall.1/token");
+  assert.deepEqual(
+    ownerPairingsFrom({ pairings: [{ id: "p1", name: "House TV", createdAt: "2027-01-01T20:00:00.000Z", expiresAt: "2027-01-01T20:10:00.000Z" }] }),
+    [{ id: "p1", name: "House TV", createdAt: "2027-01-01T20:00:00.000Z", expiresAt: "2027-01-01T20:10:00.000Z" }],
+  );
 });
 
 test("snapshot parser keeps saved camera mode and foaling-grade alarms", () => {
@@ -104,6 +121,38 @@ test("snapshot parser keeps saved camera mode and foaling-grade alarms", () => {
   assert.equal(snapshot?.cameras[1]?.mode, "watch");
   assert.equal(snapshot?.alerts[0]?.foalingGrade, true);
   assert.equal(snapshotFrom({ cameras: [] }), null);
+  const dotted = snapshotFrom({
+    serverTime: "2027-01-01T20:00:00.000Z",
+    timezone: "America/Denver",
+    barn: { name: "Supreme Q Racing" },
+    display: { name: "House TV", expiresAt: "2027-03-02T20:00:00.000Z" },
+    cameras: [
+      {
+        id: "stall.1",
+        name: "Stall 1",
+        mode: "foaling",
+        status: "live",
+        hasMain: true,
+        hasSnapshot: false,
+        isTest: false,
+        mare: null,
+        health: { lastHeartbeatAt: null, videoOk: true, stale: false, outage: false },
+      },
+    ],
+    mare: null,
+    alerts: [],
+    recent: [],
+    partial: ["mare"],
+  });
+  assert.equal(dotted?.cameras[0]?.id, "stall.1");
+  assert.deepEqual(dotted?.partial, ["mare"]);
+  assert.equal(marePanelHidden(dotted?.partial), true);
+  assert.equal(marePanelHidden([]), false);
+});
+
+test("approve failures tell the owner to check the TV for a new code", () => {
+  assert.equal(approveErrorMessage({ status: 400, code: "barn_watch_tv_code_invalid", message: "That pairing code is not valid." }), TV_APPROVE_EXPIRED_COPY);
+  assert.equal(TV_APPROVE_EXPIRED_COPY, "That code expired, check the TV for a new one");
 });
 
 test("pairing state machine waits, expires, regenerates, and stores approval", () => {

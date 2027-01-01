@@ -1,8 +1,8 @@
 import { API_BASE, ApiError } from "../../api";
 import { tokenFrom } from "../parse";
 import type { CameraToken } from "../types";
-import { claimApprovedFrom, ownerSessionsFrom, pairingCreatedFrom, snapshotFrom } from "./parse";
-import type { TvClaimApproved, TvOwnerSession, TvPairingCreated, TvSnapshot } from "./types";
+import { claimApprovedFrom, ownerPairingsFrom, ownerSessionsFrom, pairingCreatedFrom, snapshotFrom, tvCameraTokenPath } from "./parse";
+import type { TvClaimApproved, TvOwnerPairing, TvOwnerSession, TvPairingCreated, TvSnapshot } from "./types";
 
 export const TV_SNAPSHOT_TIMEOUT_MS = 8_000;
 export const TV_POLL_MS = 7_000;
@@ -91,7 +91,7 @@ export async function fetchTvSnapshot(signal?: AbortSignal): Promise<TvSnapshot>
 }
 
 export async function requestTvCameraToken(_barnId: string, cameraId: string, signal?: AbortSignal): Promise<CameraToken> {
-  const result = await tvFetch(`/api/tv/barn-watch/cameras/${encodeURIComponent(cameraId)}/token`, {
+  const result = await tvFetch(tvCameraTokenPath(cameraId), {
     method: "POST",
     body: "{}",
     signal,
@@ -125,6 +125,25 @@ export async function fetchTvSnapshotImage(cameraId: string, signal?: AbortSigna
 export async function approveTvPairing(barnId: string, code: string, name: string): Promise<{ pairingId: string; name: string }> {
   const { api } = await import("../../api");
   return api.post(`/api/barns/${encodeURIComponent(barnId)}/watch-tv/pairings/approve`, { code, name }, {
+    headers: { "X-Stayblz-Stable": barnId },
+  });
+}
+
+export async function listTvPairings(barnId: string, signal?: AbortSignal): Promise<TvOwnerPairing[]> {
+  const { api } = await import("../../api");
+  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-tv/pairings`, {
+    signal,
+    headers: { "X-Stayblz-Stable": barnId },
+    cache: "no-store",
+  });
+  const pairings = ownerPairingsFrom(body);
+  if (!pairings) throw new ApiError(500, "The waiting TVs could not be read.");
+  return pairings;
+}
+
+export async function revokeTvPairing(barnId: string, pairingId: string): Promise<void> {
+  const { api } = await import("../../api");
+  await api.delete(`/api/barns/${encodeURIComponent(barnId)}/watch-tv/pairings/${encodeURIComponent(pairingId)}`, {
     headers: { "X-Stayblz-Stable": barnId },
   });
 }

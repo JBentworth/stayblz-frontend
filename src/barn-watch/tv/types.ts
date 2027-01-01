@@ -90,6 +90,13 @@ export type TvOwnerSession = {
   revokedAt: string | null;
 };
 
+export type TvOwnerPairing = {
+  id: string;
+  name: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
 export type TvStoredSession = {
   paired: true;
   barnId: string;

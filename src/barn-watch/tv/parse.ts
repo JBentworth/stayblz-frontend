@@ -5,6 +5,7 @@ import type {
   TvCamera,
   TvClaimApproved,
   TvMare,
+  TvOwnerPairing,
   TvOwnerSession,
   TvPairingCreated,
   TvRecentEvent,
@@ -166,6 +167,26 @@ export function snapshotFrom(body: unknown): TvSnapshot | null {
   };
 }
 
+export function ownerPairingsFrom(body: unknown): TvOwnerPairing[] | null {
+  const bag = asRecord(body);
+  const list = Array.isArray(bag?.pairings) ? bag!.pairings : Array.isArray(body) ? body : null;
+  if (!list) return null;
+  const pairings: TvOwnerPairing[] = [];
+  for (const row of list) {
+    const item = asRecord(row);
+    if (!item) continue;
+    const id = text(item.id);
+    if (!id) continue;
+    pairings.push({
+      id,
+      name: text(item.name) || "Barn TV",
+      createdAt: text(item.createdAt),
+      expiresAt: text(item.expiresAt),
+    });
+  }
+  return pairings;
+}
+
 export function ownerSessionsFrom(body: unknown): TvOwnerSession[] | null {
   const bag = asRecord(body);
   const list = Array.isArray(bag?.sessions) ? bag!.sessions : Array.isArray(body) ? body : null;
@@ -189,6 +210,26 @@ export function ownerSessionsFrom(body: unknown): TvOwnerSession[] | null {
 }
 
 export function barnIdFromPlaybackPath(path: string): string {
-  const match = path.match(/^\/api\/barns\/([^/]+)\/cameras\//);
+  const match = path.match(/^\/api\/barns\/([^/]+)\/cameras\/([^/]+)\//);
   return match?.[1] ? decodeURIComponent(match[1]) : "";
+}
+
+export function cameraIdFromPlaybackPath(path: string): string {
+  const match = path.match(/^\/api\/barns\/[^/]+\/cameras\/([^/]+)\//);
+  return match?.[1] ? decodeURIComponent(match[1]) : "";
+}
+
+export function tvCameraTokenPath(cameraId: string): string {
+  return `/api/tv/barn-watch/cameras/${encodeURIComponent(cameraId)}/token`;
+}
+
+export const TV_APPROVE_EXPIRED_COPY = "That code expired, check the TV for a new one";
+
+export function approveErrorMessage(error: { status?: number; code?: string; message?: string }): string {
+  if (error.code === "barn_watch_tv_code_invalid" || error.status === 400) return TV_APPROVE_EXPIRED_COPY;
+  return error.message?.trim() || "That pairing code could not be approved.";
+}
+
+export function marePanelHidden(partial: string[] | undefined): boolean {
+  return Boolean(partial?.includes("mare"));
 }

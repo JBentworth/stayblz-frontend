@@ -16,7 +16,7 @@ import { claimTvPairing, createTvPairing, fetchTvSnapshot, requestTvCameraToken,
 import { dueCountdownLabel, formatDueDate, healthChip, modeLabel, tvClockParts } from "../barn-watch/tv/clock";
 import { activateTvControl, moveTvFocus } from "../barn-watch/tv/focus";
 import { emptyPairingState, PAIRING_INSTRUCTION, reducePairing, shouldPollClaim } from "../barn-watch/tv/pairing";
-import { barnIdFromPlaybackPath } from "../barn-watch/tv/parse";
+import { barnIdFromPlaybackPath, marePanelHidden } from "../barn-watch/tv/parse";
 import { alarmAudioUnlocked, playAlarmBurst, unlockAlarmAudio } from "../barn-watch/tv/sound";
 import {
   clearStoredPairing,
@@ -336,6 +336,8 @@ export default function BarnWatchTv() {
   const others = snapshot?.cameras.filter((camera) => camera.mode !== "foaling") ?? [];
   const primary = foaling[0] ?? null;
   const extraFoaling = foaling.slice(1);
+  const hideMare = marePanelHidden(snapshot?.partial);
+  const mare = hideMare ? null : (primary?.mare ?? snapshot?.mare ?? null);
 
   if (pairing.phase !== "approved") {
     return (
@@ -441,15 +443,15 @@ export default function BarnWatchTv() {
           ))}
         </section>
         <aside className="bw-tv-rail">
-          {primary?.mare || snapshot?.mare ? (
-            <section className="bw-tv-mare">
-              <h2>{(primary?.mare ?? snapshot?.mare)?.name}</h2>
-              <p className="bw-tv-due">{dueCountdownLabel((primary?.mare ?? snapshot?.mare)?.daysUntilDue ?? null, (primary?.mare ?? snapshot?.mare)?.dueDate ?? null)}</p>
-              <p>Due {formatDueDate((primary?.mare ?? snapshot?.mare)?.dueDate ?? null)}</p>
-              {(primary?.mare ?? snapshot?.mare)?.postureLabel ? <p>{(primary?.mare ?? snapshot?.mare)?.postureLabel}</p> : null}
+          {hideMare ? null : mare ? (
+            <section className="bw-tv-mare" data-testid="barn-watch-tv-mare">
+              <h2>{mare.name}</h2>
+              <p className="bw-tv-due">{dueCountdownLabel(mare.daysUntilDue, mare.dueDate)}</p>
+              <p>Due {formatDueDate(mare.dueDate)}</p>
+              {mare.postureLabel ? <p>{mare.postureLabel}</p> : null}
             </section>
           ) : primary ? (
-            <section className="bw-tv-mare">
+            <section className="bw-tv-mare" data-testid="barn-watch-tv-mare">
               <h2>{primary.name}</h2>
               <p>Mare details unavailable</p>
             </section>
