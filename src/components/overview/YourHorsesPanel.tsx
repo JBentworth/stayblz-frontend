@@ -8,6 +8,7 @@ import type { RaceWhere } from "../stayblz-data/formfavApi";
 import { dateLabel } from "../racing/format";
 import { RACE_HORSES_PATH, todayIso } from "../virtual/api";
 import { finishOf, ordinal, shiftIso, useRaceWatch, watchHref, type WatchHorse, type WatchList } from "./raceWatch";
+import { watchWindowRecord } from "./watchRecord";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 type Filter = "all" | "entered" | "tracked" | "mine";
@@ -217,7 +218,10 @@ export default function YourHorsesPanel({
                 {h.race && (
                   <div className="gd-yh-side">
                     <span className="gd-yh-record" title="Starts – wins – top three, last 30 days">
-                      {h.race.starts}–{h.race.wins}–{h.race.places}
+                      {(() => {
+                        const record = watchWindowRecord(h, windowFrom, today);
+                        return `${record.starts}–${record.wins}–${record.places}`;
+                      })()}
                     </span>
                     {h.race.recent.length > 0 && (
                       <span className="gd-yh-recent" aria-label={`Recent finishes: ${h.race.recent.map((r) => (r.position ? ordinal(r.position) : "—")).join(", ")}`}>

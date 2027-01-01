@@ -8,16 +8,18 @@ const member = {
   role: "member",
 };
 
+const upcomingStart = new Date(Date.now() + 3_600_000);
+const upcomingDay = upcomingStart.toISOString().slice(0, 10);
 const overview = {
-  today: "2026-12-26",
+  today: upcomingDay,
   building: false,
-  updatedAt: "2026-12-26T18:00:00Z",
-  coverage: { from: "2026-11-26", to: "2026-12-28" },
+  updatedAt: upcomingStart.toISOString(),
+  coverage: { from: upcomingDay, to: upcomingDay },
   tracks: [{ slug: "gulfstream-park", name: "Gulfstream Park", country: "us", codes: ["gallops"] }],
   counts: { meetingsToday: 1, racesToday: 1, resultsToday: 0, stakesAhead: 0 },
   upcoming: [
     {
-      date: "2026-12-26",
+      date: upcomingDay,
       code: "gallops",
       timezone: "America/New_York",
       country: "us",
@@ -27,7 +29,7 @@ const overview = {
       raceName: "Gulfstream Allowance",
       raceClass: "Allowance",
       distance: "1600m",
-      startTime: "2026-12-26T20:00:00Z",
+      startTime: upcomingStart.toISOString(),
       runners: 8,
       stakes: false,
     },

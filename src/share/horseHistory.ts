@@ -878,6 +878,14 @@ export function logLabel(count: number | null): string {
   return `${count} ${count === 1 ? "race" : "races"} in the log`;
 }
 
+/** When the career start count and the listed finished races disagree, say so in one line. */
+export function startsLogNote(starts: string | number | null | undefined, listedStarts: number): string {
+  const career = typeof starts === "number" ? starts : Number(String(starts ?? "").replace(/,/g, ""));
+  if (!Number.isFinite(career) || career <= 0 || listedStarts === career) return "";
+  if (listedStarts === 0) return `Career record: ${career} ${career === 1 ? "start" : "starts"}. No finished races are listed in the log yet.`;
+  return `Career record: ${career} ${career === 1 ? "start" : "starts"}. The race log lists ${listedStarts} finished ${listedStarts === 1 ? "race" : "races"}.`;
+}
+
 export function careerRaceCount(history: HorseHistory | null): number {
   return pastRaces(history).length;
 }
