@@ -58,15 +58,31 @@ function hipFacts(body: unknown): { title: string; hip: string; saleName: string
 }
 
 async function live(path: string): Promise<unknown | null> {
-  try {
-    const response = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(8000) });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`${path} ${response.status}`);
-    return response.json();
-  } catch (error) {
-    if (error instanceof Error && /timeout|aborted|fetch|network/i.test(`${error.name} ${error.message}`)) return null;
-    throw error;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(8000) });
+      if (response.status === 404) return null;
+      if (response.status >= 500 && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        continue;
+      }
+      if (!response.ok) throw new Error(`${path} ${response.status}`);
+      return response.json();
+    } catch (error) {
+      lastError = error;
+      if (error instanceof Error && /timeout|aborted|fetch|network/i.test(`${error.name} ${error.message}`)) {
+        if (attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+          continue;
+        }
+        return null;
+      }
+      throw error;
+    }
   }
+  if (lastError) throw lastError;
+  throw new Error(`${path} 503`);
 }
 
 async function install(page: Page, pages: Record<string, unknown>, hips: Record<string, unknown>) {
