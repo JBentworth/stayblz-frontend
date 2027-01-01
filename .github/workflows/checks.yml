@@ -80,7 +80,6 @@ jobs:
     name: flaky (non-blocking)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -91,4 +90,5 @@ jobs:
       - name: Install browser
         run: npx playwright install --with-deps chromium
       - name: Quarantined flakes
+        continue-on-error: true
         run: npm run test:flaky
