@@ -284,7 +284,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
 
   const listedRaces = useMemo(() => {
     return windowed.filter((race) => {
-      if (onlyFits && race.payable !== false && !fits[race.id]) return false;
+      if (onlyFits && Object.keys(fits).length > 0 && race.payable !== false && !fits[race.id]) return false;
       return true;
     });
   }, [windowed, onlyFits, fits]);

@@ -157,7 +157,7 @@ export default function SuggestedRaces({
         if (!live) return;
         if (reason instanceof ApiError && reason.status === 404) {
           setHidden(false);
-          setData({ eligible: [], unclear: [], gaps: [] });
+          setData({ eligible: [], unclear: [], gaps: [], eligibleCount: 0, breed: "" });
           setError("");
         } else setError(reason instanceof ApiError ? reason.message : "Suggestions couldn't be loaded.");
       });
