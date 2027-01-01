@@ -26,6 +26,7 @@ import HorsePnl from "../components/billing/stable/HorsePnl";
 import { useFeatureGate } from "../features/flags";
 import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
+import "../components/billing/stable/anna.css";
 
 const SECTIONS = [
   { to: "/workspace/billing", label: "Overview", highlight: "billing" },
@@ -91,6 +92,7 @@ function barnOfficeLead(pathname: string) {
   if (pathname.startsWith("/workspace/billing/payouts")) return "Money ready to move to the barn bank.";
   if (pathname.startsWith("/workspace/billing/settings")) return "Payment setup and invoice defaults.";
   if (pathname.startsWith("/workspace/billing/bank")) return "";
+  if (pathname.startsWith("/workspace/billing/pnl")) return "Profit and loss for each horse: income, expenses and net.";
   if (pathname.startsWith("/workspace/billing/import")) return "Bring open invoices over from QuickBooks or Google Sheets.";
   return "See who owes you, what's overdue, and what to do next.";
 }
@@ -201,7 +203,7 @@ export default function StableBilling() {
     pathname === "/workspace/billing/invoices" ||
     newInvoice;
   return (
-    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}${compactHead ? " is-compact-head" : ""}`}>
+    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}${compactHead ? " is-compact-head" : ""}${pathname.startsWith("/workspace/billing/pnl") ? " is-pnl" : ""}`}>
       <header className="bl-head">
         <div>
           <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BARN OFFICE</span>
@@ -292,7 +294,18 @@ export default function StableBilling() {
             </>
           }
         />
-        <Route path="pnl" element={flags.barnAssistant ? <HorsePnl /> : <Navigate to="/workspace/billing" replace />} />
+        <Route
+          path="pnl"
+          element={
+            !flagsReady ? (
+              <p className="bl-muted" role="status">Loading Barn Office…</p>
+            ) : flags.barnAssistant ? (
+              <HorsePnl />
+            ) : (
+              <Navigate to="/workspace/billing" replace />
+            )
+          }
+        />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : flagsReady ? null : <Route path="bank" element={<p className="bl-muted" role="status">Loading Barn Office…</p>} />}

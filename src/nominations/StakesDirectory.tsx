@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
 import { community } from "../components/community/api";
 import { useFeatures } from "../features/flags";
-import { ApiError, nominationsApi, type NomFilters, type RaceSummary } from "./api";
+import { ApiError, nominationsApi, type RaceSummary } from "./api";
 import { LoadState, NomEmpty } from "./ui";
 import ReminderSheet from "./ReminderSheet";
 import StakeDream, { dreamFromSummary, heroOverlay } from "./StakeDream";
@@ -148,8 +148,6 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [listedStates, setListedStates] = useState<NomFilters["states"]>([]);
-  const [listedTracks, setListedTracks] = useState<NomFilters["tracks"]>([]);
 
   useEffect(() => {
     setDraft(qParam);
@@ -226,26 +224,6 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   useEffect(() => {
     if (!breed) return;
     let live = true;
-    nominationsApi
-      .filters(breed)
-      .then((next) => {
-        if (!live) return;
-        setListedStates(next.states);
-        setListedTracks(next.tracks);
-      })
-      .catch(() => {
-        if (!live) return;
-        setListedStates([]);
-        setListedTracks([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [breed]);
-
-  useEffect(() => {
-    if (!breed) return;
-    let live = true;
     setError("");
     setRaces(null);
     setRaceTotal(null);
@@ -304,14 +282,21 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return rows.filter((race) => inStakeWindow(race, windowView));
   }, [races, splitOn, windowView]);
 
+  const listedRaces = useMemo(() => {
+    return windowed.filter((race) => {
+      if (onlyFits && Object.keys(fits).length > 0 && race.payable !== false && !fits[race.id]) return false;
+      return true;
+    });
+  }, [windowed, onlyFits, fits]);
+
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const race of windowed) {
+    for (const race of listedRaces) {
       if (!race.state) continue;
       counts.set(race.state, (counts.get(race.state) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => (STATE_NAMES[a[0]] || a[0]).localeCompare(STATE_NAMES[b[0]] || b[0]));
-  }, [windowed]);
+  }, [listedRaces]);
 
   const shown = useMemo(() => {
     const rows = windowed.filter((race) => {
@@ -324,29 +309,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   }, [windowed, state, track, onlyFits, fits]);
 
   const tracks = useMemo(() => {
-    const previewFor = (slug: string) => {
-      const preview: string[] = [];
-      for (const race of windowed) {
-        if ((race.trackSlug || race.trackId) !== slug) continue;
-        if (preview.length >= 3) break;
-        preview.push(race.year != null && !race.name.includes(String(race.year)) ? `${race.name} ${race.year}` : race.name);
-      }
-      return preview;
-    };
-    if (!splitOn && listedTracks.length) {
-      return listedTracks
-        .filter((item) => !state || item.state === state)
-        .map((item) => ({
-          slug: item.slug || item.id,
-          name: item.name || "Track",
-          state: item.state,
-          count: item.count,
-          preview: previewFor(item.slug || item.id),
-        }))
-        .filter((item) => item.slug)
-        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-    }
-    const pool = windowed.filter((race) => !state || race.state === state);
+    const pool = listedRaces.filter((race) => !state || race.state === state);
     const map = new Map<string, { slug: string; name: string; state: string; count: number; preview: string[] }>();
     const ordered = [...pool].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
     for (const race of ordered) {
@@ -358,7 +321,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       map.set(slug, current);
     }
     return [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [listedTracks, windowed, state, splitOn]);
+  }, [listedRaces, state]);
 
   const yearGroups = useMemo(() => {
     const map = new Map<string, RaceSummary[]>();
@@ -393,9 +356,8 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
 
   const filtered = Boolean(qParam.trim() || state || track || onlyFits);
   const emptyTitle = open ? `No ${breedName} stakes at ${open.name}` : `No ${breedName} stakes match this search`;
-  const chipStates = !splitOn && listedStates.length
-    ? listedStates.map((item) => [item.state, item.count] as const)
-    : stateCounts;
+  const chipStates = stateCounts;
+  const listedCount = shown.length;
 
   return (
     <section className="nom-stakes nom-search" aria-labelledby="nom-stakes-title">
@@ -455,7 +417,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           </button>
         ))}
       </div>
-      {(filtered || splitOn) && races ? <p className="nom-countline">{shown.length === 1 ? "1 race" : `${shown.length} races`}</p> : null}
+      {(filtered || splitOn) && races ? <p className="nom-countline">{listedCount === 1 ? "1 race" : `${listedCount} races`}</p> : null}
       {filtersOpen ? (
         <div className="nom-filter-sheet gx-glass" role="dialog" aria-label="Filters">
           <GlassSelect

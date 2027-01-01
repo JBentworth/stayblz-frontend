@@ -1685,6 +1685,16 @@ iframe[src*="amplitude" i] {
   border-top-color: var(--gx-accent);
   animation: gx-spin 0.8s linear infinite;
 }
+.gx-suggest-retry {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--gx-accent-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 @keyframes gx-spin { to { transform: rotate(360deg); } }
 .gx-suggest-group { padding: 4px 0; border-top: 1px solid var(--gx-border); }
 .gx-suggest-head {

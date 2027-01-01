@@ -164,9 +164,17 @@
 .anna-open {
   min-height: 44px;
   align-items: center;
+  width: auto;
+  flex: 0 0 auto;
+  align-self: flex-start;
 }
 .anna-open {
   display: inline-flex;
+}
+.bl-page .anna-help .btn,
+.bl-page .anna-open {
+  width: auto;
+  max-width: max-content;
 }
 .bl-page {
   padding-bottom: 96px;

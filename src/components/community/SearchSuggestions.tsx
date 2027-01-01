@@ -71,6 +71,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
   const [results, setResults] = useState<QuickResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [entriesPending, setEntriesPending] = useState(false);
   const [entriesFailed, setEntriesFailed] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogResolve>("");
@@ -91,6 +92,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
     }
     const c = new AbortController();
     setLoading(true);
+    setFailed(false);
     setEntriesPending(entriesOn);
     setEntriesFailed(false);
     setCatalogFailed(false);
@@ -110,7 +112,6 @@ export function useQuickSearch(query: string, enabled: boolean) {
           answered++;
           got = { ...got, ...patch };
           setResults(got);
-          setFailed(false);
         }
         if (settled === parts) {
           setLoading(false);
@@ -120,7 +121,14 @@ export function useQuickSearch(query: string, enabled: boolean) {
           }
         }
       };
-      community.search(text, c.signal).then((r) => finish({ people: r.people, horses: r.horses }), () => finish());
+      community.search(text, c.signal).then(
+        (r) => finish({ people: r.people, horses: r.horses }),
+        () => {
+          if (c.signal.aborted) return;
+          setFailed(true);
+          finish();
+        },
+      );
       if (catalogOn) {
         void (async () => {
           let reported = false;
@@ -185,12 +193,12 @@ export function useQuickSearch(query: string, enabled: boolean) {
           window.clearTimeout(older);
         });
       }
-    }, 180);
+    }, 300);
     return () => {
       window.clearTimeout(t);
       c.abort();
     };
-  }, [text, enabled, userId, catalogOn, entriesOn]);
+  }, [text, enabled, userId, catalogOn, entriesOn, attempt]);
 
   const items: Suggestion[] = [];
   if (text.length >= 2) {
@@ -217,7 +225,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
       items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
     }
   }
-  return { results, items, loading, failed, catalogStatus, catalogFailed, publishedFailed, entriesPending, entriesFailed };
+  return { results, items, loading, failed, catalogStatus, catalogFailed, publishedFailed, entriesPending, entriesFailed, retry: () => setAttempt((n) => n + 1) };
 }
 
 /** Wraps the matched part of a name in <mark>. */
@@ -240,6 +248,7 @@ export function SearchSuggestions({
   items,
   loading,
   failed,
+  onRetry,
   catalogFailed = false,
   publishedFailed = false,
   entriesPending = false,
@@ -254,6 +263,7 @@ export function SearchSuggestions({
   items: Suggestion[];
   loading: boolean;
   failed: boolean;
+  onRetry?: () => void;
   catalogStatus?: CatalogResolve;
   catalogFailed?: boolean;
   publishedFailed?: boolean;
@@ -305,7 +315,16 @@ export function SearchSuggestions({
           {loading && total === 0 ? (
             entriesOn ? <StayblzBriefLoader compact compactLabel="Searching members, horses and race data…" /> : <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
           ) : failed ? (
-            "Suggestions are unavailable. Press Enter to search all race horses."
+            <>
+              Community search is unavailable right now.{" "}
+              {onRetry ? (
+                <button type="button" className="gx-suggest-retry" onClick={onRetry}>
+                  Retry
+                </button>
+              ) : (
+                "Press Enter to search all race horses."
+              )}
+            </>
           ) : entriesFailed && total === 0 ? (
             "Race entries could not be loaded. Press Enter to search all race horses."
           ) : (catalogFailed || publishedFailed) && total === 0 ? (

@@ -55,6 +55,7 @@ import {
   shareStarts,
 } from "../horses/careerSummary";
 import { isBroodmare, parseHorsePageFacts } from "../horses/horsePageFacts";
+import { dedupePerformanceHistory } from "../horses/performanceHistory";
 import { followedHorsePath, isFollowedHorse, isVirtualHorseId } from "../horses/followedHorse";
 import {
   CareerByYear,
@@ -190,7 +191,10 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         window.clearInterval(timer);
         return;
       }
-      community.horse(id).then((r) => setHorse(r.horse)).catch(() => undefined);
+      community.horse(id).then((r) => setHorse(r.horse)).catch((reason) => {
+        const status = reason && typeof reason === "object" && "status" in reason ? Number((reason as { status?: number }).status) : 0;
+        if (status === 404) window.clearInterval(timer);
+      });
     }, CAREER_POLL_MS);
     return () => window.clearInterval(timer);
   }, [careerOn, horse, id]);
@@ -248,8 +252,10 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const owner = horse.owner && typeof horse.owner.id === "string" ? horse.owner : null;
   const coOwners = (Array.isArray(horse.owners) ? horse.owners : []).filter((o) => o && !o.lead && (o.status ?? "accepted") === "accepted");
   const images = Array.isArray(horse.images) ? horse.images.filter((image) => image && image.id) : [];
-  const records = (Array.isArray(horse.records) ? horse.records : []).filter(
-    (race) => race && typeof race === "object" && !race.earningsSummary && !isEarningsNote(race.raceName),
+  const records = dedupePerformanceHistory(
+    (Array.isArray(horse.records) ? horse.records : []).filter(
+      (race) => race && typeof race === "object" && !race.earningsSummary && !isEarningsNote(race.raceName),
+    ),
   );
   // Starts come from the races on the page. Earnings are the horse total, so an earnings note cannot change either figure.
   const stats = records.reduce(
