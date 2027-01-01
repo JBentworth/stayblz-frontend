@@ -1,8 +1,8 @@
 # SB-111 and SB-112 phone sheets
 
-Before merge, main was `9e71b5ba051ecd51122cb711eb4a1cd88dce3a6a`. After a squash-merge, git revert `<squash-sha>` restores the previous Add to group sheet and the fixed phone horse profile. No schema or production data change.
+Before merge, main was `949d0e4dfb0cddd8fb7591f91970b2c805b4397e`. After a squash-merge, git revert `<squash-sha>` restores the previous Add to group sheet and the fixed phone horse profile. No schema or production data change.
 
-Rollback SHA: `9e71b5ba051ecd51122cb711eb4a1cd88dce3a6a`.
+Rollback SHA: `949d0e4dfb0cddd8fb7591f91970b2c805b4397e`.
 
 # SB-095 stale shell after deploy
 
