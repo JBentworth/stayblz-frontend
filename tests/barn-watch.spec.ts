@@ -467,6 +467,9 @@ for (const width of [390, 1440] as const) {
     await page.getByRole("button", { name: "Next camera" }).click();
     await expect(page.getByTestId("barn-watch-fullscreen").getByRole("heading", { name: "Stall 2" }).first()).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-full-${width}.png` });
+    const fullSettings = page.getByTestId("barn-watch-fullscreen").getByRole("button", { name: "Settings for Stall 2" });
+    await expect(fullSettings).toBeVisible();
+    await expect(fullSettings).toHaveAttribute("title", "Settings");
     await page.getByRole("button", { name: "All cameras" }).click();
     await expect(page.getByTestId("barn-watch-grid")).toBeVisible();
 
@@ -483,7 +486,10 @@ for (const width of [390, 1440] as const) {
     await page.goto("/workspace/barn-watch");
     await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".bw-mode.is-foaling")).toHaveText("Foaling");
-    await page.getByRole("button", { name: "Settings for Foaling stall" }).click();
+    const tileSettings = page.getByRole("button", { name: "Settings for Foaling stall" });
+    await expect(tileSettings).toBeVisible();
+    await expect(tileSettings).toHaveAttribute("title", "Settings");
+    await tileSettings.click();
     await expect(page.getByTestId("barn-watch-settings")).toBeVisible();
     const settings = page.getByTestId("barn-watch-settings");
     await expect(settings.getByRole("button", { name: /Just watch/ })).toBeVisible();

@@ -728,11 +728,16 @@
 
 .bw-full-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  min-width: 0;
+}
+
+.bw-full-bar .bw-btn-quiet {
+  white-space: nowrap;
 }
 
 .bw-full-stage {
@@ -768,15 +773,26 @@
 }
 
 .bw-gear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
   min-width: 44px;
   min-height: 44px;
+  padding: 0;
   border-radius: 12px;
   border: 1px solid var(--gx-border-strong);
-  background: var(--gx-field);
+  background: var(--gx-surface-solid);
   color: var(--gx-text);
-  font: inherit;
-  font-weight: 700;
   cursor: pointer;
+}
+
+.bw-gear svg {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 .bw-mode {

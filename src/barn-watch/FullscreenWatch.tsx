@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import CameraPlayer from "./CameraPlayer";
+import SettingsCog from "./SettingsCog";
 import WatchSheet from "./WatchSheet";
 import type { BarnCamera } from "./types";
 
@@ -60,8 +61,14 @@ export default function FullscreenWatch({
             Next
           </button>
           {canManage ? (
-            <button type="button" className="bw-gear" aria-label={`Settings for ${camera.name}`} onClick={onSettings}>
-              Gear
+            <button
+              type="button"
+              className="bw-gear"
+              aria-label={`Settings for ${camera.name}`}
+              title="Settings"
+              onClick={onSettings}
+            >
+              <SettingsCog />
             </button>
           ) : null}
         </div>
