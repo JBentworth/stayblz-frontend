@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { API_BASE } from "../api";
 import CameraPlayer from "./CameraPlayer";
+import SettingsCog from "./SettingsCog";
 import { modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
 import { badgeClass, playbackBadge, type PlaybackHealth } from "./recover";
@@ -131,8 +132,14 @@ export default function CameraTile({
           History
         </button>
         {canManage ? (
-          <button type="button" className="bw-gear" aria-label={`Settings for ${camera.name}`} onClick={onSettings}>
-            Settings
+          <button
+            type="button"
+            className="bw-gear"
+            aria-label={`Settings for ${camera.name}`}
+            title="Settings"
+            onClick={onSettings}
+          >
+            <SettingsCog />
           </button>
         ) : null}
       </div>
