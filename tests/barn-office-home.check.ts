@@ -88,12 +88,19 @@ test("invoice list helpers name drafts, flag duplicates, and keep URL filters", 
   assert.equal(parseInvoiceFilter("nope"), "");
   assert.equal(parseInvoiceSort(null, "overdue"), "due");
   assert.equal(invoiceTitle(invoice({ number: null, status: "draft", billTo: { name: "Walt Larsen" } })), "Draft · Walt Larsen");
+  const board = [{ id: "l1", category: "board", description: "Monthly board", quantity: 1, unit: 116000, shareBps: null, taxable: false, amount: 116000, horseId: null, horseName: "", serviceOn: "2026-12-01", chargeId: null }];
   const drafts = [
-    invoice({ id: "d1", number: null, status: "draft", total: 116000, createdAt: "2026-12-26T12:00:00Z" }),
-    invoice({ id: "d2", number: null, status: "draft", total: 116000, createdAt: "2026-12-26T18:00:00Z" }),
+    invoice({ id: "d1", number: null, status: "draft", total: 116000, issuedAt: "2026-12-01T12:00:00Z", createdAt: "2026-12-26T12:00:00Z", lines: board }),
+    invoice({ id: "d2", number: null, status: "draft", total: 116000, issuedAt: "2026-12-01T18:00:00Z", createdAt: "2026-12-26T18:00:00Z", lines: board }),
     invoice({ id: "d3", number: null, status: "draft", clientId: "c-walt", billTo: { name: "Walt Larsen" }, total: 47200, createdAt: "2026-12-09T12:00:00Z" }),
   ];
   assert.deepEqual([...duplicateDraftIds(drafts)].sort(), ["d1", "d2"]);
+  const imported = [
+    invoice({ id: "qb-1068", number: "1068", status: "draft", clientId: "c-glade", billTo: { name: "Glade Vantassel" }, total: 85000, issuedAt: "2026-08-01T12:00:00Z", periodStart: "2026-08-01", periodEnd: "2026-08-31", createdAt: "2026-12-26T12:00:00Z", lines: [{ ...board[0], description: "Board — August", unit: 85000, amount: 85000, horseName: "Glade" }] }),
+    invoice({ id: "qb-1069", number: "1069", status: "draft", clientId: "c-glade", billTo: { name: "Glade Vantassel" }, total: 85000, issuedAt: "2026-11-01T12:00:00Z", periodStart: "2026-11-01", periodEnd: "2026-11-30", createdAt: "2026-12-26T12:00:00Z", lines: [{ ...board[0], description: "Board — November", unit: 85000, amount: 85000, horseName: "Other horse" }] }),
+    invoice({ id: "qb-month", number: "1102", status: "draft", clientId: "c-glade", billTo: { name: "Glade Vantassel" }, total: 85000, issuedAt: "2026-09-01T12:00:00Z", periodStart: "2026-09-01", periodEnd: "2026-09-30", createdAt: "2026-12-26T12:00:00Z", lines: [{ ...board[0], description: "Board — August", unit: 85000, amount: 85000 }] }),
+  ];
+  assert.deepEqual([...duplicateDraftIds(imported)], []);
   assert.equal(matchesInvoiceSearch(drafts[2], "walt"), true);
   assert.equal(sortInvoices(drafts, "client")[0].billTo?.name, "Saul Mendoza");
   assert.equal(emptyInvoiceCopy("overdue", "").title, "Nothing overdue");

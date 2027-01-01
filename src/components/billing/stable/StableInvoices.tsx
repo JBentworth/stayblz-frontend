@@ -20,6 +20,33 @@ import {
   type InvoiceSortId,
 } from "./invoiceList";
 
+/** The invoice list omits line items. Duplicate checks need those lines, so drafts load them without changing the invoice. */
+async function fillDraftLines(rows: Invoice[], loadInvoice: (id: string) => Promise<Invoice>) {
+  const missing = rows.filter((row) => row.status === "draft" && !row.lines?.length);
+  if (!missing.length) return rows;
+  const loaded = await Promise.all(
+    missing.map(async (row) => {
+      try {
+        const detail = await loadInvoice(row.id);
+        return detail?.lines?.length
+          ? {
+              ...row,
+              lines: detail.lines,
+              periodStart: detail.periodStart ?? row.periodStart,
+              periodEnd: detail.periodEnd ?? row.periodEnd,
+              issuedAt: detail.issuedAt ?? row.issuedAt,
+              number: detail.number ?? row.number,
+            }
+          : row;
+      } catch {
+        return row;
+      }
+    }),
+  );
+  const byId = new Map(loaded.map((row) => [row.id, row]));
+  return rows.map((row) => byId.get(row.id) ?? row);
+}
+
 export default function StableInvoices() {
   const billing = useStableBilling();
   const flags = useFeatures();
@@ -65,7 +92,9 @@ export default function StableInvoices() {
       try {
         const page = await billing.invoices(filter, "", before ?? "");
         if (mine !== generation.current) return;
-        setInvoices((old) => (before ? [...(old ?? []), ...page.invoices] : page.invoices));
+        const withLines = await fillDraftLines(page.invoices, async (id) => (await billing.invoice(id)).invoice);
+        if (mine !== generation.current) return;
+        setInvoices((old) => (before ? [...(old ?? []), ...withLines] : withLines));
         const cursor = page.nextBefore ?? page.invoices[page.invoices.length - 1]?.createdAt ?? null;
         const hasMore = page.hasMore ?? page.invoices.length === 100;
         setMore(hasMore && !!cursor);

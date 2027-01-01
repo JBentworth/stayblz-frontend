@@ -71,24 +71,67 @@ function stamp(invoice: Invoice) {
   return invoice.issuedAt || invoice.createdAt || "";
 }
 
-function draftKey(invoice: Invoice) {
-  const who = invoice.clientId || invoice.billTo?.name || "";
-  return `${who}|${dayOf(invoice.createdAt)}|${invoice.total}`;
+function clientKey(invoice: Invoice) {
+  return (invoice.clientId || invoice.billTo?.name || "").trim().toLowerCase();
 }
 
-/** Drafts that share a client, day, and total with another draft on this list. */
+function sourceNumber(invoice: Invoice) {
+  return (invoice.number || "").trim();
+}
+
+function lineKey(invoice: Invoice) {
+  if (!invoice.lines?.length) return "";
+  return invoice.lines
+    .map((line) => `${line.description.trim().toLowerCase()}|${line.quantity}|${line.unit}`)
+    .sort()
+    .join(";");
+}
+
+/** Service period when the invoice has one, otherwise the issue day or the line service days. */
+function serviceKey(invoice: Invoice) {
+  const start = dayOf(invoice.periodStart);
+  const end = dayOf(invoice.periodEnd);
+  if (start || end) return `${start}|${end}`;
+  const issued = dayOf(invoice.issuedAt);
+  if (issued) return issued;
+  const days = [...new Set((invoice.lines ?? []).map((line) => dayOf(line.serviceOn)).filter(Boolean))].sort();
+  return days.join(",");
+}
+
+function draftFingerprint(invoice: Invoice) {
+  const who = clientKey(invoice);
+  const lines = lineKey(invoice);
+  const service = serviceKey(invoice);
+  if (!who || !lines || !service) return "";
+  return `${who}|${lines}|${service}`;
+}
+
+/**
+ * Drafts that look like the same bill: same client, same line items, and the same service period or date.
+ * Different QuickBooks invoice numbers are never treated as duplicates, even when the client and amount match.
+ */
 export function duplicateDraftIds(invoices: Invoice[]) {
-  const groups = new Map<string, string[]>();
-  for (const invoice of invoices) {
-    if (invoice.status !== "draft") continue;
-    const key = draftKey(invoice);
+  const drafts = invoices.filter((invoice) => invoice.status === "draft");
+  const groups = new Map<string, Invoice[]>();
+  for (const invoice of drafts) {
+    const key = draftFingerprint(invoice);
+    if (!key) continue;
     const list = groups.get(key) ?? [];
-    list.push(invoice.id);
+    list.push(invoice);
     groups.set(key, list);
   }
   const ids = new Set<string>();
   for (const list of groups.values()) {
-    if (list.length > 1) for (const id of list) ids.add(id);
+    if (list.length < 2) continue;
+    for (const invoice of list) {
+      const number = sourceNumber(invoice);
+      const twin = list.some((other) => {
+        if (other.id === invoice.id) return false;
+        const otherNumber = sourceNumber(other);
+        return !(number && otherNumber && number !== otherNumber);
+      });
+      if (twin) ids.add(invoice.id);
+    }
   }
   return ids;
 }
