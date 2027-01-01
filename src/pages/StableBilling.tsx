@@ -306,6 +306,30 @@ export default function StableBilling() {
             )
           }
         />
+        <Route
+          path="pnl/horses/:horseId"
+          element={
+            !flagsReady ? (
+              <p className="bl-muted" role="status">Loading Barn Office…</p>
+            ) : flags.barnAssistant ? (
+              <HorsePnl />
+            ) : (
+              <Navigate to="/workspace/billing" replace />
+            )
+          }
+        />
+        <Route
+          path="pnl/owners/:ownerId"
+          element={
+            !flagsReady ? (
+              <p className="bl-muted" role="status">Loading Barn Office…</p>
+            ) : flags.barnAssistant ? (
+              <HorsePnl />
+            ) : (
+              <Navigate to="/workspace/billing" replace />
+            )
+          }
+        />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : flagsReady ? null : <Route path="bank" element={<p className="bl-muted" role="status">Loading Barn Office…</p>} />}
