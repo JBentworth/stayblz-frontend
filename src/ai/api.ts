@@ -3,8 +3,8 @@ import { briefingHasVisibleContent, isMissingRoute, parseResult, parseStatus, pa
 
 /** Stayblz AI runs can outlast the default 45 s request limit. Listing drafts use 35 s. */
 export const AI_RUN_TIMEOUT_MS = 60_000;
-/** Structured race briefings are model work and can run past the default 45 s request limit. */
-export const RACE_BRIEFING_TIMEOUT_MS = 90_000;
+/** A hung race briefing stops here so the Briefing tab can offer Retry. */
+export const RACE_BRIEFING_TIMEOUT_MS = 20_000;
 
 export const aiApi = {
   status: async (): Promise<AiStatus | null> => parseStatus(await api.get<unknown>("/api/ai/status", { background: true })),

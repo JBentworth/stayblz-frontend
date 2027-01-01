@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-rou
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
 import { useAuth } from "./auth";
-const loadLayout = () => import("./components/Layout");
+const loadLayout = () => loadPageModule(() => import("./components/Layout"));
 const Layout = lazy(loadLayout);
 import Login from "./pages/Login";
 import StartupLoader from "./components/StartupLoader";
@@ -20,7 +20,7 @@ import { HorseAlertLink, HorsesAlertLink, MemberAlertLink, MembersAlertLink, Sta
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
-import { noteNavigationIntent, page, preloadPages } from "./lazyPages";
+import { loadPageModule, noteNavigationIntent, page, preloadPages } from "./lazyPages";
 import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
 import { formfavHorseRedirectTo } from "./share/horseLinks";
