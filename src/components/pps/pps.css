@@ -388,8 +388,9 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  color: var(--ws-muted);
+  color: var(--gx-text, var(--gx-accent-text, #0b1324));
   font-size: 13px;
+  font-weight: 650;
   text-decoration: none;
 }
 .pp-back span {

@@ -84,6 +84,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     } catch {
       saved = "";
     }
+    let context = "";
+    try {
+      context = localStorage.getItem(`stayblz.context.${user?.id ?? ""}`) ?? "";
+    } catch {
+      context = "";
+    }
+    if (cached.some((s) => s.id === context)) return context;
     return cached.some((s) => s.id === saved) ? saved : (cached[0]?.id ?? "");
   });
   const [loading, setLoading] = useState(() => readStableCache(user?.id ?? "").length === 0);

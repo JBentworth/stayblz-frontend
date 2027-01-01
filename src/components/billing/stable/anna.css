@@ -159,12 +159,16 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  justify-self: start;
+  width: max-content;
+  max-width: 100%;
 }
 .anna-help .btn,
 .anna-open {
   min-height: 44px;
   align-items: center;
   width: auto;
+  max-width: max-content;
   flex: 0 0 auto;
   align-self: flex-start;
 }

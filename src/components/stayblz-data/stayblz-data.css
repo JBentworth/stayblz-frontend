@@ -774,7 +774,8 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   border-color: color-mix(in srgb, var(--gx-accent-2) 30%, transparent);
 }
 .cm.sd .cm-spinner { border-top-color: var(--gx-accent-2); }
-.cm.sd .cm-hero-tabs button { min-height: 44px; height: 44px; }
+.cm.sd .cm-hero-tabs { width: 100%; }
+.cm.sd .cm-hero-tabs button { min-height: 44px; height: 44px; flex: 1 1 0; justify-content: center; white-space: nowrap; }
 .cm.sd .cm-link,
 .modal.sd-modal .cm-link { display: inline-flex; align-items: center; min-height: 44px; }
 

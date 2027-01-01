@@ -7,7 +7,7 @@
  * has no tie to a horse. A payment URL is used only when the payload marks it verified.
  */
 import { api, apiRaw, apiUpload, ApiError } from "../api";
-import { eventKindFrom, type EventKind } from "./format";
+import { eventKindFrom, todayIso, type EventKind } from "./format";
 import { displayHorseName } from "./horseName";
 import { resultFromRace, type StakeResult } from "./stakeWindow";
 
@@ -859,7 +859,7 @@ function raceSummary(value: unknown): RaceSummary {
     trackSlug: str(track.slug),
     regionIds: regionIds.length ? regionIds : regionRows.map((item) => str(item.id)).filter(Boolean),
     regionSlugs,
-    nextDueOn: str(pick(raw, ["nextDueOn", "next_due_on"])) || str(pick(next, ["dueOn", "due_on"])) || deadlines.find((item) => item.dueOn)?.dueOn || null,
+    nextDueOn: str(pick(raw, ["nextDueOn", "next_due_on"])) || str(pick(next, ["dueOn", "due_on"])) || deadlines.find((item) => item.dueOn && item.dueOn >= todayIso())?.dueOn || deadlines.find((item) => item.dueOn)?.dueOn || null,
     nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || str(next.label) || deadlines[0]?.label || "",
     nextKind: str(next.kind),
     nextAmountCents: statedAmount ?? num(pick(next, ["amountCents", "amount_cents"])),

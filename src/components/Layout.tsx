@@ -286,6 +286,7 @@ const OWN_BACK = (path: string) =>
   path === "/community" ||
   path === "/pps" ||
   path.startsWith("/pps/") ||
+  /^\/auctions\/[^/]+$/.test(path) ||
   /^\/marketplace\/[^/]+$/.test(path);
 /** Switching between chats is one page, not a new one (no remount, no reload of the chat list). */
 const pageKey = (path: string) => path.replace(/^\/(messages|team-messages)\/[^/]+$/, "/$1");
@@ -409,6 +410,9 @@ function LayoutFrame() {
   const choices = contextChoices(stables);
   const currentContext = resolveContext(choices, contextId, stables);
   const barnContext = currentContext.kind !== "personal" && !!stable;
+  useEffect(() => {
+    if (currentContext.stableId && stable?.id !== currentContext.stableId) select(currentContext.stableId);
+  }, [currentContext.stableId, stable?.id, select]);
   const showBarnWatch = useBarnWatchNav(stable?.id, barnContext);
   const tabChoices = useMemo(
     () =>

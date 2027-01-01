@@ -156,14 +156,14 @@ async function signedIn(
       }
       return route.fulfill({
         json: {
-          people: [person({ id: "jasmin-1", name: "Jasmin Mascarinas", earningsCents: 0, horses: 0, wins: 0, followers: 2 })],
+          people: [person({ id: "jasmin-1", name: "Jasmin Mascarinas", earningsCents: 200, horses: 0, wins: 0, followers: 2 })],
           page: 1,
           hasNext: false,
         },
       });
     }
     if (path === "/api/community/people/jasmin-1") {
-      return route.fulfill({ json: { person: person({ id: "jasmin-1", name: "Jasmin Mascarinas", earningsCents: 0, horses: 0, wins: 0, followers: 2 }) } });
+      return route.fulfill({ json: { person: person({ id: "jasmin-1", name: "Jasmin Mascarinas", earningsCents: 200, horses: 0, wins: 0, followers: 2 }) } });
     }
     if (path.startsWith("/api/community/people/")) {
       return route.fulfill({ json: { person: person() } });
@@ -255,11 +255,14 @@ test("member profile name sits below the cover at desktop and 390px", async ({ p
   }
 });
 
-test("top earners use the profile earnings and skip $0 members", async ({ page }) => {
+test("top earners and Members show the same listed earnings", async ({ page }) => {
   await signedIn(page);
   await page.goto("/community");
   const earners = page.locator("section").filter({ has: page.getByRole("heading", { name: "Top earners" }) });
   await expect(earners.getByText("Angel Canales")).toBeVisible();
-  await expect(earners.getByText("Jasmin Mascarinas")).toHaveCount(0);
-  await expect(earners.getByText("$2")).toHaveCount(0);
+  await expect(earners.getByText("Jasmin Mascarinas")).toBeVisible();
+  await expect(earners.getByText("$2")).toBeVisible();
+  await page.goto("/community?tab=members");
+  const jasmin = page.locator("article").filter({ hasText: "Jasmin Mascarinas" });
+  await expect(jasmin.getByText("$2")).toBeVisible();
 });

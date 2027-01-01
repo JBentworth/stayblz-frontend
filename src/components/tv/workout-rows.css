@@ -247,7 +247,7 @@
   pointer-events: none;
 }
 .tile-copy b { font-size: 0.68rem; letter-spacing: 0.12em; }
-.tile-copy strong { font-size: 1rem; line-height: 1.2; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
+.tile-copy strong { display: none; }
 .tile-copy small { font-size: 0.75rem; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
 .tile-still.is-brand .tile-copy strong,
 .tile-still.is-brand .tile-copy small,

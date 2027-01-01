@@ -1,6 +1,6 @@
 import type { Payment } from "../billingApi";
 
-export type CollectedPayment = Pick<Payment, "amount" | "cardFee" | "invoiceAmount" | "status" | "createdAt" | "receipt">;
+export type CollectedPayment = Pick<Payment, "amount" | "cardFee" | "invoiceAmount" | "status" | "createdAt" | "receipt" | "fee" | "net" | "refunded">;
 
 function feeOf(payment: CollectedPayment): number {
   if (typeof payment.cardFee === "number" && payment.cardFee > 0) return payment.cardFee;
@@ -8,10 +8,19 @@ function feeOf(payment: CollectedPayment): number {
   return typeof receiptFee === "number" && receiptFee > 0 ? receiptFee : 0;
 }
 
-/** Invoice amount the barn keeps. Card fees sit on top of this. */
+/**
+ * Amount the barn actually receives, matching Payouts "You get":
+ * charged total minus processing and the Stayblz fee, then refunds.
+ * Card fees paid by the client are already inside the charged total.
+ */
 export function paymentNetCents(payment: CollectedPayment): number {
-  if (typeof payment.invoiceAmount === "number" && Number.isFinite(payment.invoiceAmount)) return payment.invoiceAmount;
-  return Math.max(0, (payment.amount ?? 0) - feeOf(payment));
+  const refunded = typeof payment.refunded === "number" && Number.isFinite(payment.refunded) ? payment.refunded : 0;
+  if (typeof payment.net === "number" && Number.isFinite(payment.net)) return Math.max(0, payment.net - refunded);
+  if (typeof payment.fee === "number" && Number.isFinite(payment.fee) && typeof payment.amount === "number") {
+    return Math.max(0, payment.amount - payment.fee - refunded);
+  }
+  if (typeof payment.invoiceAmount === "number" && Number.isFinite(payment.invoiceAmount)) return Math.max(0, payment.invoiceAmount - refunded);
+  return Math.max(0, (payment.amount ?? 0) - feeOf(payment) - refunded);
 }
 
 /** Amount charged to the client, including any card fee. */

@@ -181,8 +181,10 @@ export function stakesGradeFor(entry: ClaimEntry): {
   if (!highest) return null;
   const winCount = entry.stakesWins;
   const placedCount = entry.stakesPlaced;
-  const winner = entry.ownStakesWinner === true || (winCount != null && winCount > 0);
-  const placed = !winner && (entry.ownStakesPlaced === true || (placedCount != null && placedCount > 0));
+  const text = [entry.ownBlackTypeText, entry.stakesFinishNote].filter(Boolean).join(" ");
+  const textPlaced = /\b(?:2nd|3rd|4th|second|third|placed)\b/i.test(text) && !/\b(?:1st|won|wins|winner)\b/i.test(text);
+  const winner = !textPlaced && (entry.ownStakesWinner === true || (winCount != null && winCount > 0));
+  const placed = textPlaced || (!winner && (entry.ownStakesPlaced === true || (placedCount != null && placedCount > 0)));
   const bits = [
     winCount != null ? `${winCount} win${winCount === 1 ? "" : "s"}` : winner ? "Stakes winner" : "",
     placedCount != null ? `${placedCount} placed` : placed ? "Stakes placed" : "",

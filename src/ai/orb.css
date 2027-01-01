@@ -1219,7 +1219,7 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
 @media (max-width: 900px) {
   body:has(.ai-orb) .gx-main {
     padding-bottom: calc(var(--gx-tabbar-space, 82px) + 92px);
-    padding-right: 76px;
+    padding-right: 12px;
   }
   body:has(.ai-orb) .gx-main.is-app {
     padding-right: 0;
@@ -1233,7 +1233,7 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
   }
   body:has(.ai-orb) .bl-page {
     padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px));
-    padding-right: 72px;
+    padding-right: 0;
   }
 }
 @media (max-width: 640px) {

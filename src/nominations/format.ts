@@ -145,7 +145,30 @@ const BASIS: Record<string, string> = {
 };
 
 export function basisLabel(basis: string): string {
-  return BASIS[basis] || (basis ? basis.replaceAll("_", " ") : "Basis not listed");
+  const key = basis.trim().toLowerCase();
+  if (!key || key === "unknown") return "";
+  return BASIS[key] || basis.replaceAll("_", " ");
+}
+
+/** Prefer the payment kind when the stored label already repeats the date and amount. */
+export function paymentTitle(label: string, kind = ""): string {
+  const text = label.trim();
+  const named = kind ? paymentKindLabel(kind) : "";
+  if (!text) return named || "Payment";
+  const repeatsFacts = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d{4}-\d{2}-\d{2}|\$\s*\d/i.test(text);
+  if (repeatsFacts && named) return named;
+  return text;
+}
+
+/** Next payment still due today or later. Falls back to the first dated row. */
+export function nextUpcomingPayment<T extends { dueOn: string | null; kind?: string; paymentKind?: string; label?: string }>(
+  rows: T[],
+  today = todayIso(),
+): T | null {
+  const upcoming = rows
+    .filter((row) => row.dueOn && row.dueOn >= today)
+    .sort((a, b) => String(a.dueOn).localeCompare(String(b.dueOn)));
+  return upcoming[0] ?? rows.find((row) => row.dueOn) ?? rows[0] ?? null;
 }
 
 export function graceLabel(days: number | null, note: string): string {

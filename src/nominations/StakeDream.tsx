@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
-import { conditionsLine, dayLabel, distanceLabel, dueChip, moneyCents, purseLine, shopPurseLabel } from "./format";
+import { conditionsLine, dayLabel, distanceLabel, dueChip, moneyCents, nextUpcomingPayment, paymentTitle, purseLine, shopPurseLabel } from "./format";
 import type { RaceDetail, RaceSummary } from "./api";
 import type { HeroOverlay } from "./TrackVisual";
 import { OfficialFormLink } from "./ui";
@@ -138,7 +138,7 @@ export function dreamFromSummary(race: RaceSummary): Dream {
 }
 
 export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: string | null = null): Dream {
-  const next = race.deadlines.find((item) => item.dueOn) ?? race.deadlines[0];
+  const next = nextUpcomingPayment(race.deadlines);
   return {
     id: race.id,
     name: race.name,
@@ -146,7 +146,7 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     grade: race.grade,
     trackName: race.trackName,
     state: race.state,
-    nextKind: nextKind || next?.paymentKind || next?.label || "",
+    nextKind: nextKind || next?.paymentKind || "",
     nextDueOn: nextDueOn || next?.dueOn || null,
     purseAddedCents: race.purseAddedCents,
     purseEstimatedCents: race.purseEstimatedCents,
@@ -346,7 +346,7 @@ export default function StakeDream({
           <ol>
             {shown.map((item, index) => (
               <li key={`${item.label}-${item.dueOn ?? item.dueNote}-${index}`}>
-                <span>{item.label}</span>
+                <span>{paymentTitle(item.label, item.kind)}</span>
                 <span>{dueText(item)}</span>
                 {item.amountCents != null ? <span>{moneyCents(item.amountCents)}</span> : null}
               </li>

@@ -142,6 +142,7 @@ export function TilePreview({ title, kicker = "STAYBLZ.", detail, duration, labe
       ref={root}
       className={`tile-still${brand ? " is-brand" : ""}`}
       data-preview={preview ? "on" : "off"}
+      data-title={title}
       data-poster={sources[0] ?? ""}
       onMouseEnter={enter}
       onMouseLeave={leave}
@@ -185,11 +186,12 @@ export function TilePreview({ title, kicker = "STAYBLZ.", detail, duration, labe
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z" /></svg>
       </span>
       {duration && <span className="tile-duration tvg-duration">{duration}</span>}
-      <span className="tile-copy">
-        <b>{kicker}</b>
-        <strong>{title}</strong>
-        {detail && <small>{detail}</small>}
-      </span>
+      {(kicker || detail) && (
+        <span className="tile-copy">
+          {kicker ? <b>{kicker}</b> : null}
+          {detail && <small>{detail}</small>}
+        </span>
+      )}
     </div>
   );
 }

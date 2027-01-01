@@ -1412,9 +1412,10 @@ body:has(.lc-photo-full) .gx-shell.has-tabbar::after { display: none; }
 }
 .lc.is-list-readable .lc-hip-line span,
 .lc.is-list-readable .lc-hip-consignor {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--gx-text);
   font-size: 0.98rem;
 }

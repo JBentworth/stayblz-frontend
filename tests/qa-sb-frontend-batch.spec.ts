@@ -80,7 +80,7 @@ async function mockCommon(page: Page) {
         settings: { mode: "test", payoutDelayDays: 2, fees: { card: { bps: 0, fixed: 0, cap: 0 }, bank: { bps: 0, fixed: 0, cap: 0 }, keyed: { bps: 0, fixed: 0, cap: 0 }, reader: { bps: 0, fixed: 0, cap: 0 } } },
         merchant: null,
         balance: { available: 0, pending: 0, gross: 0, fees: 0, refunds: 0, paidOut: 0 },
-        invoices: { drafts: 0, open: 0, openTotal: 0, overdue: 0, overdueTotal: 0, paid30: 1000 },
+        invoices: { drafts: 0, open: 0, openTotal: 0, overdue: 0, overdueTotal: 0, paid30: 960 },
         charges: { unbilled: 0, unbilledTotal: 0 },
         clients: 1,
         recentPayments: [],
@@ -89,7 +89,7 @@ async function mockCommon(page: Page) {
     if (path === "/api/workspace/billing/invoices") return json({ invoices: [{ id: "inv-1", status: "paid", paidAt: "2027-01-01", issuedAt: "2027-01-01", createdAt: "2027-01-01", totalCents: 1000 }] });
     if (path === "/api/workspace/billing/payments") {
       return json({
-        payments: [{ id: "pay-1", invoiceId: "inv-1", channel: "card", method: {}, amount: 1030, invoiceAmount: 1000, cardFee: 30, refunded: 0, status: "succeeded", createdAt: "2027-01-01T18:00:00Z" }],
+        payments: [{ id: "pay-1", invoiceId: "inv-1", channel: "card", method: {}, amount: 1030, invoiceAmount: 1000, cardFee: 30, fee: 70, net: 960, refunded: 0, status: "succeeded", createdAt: "2027-01-01T18:00:00Z" }],
       });
     }
     if (path === "/api/workspace/billing/clients") return json({ clients: [{ id: "c1", name: "Pat" }] });
@@ -175,11 +175,11 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("button", { name: "Wyoming · 9" })).toHaveCount(0);
 
     await page.goto("/workspace");
-    await expect(page.getByRole("link", { name: /Net to barn, last 30 days/ })).toContainText("$10.00");
+    await expect(page.getByRole("link", { name: /Net to barn, last 30 days/ })).toContainText("$9.60");
 
     await page.goto("/workspace/billing");
     await expect(page.getByRole("heading", { name: "Net to barn" })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("$10.00").first()).toBeVisible();
+    await expect(page.getByText("$9.60").first()).toBeVisible();
     await expect(page.getByText("Collected (incl. $0.30 card fee)")).toBeVisible();
 
     await page.goto("/stayblz-data");
