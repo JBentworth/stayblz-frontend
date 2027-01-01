@@ -317,8 +317,8 @@ function readFlags(body: unknown): FeatureFlags {
   next.horsePapersCard1230 = flagOn(source.horsePapersCard1230) || viteHorsePapersCard1230On();
   next.pregnancyCheckedOpen = flagOn(source.pregnancyCheckedOpen);
   next.horseWatchGroups = flagOn(source.horseWatchGroups);
-  next.barnWatch = source.barnWatch === true;
-  next.barnWatchCalls = source.barnWatchCalls === true;
+  next.barnWatch = flagOn(source.barnWatch);
+  next.barnWatchCalls = flagOn(source.barnWatchCalls);
   return next;
 }
 

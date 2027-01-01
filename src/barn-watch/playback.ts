@@ -1,8 +1,23 @@
+const PROXY_HLS = /^\/api\/barns\/[^/]+\/cameras\/[^/]+\/hls\//;
+
+/** True only for same-origin Barn Watch HLS proxy paths. */
+export function isBarnWatchProxyUrl(url: string, base = "http://stayblz.local"): boolean {
+  try {
+    const next = new URL(url, base);
+    if (!PROXY_HLS.test(next.pathname)) return false;
+    if (/^https?:\/\//i.test(url)) return next.origin === new URL(base).origin;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Keep `?t=` on playlist and segment URLs. Relative HLS paths resolve against `base`. */
 export function attachPlaybackToken(url: string, token: string, base = "http://stayblz.local"): string {
   if (!token) return url;
   try {
     const next = new URL(url, base);
+    if (!isBarnWatchProxyUrl(next.toString(), base)) return url;
     next.searchParams.set("t", token);
     if (/^https?:\/\//i.test(url)) return next.toString();
     return `${next.pathname}${next.search}${next.hash}`;
@@ -13,8 +28,8 @@ export function attachPlaybackToken(url: string, token: string, base = "http://s
 }
 
 export function hlsPlaylistPath(barnId: string, cameraId: string, playbackPath = "", quality: "sub" | "main" = "sub"): string {
-  const given = playbackPath.trim();
-  if (given.startsWith("/")) return given.split("?")[0] ?? given;
+  const given = playbackPath.trim().split("?")[0] ?? "";
+  if (given.startsWith("/") && PROXY_HLS.test(given)) return given;
   const base = `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/hls`;
   return quality === "main" ? `${base}/main/index.m3u8` : `${base}/index.m3u8`;
 }

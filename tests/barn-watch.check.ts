@@ -14,6 +14,7 @@ import {
 import {
   attachPlaybackToken,
   hlsPlaylistPath,
+  isBarnWatchProxyUrl,
   reconnectDelayMs,
   shouldGiveUpReconnect,
   snapshotPath,
@@ -52,13 +53,20 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
     "/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok-1",
   );
   assert.equal(
-    attachPlaybackToken("https://stayblz.test/api/barns/b1/cameras/c1/hls/seg0.ts?foo=1", "tok-2"),
+    attachPlaybackToken("https://stayblz.test/api/barns/b1/cameras/c1/hls/seg0.ts?foo=1", "tok-2", "https://stayblz.test"),
     "https://stayblz.test/api/barns/b1/cameras/c1/hls/seg0.ts?foo=1&t=tok-2",
   );
   assert.equal(
     attachPlaybackToken("/api/barns/b1/cameras/c1/hls/seg0.ts?t=old", "fresh"),
     "/api/barns/b1/cameras/c1/hls/seg0.ts?t=fresh",
   );
+  assert.equal(
+    attachPlaybackToken("stream.m3u8", "tok-3", "https://stayblz.test/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok-3"),
+    "/api/barns/b1/cameras/c1/hls/stream.m3u8?t=tok-3",
+  );
+  assert.equal(isBarnWatchProxyUrl("https://stayblz.test/api/barns/b1/cameras/c1/hls/stream.m3u8", "https://stayblz.test"), true);
+  assert.equal(isBarnWatchProxyUrl("https://barn-box.local/api/stream.m3u8", "https://stayblz.test"), false);
+  assert.equal(hlsPlaylistPath("b1", "c1", "https://barn-box.local/api/stream.m3u8"), "/api/barns/b1/cameras/c1/hls/index.m3u8");
   assert.equal(hlsPlaylistPath("barn 1", "cam/1"), "/api/barns/barn%201/cameras/cam%2F1/hls/index.m3u8");
   assert.equal(hlsPlaylistPath("b1", "c1", "", "main"), "/api/barns/b1/cameras/c1/hls/main/index.m3u8");
   assert.equal(snapshotPath("b1", "c1"), "/api/barns/b1/cameras/c1/snapshot.jpg");

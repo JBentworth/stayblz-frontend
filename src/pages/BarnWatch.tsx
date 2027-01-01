@@ -14,6 +14,7 @@ import { getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
 import { alarmCameraIds, camerasForGrid } from "../barn-watch/grid";
 import type { BarnCamera, MonitorMode, WatchEvent } from "../barn-watch/types";
 import { StayblzLoading } from "../components/StartupLoader";
+import { useFeatureGate } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import "../barn-watch/barn-watch.css";
 import "../components/stable-glass.css";
@@ -25,6 +26,8 @@ export default function BarnWatch() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { active, stables, select } = useWorkspace();
+  const features = useFeatureGate();
+  const barnWatchOn = features.flags.barnWatch;
   const invitedBarn = params.get("barn") ?? "";
   const barnId = invitedBarn || active?.id || "";
   const barn = stables.find((row) => row.id === barnId) ?? active;
@@ -56,7 +59,7 @@ export default function BarnWatch() {
   }, [invitedBarn, stables, active?.id, select]);
 
   useEffect(() => {
-    if (!barnId) return;
+    if (!barnId || !features.ready || !barnWatchOn) return;
     const controller = new AbortController();
     setError("");
     setUnavailable(false);
@@ -74,7 +77,7 @@ export default function BarnWatch() {
         setError(caught instanceof Error ? caught.message : "The cameras could not be loaded.");
       });
     return () => controller.abort();
-  }, [barnId, reload]);
+  }, [barnId, barnWatchOn, features.ready, reload]);
 
   useEffect(() => {
     if (!barnId || !cameras?.length) return;
@@ -104,6 +107,31 @@ export default function BarnWatch() {
   const alarmIds = useMemo(() => alarmCameraIds(events, cameras ?? []), [cameras, events]);
   const ordered = useMemo(() => camerasForGrid(cameras ?? [], alarmIds), [alarmIds, cameras]);
   const barnQuery = invitedBarn ? `?barn=${encodeURIComponent(invitedBarn)}` : "";
+
+  if (features.ready && !barnWatchOn) {
+    return (
+      <div className="overview sg-page bw-page">
+        <header className="bw-head">
+          <p className="bw-kicker">My Barn</p>
+          <h1>Barn Watch</h1>
+        </header>
+        <section className="gx-glass bw-empty">
+          <p>Barn Watch isn't available for this barn.</p>
+          <Link className="bw-btn-quiet" to="/workspace">
+            Back to workspace
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
+  if (!features.ready) {
+    return (
+      <div className="overview sg-page bw-page">
+        <StayblzLoading label="Loading cameras…" />
+      </div>
+    );
+  }
 
   if (!barnId) {
     return (

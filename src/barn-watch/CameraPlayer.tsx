@@ -70,6 +70,7 @@ export default function CameraPlayer({
       const path = hlsPlaylistPath(barnId, camera.id, given, quality === "main" && camera.hasMain ? "main" : "sub");
       return attachPlaybackToken(`${API_BASE}${path}`, token, window.location.origin);
     };
+    let currentPlaylist = "";
 
     const showOffline = () => {
       if (stopped) return;
@@ -103,6 +104,7 @@ export default function CameraPlayer({
         tokenRef.current = next.token;
         armRefresh(next.expiresAt);
         const url = playlistUrl(next.token, next.playbackPath);
+        currentPlaylist = url;
         if (hls) hls.loadSource(url);
         else if (element.canPlayType("application/vnd.apple.mpegurl")) {
           element.src = url;
@@ -133,6 +135,7 @@ export default function CameraPlayer({
       tokenRef.current = issued.token;
       armRefresh(issued.expiresAt);
       const url = playlistUrl(issued.token, issued.playbackPath);
+      currentPlaylist = url;
 
       if (element.canPlayType("application/vnd.apple.mpegurl")) {
         element.addEventListener("error", onNativeError);
@@ -158,7 +161,7 @@ export default function CameraPlayer({
             errorRetry: { maxNumRetry: 1, retryDelayMs: 400, maxRetryDelayMs: 800 },
           },
         },
-        ...hlsAuthConfig(() => tokenRef.current, window.location.origin),
+        ...hlsAuthConfig(() => tokenRef.current, window.location.origin, () => currentPlaylist),
       });
       hls.on(HlsPlayer.Events.ERROR, (_event, data) => {
         if (stopped) return;

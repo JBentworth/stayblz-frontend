@@ -205,7 +205,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       hlsHits.push({ id: hlsMatch[1] ?? "", quality: path.includes("/hls/main/") ? "main" : "sub", path });
       if (opts.hlsStatus && opts.hlsStatus !== 200) return route.fulfill({ status: opts.hlsStatus, body: "bad gateway" });
       const name = path.split("/").pop() || "index.m3u8";
-      const file = join(fixtureDir, name);
+      const file = join(fixtureDir, name === "index.m3u8" ? "master.m3u8" : name);
       const body = readFileSync(file);
       const type = name.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t";
       return route.fulfill({ status: 200, contentType: type, body });
@@ -253,7 +253,7 @@ async function assertSheetScroll(page: Page, sheet: ReturnType<Page["getByTestId
 for (const width of [390, 1440] as const) {
   test(`Barn Watch player mounts with a badge at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await mockBarnWatch(page);
+    const mock = await mockBarnWatch(page);
     await page.goto("/workspace/barn-watch");
     await expect(page.getByRole("heading", { name: "Barn Watch" })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" })).toBeVisible();
@@ -261,6 +261,9 @@ for (const width of [390, 1440] as const) {
     await page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" }).click();
     const player = page.getByTestId("barn-watch-player");
     await expect(player).toBeVisible();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/hls/index.m3u8"))).toBeTruthy();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/hls/stream.m3u8"))).toBeTruthy();
+    expect(mock.hlsHits.every((hit) => hit.path.startsWith(`/api/barns/${stable}/cameras/`))).toBeTruthy();
     await expect(page.getByTestId("barn-watch-fullscreen").locator(".bw-badge", { hasText: "TEST FEED" })).toBeVisible();
     await expect(player).toHaveJSProperty("muted", true);
     await noHorizontalOverflow(page);
@@ -278,6 +281,18 @@ for (const width of [390, 1440] as const) {
     await page.screenshot({ path: `${ART}/barn-watch-offline-${width}.png`, fullPage: true });
   });
 }
+
+test("Barn Watch stays hidden when the feature flag is off", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockBarnWatch(page, { barnWatch: false });
+  await page.goto("/dashboard");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Barn office" })).toBeVisible({ timeout: 20_000 });
+  await expect(nav.getByRole("link", { name: "Barn Watch" })).toHaveCount(0);
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByText("Barn Watch isn't available for this barn.")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveCount(0);
+});
 
 test("Barn Watch stays hidden when the cameras endpoint is off", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
