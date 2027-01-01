@@ -24,12 +24,45 @@ function noteIfStale(error: unknown) {
   if (isStaleBuildError(error)) noteBackgroundStaleChunk();
 }
 
+function pause(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/** A page module must export the component. An empty or half-written file is a failed download. */
+export function pageModule<T>(mod: { default?: T } | null | undefined): { default: T } {
+  if (!mod || mod.default == null) {
+    throw new Error("Failed to fetch dynamically imported module: page export missing");
+  }
+  return { default: mod.default };
+}
+
+/**
+ * First loads can lose a page file for a moment (a release, a dropped request).
+ * Try the download again before the error boundary treats the page as crashed.
+ */
+export async function loadPageModule<T>(load: () => Promise<{ default?: T } | null | undefined>, attempts = 3): Promise<{ default: T }> {
+  let last: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return pageModule(await load());
+    } catch (error) {
+      last = error;
+      if (attempt === attempts - 1) break;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) break;
+      await pause(160 * (attempt + 1));
+    }
+  }
+  throw last;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function page<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): LazyPage<T> {
   // One download per page however many times it is asked for; a failed one may be tried again.
   let pending: Promise<{ default: T }> | null = null;
   const once = () =>
-    (pending ??= load().catch((error) => {
+    (pending ??= loadPageModule(load).catch((error) => {
       pending = null;
       throw error;
     }));
