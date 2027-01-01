@@ -20,6 +20,8 @@ import type {
   PairingCode,
   WatchDevice,
   WatchViewer,
+  WatchAccessPerson,
+  WatchMemberHit,
   WatchFeedback,
   WatchFeedbackResult,
 } from "./types";
@@ -93,6 +95,9 @@ function inviteFrom(row: unknown): WatchInvite | null {
     status: text(bag.status) || (text(bag.acceptedAt) || text(bag.acceptedUserId) ? "accepted" : "pending"),
     link: text(bag.inviteUrl) || text(bag.copyableLink) || text(bag.link),
     acceptedUserId: text(bag.acceptedUserId),
+    invitedUserId: text(bag.invitedUserId),
+    createdAt: text(bag.createdAt),
+    acceptedAt: text(bag.acceptedAt),
   };
 }
 
@@ -107,7 +112,16 @@ function viewerFrom(row: unknown): WatchViewer | null {
     name: name || "Viewer",
     email: text(bag.email),
     phone: text(bag.phone),
+    acceptedAt: text(bag.acceptedAt) || text(bag.addedAt),
   };
+}
+
+function personFrom(row: unknown): WatchAccessPerson | null {
+  const bag = asRecord(row);
+  if (!bag) return null;
+  const id = text(bag.id) || text(bag.userId);
+  if (!id) return null;
+  return { id, name: text(bag.name) || text(bag.displayName) || "Stayblz member", role: text(bag.role) };
 }
 
 export function watchInvitesFrom(body: unknown): WatchInviteList {
@@ -119,7 +133,7 @@ export function watchInvitesFrom(body: unknown): WatchInviteList {
       : Array.isArray(bag?.pending)
         ? bag!.pending
         : [];
-  const invites = inviteRows.map(inviteFrom).filter((row): row is WatchInvite => !!row && row.status !== "revoked");
+  const invites = inviteRows.map(inviteFrom).filter((row): row is WatchInvite => !!row);
   const viewerRows = Array.isArray(bag?.viewers) ? bag!.viewers : Array.isArray(bag?.watchers) ? bag!.watchers : [];
   const viewers = viewerRows.map(viewerFrom).filter((row): row is WatchViewer => !!row);
   for (const invite of invites) {
@@ -130,9 +144,30 @@ export function watchInvitesFrom(body: unknown): WatchInviteList {
       name: invite.name || invite.email || invite.phone || "Viewer",
       email: invite.email,
       phone: invite.phone,
+      acceptedAt: invite.acceptedAt,
     });
   }
-  return { invites, viewers };
+  const managers = Array.isArray(bag?.managers) ? bag!.managers.map(personFrom).filter((row): row is WatchAccessPerson => !!row) : [];
+  return { owner: personFrom(bag?.owner), managers, invites, viewers };
+}
+
+export function watchPeopleFrom(body: unknown): WatchMemberHit[] {
+  const bag = asRecord(body);
+  const rows = Array.isArray(body) ? body : Array.isArray(bag?.people) ? bag!.people : [];
+  const people: WatchMemberHit[] = [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    if (!item) continue;
+    const id = text(item.id);
+    if (!id) continue;
+    people.push({
+      id,
+      displayName: text(item.displayName) || text(item.name) || "Stayblz member",
+      avatar: text(item.avatar),
+      stableName: text(item.stableName),
+    });
+  }
+  return people;
 }
 
 export function watchInviteCreatedFrom(body: unknown): WatchInviteCreated | null {

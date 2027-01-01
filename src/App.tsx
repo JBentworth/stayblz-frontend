@@ -82,6 +82,7 @@ const PayLink = page(() => import("./pages/PayLink"));
 const StableBilling = page(() => import("./pages/StableBilling"));
 const BarnWatch = page(() => import("./pages/BarnWatch"));
 const BarnWatchInvite = page(() => import("./pages/BarnWatchInvite"));
+const BarnWatchMemberInvite = page(() => import("./pages/BarnWatchMemberInvite"));
 
 function BarnWatchLiveRedirect() {
   const { barnId = "" } = useParams();
@@ -437,6 +438,7 @@ export default function App() {
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/watch-groups/join/:token" element={<WatchGroupJoin />} />
+        <Route path="/barn-watch/invite/member/:inviteId" element={<BarnWatchMemberInvite />} />
         <Route path="/barn-watch/invite/:token" element={<BarnWatchInvite />} />
         <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
@@ -468,6 +470,7 @@ export default function App() {
       <Route path="/join/start" element={<JoinStart />} />
       <Route path="/faq" element={<FAQ />} />
       <Route path="/repro/share/:token" element={<ReproShare />} />
+      <Route path="/barn-watch/invite/member/:inviteId" element={<BarnWatchMemberInvite />} />
       <Route path="/barn-watch/invite/:token" element={<BarnWatchInvite />} />
       <Route path="/status" element={<ServiceStatus />} />
       <Route path="/terms" element={<Legal kind="terms" />} />

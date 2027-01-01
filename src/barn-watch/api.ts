@@ -10,6 +10,7 @@ import {
   watchInviteAcceptedFrom,
   watchFeedbackFrom,
   watchInvitesFrom,
+  watchPeopleFrom,
   discoveredCamerasFrom,
   monitoringFrom,
   pairingCodeFrom,
@@ -23,6 +24,7 @@ import type {
   WatchEvent,
   WatchInviteCreated,
   WatchInviteList,
+  WatchMemberHit,
   WatchInvitePreview,
   WatchInviteAccepted,
   WatchFeedback,
@@ -90,7 +92,7 @@ export async function listWatchInvites(barnId: string, signal?: AbortSignal): Pr
 
 export async function createWatchInvite(
   barnId: string,
-  input: { email?: string; phone?: string; name?: string },
+  input: { email?: string; phone?: string; name?: string; invitedUserId?: string; channel?: string },
 ): Promise<WatchInviteCreated> {
   const body = await api.post<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-invites`, input, {
     headers: barnHeaders(barnId),
@@ -98,6 +100,44 @@ export async function createWatchInvite(
   const created = watchInviteCreatedFrom(body);
   if (!created) throw new ApiError(500, "The invite could not be read.");
   return created;
+}
+
+export async function searchWatchPeople(barnId: string, q: string, signal?: AbortSignal): Promise<WatchMemberHit[]> {
+  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-people?q=${encodeURIComponent(q)}`, {
+    signal,
+    headers: barnHeaders(barnId),
+    cache: "no-store",
+  });
+  return watchPeopleFrom(body);
+}
+
+export async function refreshWatchInviteLink(barnId: string, inviteId: string): Promise<{ link: string }> {
+  const body = await api.post<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/watch-invites/${encodeURIComponent(inviteId)}/link`,
+    {},
+    { headers: barnHeaders(barnId) },
+  );
+  const created = watchInviteCreatedFrom(body);
+  if (!created) throw new ApiError(500, "The invite link could not be read.");
+  return { link: created.link };
+}
+
+export async function previewMemberWatchInvite(inviteId: string, signal?: AbortSignal) {
+  return api.get<{ id: string; barnId: string; barnName: string; inviterName: string; status: string }>(
+    `/api/barns/watch-invites/id/${encodeURIComponent(inviteId)}`,
+    { signal, cache: "no-store" },
+  );
+}
+
+export async function acceptMemberWatchInvite(inviteId: string) {
+  const body = await api.post<unknown>(`/api/barns/watch-invites/id/${encodeURIComponent(inviteId)}/accept`, {});
+  const accepted = watchInviteAcceptedFrom(body);
+  if (!accepted) throw new ApiError(500, "The invite accept response could not be read.");
+  return accepted;
+}
+
+export async function declineMemberWatchInvite(inviteId: string) {
+  await api.post(`/api/barns/watch-invites/id/${encodeURIComponent(inviteId)}/decline`, {});
 }
 
 export async function revokeWatchInvite(barnId: string, inviteId: string): Promise<void> {
