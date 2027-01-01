@@ -168,17 +168,12 @@ export function tileIdleLabel(input: {
   return null;
 }
 
-/** Tile badge: Reconnecting only while the live player is recovering from a failure. */
+/** Tile badge follows the player. Short stalls stay LIVE. Idle tiles say Tap to view. */
 export function tileStatusBadge(
   camera: Pick<BarnCamera, "status" | "isTest">,
   input: { stream: boolean; health: PlaybackHealth; idleLabel: string | null },
 ): string {
-  if (input.stream) {
-    const label = playbackBadge(camera, input.health === "idle" ? "reconnecting" : input.health);
-    if (label === "Reconnecting…") return "Retrying";
-    if (label === "Feed interrupted") return "Interrupted";
-    return label;
-  }
+  if (input.stream) return playbackBadge(camera, input.health === "idle" ? "live" : input.health);
   if (input.idleLabel) return input.idleLabel;
   return cameraBadge(camera) === "LIVE" ? "Tap to view" : cameraBadge(camera);
 }

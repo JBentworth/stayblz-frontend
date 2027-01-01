@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CameraTile from "./CameraTile";
 import {
   GRID_LAYOUTS,
@@ -44,6 +44,15 @@ export default function CameraGrid({
   const [page, setPage] = useState(0);
   const [thumbnails, setThumbnails] = useState(() => preferThumbnails());
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
+  const swipeX = useRef<number | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onResize = () => setWidth(window.innerWidth);
@@ -62,6 +71,7 @@ export default function CameraGrid({
   }, [layout, cameras.length]);
 
   const onVisibleChange = useCallback((cameraId: string, visible: boolean) => {
+    if (!mounted.current) return;
     setVisibleIds((current) => {
       const has = current.includes(cameraId);
       if (visible && !has) return [...current, cameraId];
@@ -76,6 +86,14 @@ export default function CameraGrid({
     })
     .map((camera) => camera.id);
   const liveIds = paused || thumbnails ? [] : [...new Set([...foalingIds, ...visibleIds])].slice(0, LIVE_TILE_CAP);
+  const pagerName =
+    visible.length === 1
+      ? visible[0]!.name
+      : visible.length
+        ? `${visible[0]!.name} – ${visible[visible.length - 1]!.name}`
+        : "Cameras";
+
+  const goPage = (next: number) => setPage(Math.min(pages - 1, Math.max(0, next)));
 
   return (
     <section className="bw-grid-wrap" aria-label="Barn cameras">
@@ -108,6 +126,17 @@ export default function CameraGrid({
         data-testid="barn-watch-grid"
         data-layout={layout}
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        onTouchStart={(event) => {
+          swipeX.current = event.changedTouches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          const start = swipeX.current;
+          swipeX.current = null;
+          if (start == null || pages < 2) return;
+          const delta = (event.changedTouches[0]?.clientX ?? start) - start;
+          if (delta <= -48) goPage(safePage + 1);
+          if (delta >= 48) goPage(safePage - 1);
+        }}
       >
         {visible.map((camera) => (
           <CameraTile
@@ -132,19 +161,29 @@ export default function CameraGrid({
 
       {pages > 1 && (
         <div className="bw-pager">
-          <button type="button" className="bw-btn-quiet" disabled={safePage === 0} onClick={() => setPage((n) => Math.max(0, n - 1))}>
-            Previous cameras
+          <button
+            type="button"
+            className="bw-pager-btn"
+            aria-label="Previous cameras"
+            disabled={safePage === 0}
+            onClick={() => goPage(safePage - 1)}
+          >
+            ‹
           </button>
-          <span>
-            {safePage + 1} / {pages}
+          <span className="bw-pager-label">
+            <strong>{pagerName}</strong>
+            <span>
+              {safePage + 1} / {pages}
+            </span>
           </span>
           <button
             type="button"
-            className="bw-btn-quiet"
+            className="bw-pager-btn"
+            aria-label="More cameras"
             disabled={safePage >= pages - 1}
-            onClick={() => setPage((n) => Math.min(pages - 1, n + 1))}
+            onClick={() => goPage(safePage + 1)}
           >
-            More cameras
+            ›
           </button>
         </div>
       )}

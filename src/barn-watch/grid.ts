@@ -44,12 +44,14 @@ export function alarmCameraIds(events: WatchEvent[], cameras: BarnCamera[]): Set
   return ids;
 }
 
-/** Cameras with an active alarm move to the front, keeping the rest of the barn order. */
-export function camerasForGrid(cameras: BarnCamera[], alarmIds: Set<string>): BarnCamera[] {
-  if (!alarmIds.size) return cameras;
-  const alarmed = cameras.filter((camera) => alarmIds.has(camera.id));
-  const rest = cameras.filter((camera) => !alarmIds.has(camera.id));
-  return [...alarmed, ...rest];
+/** Stall 1 before Stall 2 before Stall 10, same order on every device. */
+export function compareStallNames(left: string, right: string): number {
+  return left.localeCompare(right, "en", { numeric: true, sensitivity: "base" });
+}
+
+/** Stable stall-name order. Alarm state does not reshuffle tiles. */
+export function camerasForGrid(cameras: BarnCamera[], _alarmIds?: Set<string>): BarnCamera[] {
+  return [...cameras].sort((left, right) => compareStallNames(left.name, right.name) || left.id.localeCompare(right.id));
 }
 
 export function pageCount(total: number, layout: GridLayout): number {

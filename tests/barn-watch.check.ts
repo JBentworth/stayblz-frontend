@@ -148,20 +148,36 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
   assert.equal(formatCountdown(601), "10:01");
 });
 
-test("grid defaults and alarm cameras move to the front", () => {
+test("grid defaults and stall names sort in natural order", () => {
   assert.equal(defaultGridLayout(390), 4);
   assert.equal(defaultGridLayout(1440), 16);
   assert.equal(preferThumbnails({ type: "cellular" }), true);
   assert.equal(preferThumbnails({ saveData: true }), true);
   assert.equal(preferThumbnails({ type: "wifi" }), false);
+  const camera = (id: string, name: string) => ({
+    id,
+    name,
+    hasMain: false,
+    hasSnapshot: false,
+    status: "live" as const,
+    isTest: false,
+    playbackPath: "",
+    mainPlaybackPath: "",
+    snapshotPath: "",
+  });
   const ordered = camerasForGrid(
-    [
-      { id: "a", name: "Aisle", hasMain: false, hasSnapshot: false, status: "live", isTest: false, playbackPath: "", mainPlaybackPath: "", snapshotPath: "" },
-      { id: "b", name: "Foaling stall", hasMain: false, hasSnapshot: false, status: "live", isTest: false, playbackPath: "", mainPlaybackPath: "", snapshotPath: "" },
-    ],
-    new Set(["b"]),
+    [camera("c", "Stall 10"), camera("a", "Stall 2"), camera("b", "Stall 1"), camera("d", "Foaling stall")],
+    new Set(["c"]),
   );
-  assert.deepEqual(ordered.map((camera) => camera.id), ["b", "a"]);
+  assert.deepEqual(
+    ordered.map((row) => row.name),
+    ["Foaling stall", "Stall 1", "Stall 2", "Stall 10"],
+  );
+  const again = camerasForGrid([camera("a", "Stall 2"), camera("b", "Stall 1")], new Set(["a"]));
+  assert.deepEqual(
+    again.map((row) => row.name),
+    ["Stall 1", "Stall 2"],
+  );
 });
 
 test("camera monitoring defaults and mode labels", () => {
@@ -316,7 +332,9 @@ test("alert labels, critical hiding, rollup, quiet reasons, and action copy", ()
     actionFeedback("cleaning", { type: "restless", cameraName: "Stall 2" }, { pausedUntil: "2027-01-01T20:45:00.000Z" }),
     `Stall 2 paused until ${fmtTime("2027-01-01T20:45:00.000Z")}`,
   );
-  assert.equal(clearAllCopy(2, 1), "2 cleared, 1 serious alerts still need you");
+  assert.equal(clearAllCopy(2, 1), "2 cleared, 1 serious alert still needs you");
+  assert.equal(clearAllCopy(2, 0), "2 cleared, 0 serious alerts still need you");
+  assert.equal(clearAllCopy(1, 3), "1 cleared, 3 serious alerts still need you");
   const grouped = groupActiveAlerts([
     { id: "c1", cameraId: "stall-2", cameraName: "Stall 2", type: "down_long", severity: "critical", acknowledged: false } as never,
     { id: "a1", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: false } as never,
@@ -704,7 +722,9 @@ test("LIVE shows only while frames are advancing", () => {
   assert.equal(tileIdleLabel({ offscreen: true, waitingToPlay: false }), "Tap to view");
   assert.equal(tileIdleLabel({ offscreen: false, waitingToPlay: false, thumbnails: true, snapshotShowing: true }), "Thumbnail");
   assert.equal(tileStatusBadge(live, { stream: false, health: "idle", idleLabel: "Thumbnail" }), "Thumbnail");
-  assert.equal(tileStatusBadge(live, { stream: true, health: "reconnecting", idleLabel: null }), "Retrying");
-  assert.equal(tileStatusBadge(live, { stream: true, health: "interrupted", idleLabel: null }), "Interrupted");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "live", idleLabel: null }), "LIVE");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "buffering", idleLabel: null }), "Buffering…");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "reconnecting", idleLabel: null }), "Reconnecting…");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "interrupted", idleLabel: null }), "Feed interrupted");
   assert.equal(tileStatusBadge(live, { stream: false, health: "idle", idleLabel: null }), "Tap to view");
 });
