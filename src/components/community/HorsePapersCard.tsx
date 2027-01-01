@@ -64,7 +64,15 @@ function PaperViewer({ horseId, horseName, record, onClose }: { horseId: string;
 }
 
 /** Owner papers, stored as Care records so the same file shows on Care → Records. */
-export default function HorsePapersCard({ horseId, horseName }: { horseId: string; horseName: string }) {
+export default function HorsePapersCard({
+  horseId,
+  horseName,
+  registryDocuments = null,
+}: {
+  horseId: string;
+  horseName: string;
+  registryDocuments?: number | null;
+}) {
   const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [records, setRecords] = useState<CareRecord[] | null>(null);
@@ -192,7 +200,13 @@ export default function HorsePapersCard({ horseId, horseName }: { horseId: strin
       {busy ? <p role="status"><StayblzBriefLoader compact compactLabel="Saving papers" /></p> : null}
       {error ? <p className="cm-error" role="alert">{error}</p> : null}
       {records === null ? <p role="status"><StayblzBriefLoader compact compactLabel="Loading papers" /></p> : null}
-      {records && records.length === 0 ? <p className="cm-hint">No papers saved yet. Upload a photo or PDF.</p> : null}
+      {records && records.length === 0 ? (
+        <p className="cm-hint">
+          {registryDocuments
+            ? `No uploaded papers yet. ${registryDocuments} registry ${registryDocuments === 1 ? "document is" : "documents are"} listed under Registration & papers.`
+            : "No papers saved yet. Upload a photo or PDF."}
+        </p>
+      ) : null}
       {records && records.length > 0 ? (
         <ul className="cm-papers-card-list">
           {records.map((record) => {
