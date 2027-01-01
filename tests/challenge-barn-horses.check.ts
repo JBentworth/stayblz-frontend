@@ -42,6 +42,7 @@ test("community and inventory horses map into nomination picker cards", () => {
 
 test("barn picks merge with the nomination catalog and keep unmatched barn horses", () => {
   const catalog = mockNominationCatalog("2026-Q4");
+  const yearlingYear = new Date().getFullYear() - 1;
   const picks = mergeBarnPicks(
     [
       {
@@ -58,7 +59,7 @@ test("barn picks merge with the nomination catalog and keep unmatched barn horse
         sex: "colt",
         sireName: "First Moonflash",
         damName: "Dash Ta Fame",
-        foalYear: 2025,
+        foalYear: yearlingYear,
       },
     ],
     catalog,
