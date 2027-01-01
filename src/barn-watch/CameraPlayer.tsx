@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { API_BASE } from "../api";
 import { requestCameraToken } from "./api";
-import { hlsAuthConfig, hlsFatalNetworkRecovery } from "./hlsLoader";
+import {
+  BARN_WATCH_STARTUP_BUFFER_S,
+  BARN_WATCH_STARTUP_WAIT_MS,
+  bufferedAheadSeconds,
+  hlsAuthConfig,
+  hlsFatalNetworkRecovery,
+  hlsLivePlaybackConfig,
+} from "./hlsLoader";
 import { cameraBadge } from "./parse";
 import {
   OFFLINE_MESSAGE,
@@ -21,7 +28,7 @@ type Phase = "connecting" | "playing" | "offline" | "error";
 export default function CameraPlayer({
   barnId,
   camera,
-  quality = "main",
+  quality = "sub",
   active = true,
   compact = false,
   hideTitle = false,
@@ -66,6 +73,8 @@ export default function CameraPlayer({
     let refreshTimer = 0;
     let reconnectTimer = 0;
     let stableTimer = 0;
+    let startupTimer = 0;
+    let maybeStart: (() => void) | null = null;
     let mediaRecoveries = 0;
     let networkRecoveries = 0;
     let stopped = false;
@@ -178,8 +187,7 @@ export default function CameraPlayer({
         },
       };
       hls = new HlsPlayer({
-        enableWorker: false,
-        lowLatencyMode: true,
+        ...hlsLivePlaybackConfig(),
         manifestLoadPolicy: retryPolicy,
         playlistLoadPolicy: retryPolicy,
         fragLoadPolicy: retryPolicy,
@@ -219,8 +227,20 @@ export default function CameraPlayer({
       });
       hls.loadSource(url);
       hls.attachMedia(element);
-      void element.play().catch(() => undefined);
-    })().catch(() => {
+      let playStarted = false;
+      const startPlayback = () => {
+        if (stopped || playStarted) return;
+        playStarted = true;
+        void element.play().catch(() => undefined);
+      };
+      maybeStart = () => {
+        if (bufferedAheadSeconds(element.buffered, element.currentTime) >= BARN_WATCH_STARTUP_BUFFER_S) startPlayback();
+      };
+      hls.on(HlsPlayer.Events.FRAG_BUFFERED, maybeStart);
+      element.addEventListener("progress", maybeStart);
+      startupTimer = window.setTimeout(startPlayback, BARN_WATCH_STARTUP_WAIT_MS);
+    })().catch((error) => {
+      console.warn("[barn-watch] start failed", error);
       if (!stopped) scheduleReconnect();
     });
 
@@ -230,8 +250,10 @@ export default function CameraPlayer({
       window.clearTimeout(refreshTimer);
       window.clearTimeout(reconnectTimer);
       window.clearTimeout(stableTimer);
+      window.clearTimeout(startupTimer);
       element.removeEventListener("playing", onPlaying);
       element.removeEventListener("error", onNativeError);
+      if (maybeStart) element.removeEventListener("progress", maybeStart);
       hls?.destroy();
       element.removeAttribute("src");
       element.load();
@@ -271,7 +293,6 @@ export default function CameraPlayer({
           ref={video}
           className="bw-video"
           data-testid={compact ? "barn-watch-tile-player" : "barn-watch-player"}
-          autoPlay
           muted
           playsInline
           controls={!compact && phase === "playing"}
