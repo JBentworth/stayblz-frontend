@@ -53,7 +53,7 @@ async function signedIn(page: Page, handle: (path: string, route: Route) => Prom
     if (path === "/api/auth/session" || path === "/api/auth/me") {
       return route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" } } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { barnAssistant: true, bankLink: true } });
+    if (path === "/api/features") return route.fulfill({ json: { barnAssistant: true, annaPricing: true, bankLink: true } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] } });
     return route.fulfill({ json: {} });
   });

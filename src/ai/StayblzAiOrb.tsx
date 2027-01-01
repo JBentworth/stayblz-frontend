@@ -6,7 +6,7 @@ import { money } from "../components/billing/billingApi";
 import { askPaidFeature, paidFeatureBlock, safeReturnTo, type PaidFeatureOffer } from "../components/billing/PaidFeature";
 import AnnaShowcase from "../components/billing/stable/AnnaShowcase";
 import { useStableBilling, type AnnaStatus } from "../components/billing/stable/stableBillingApi";
-import { useFeatures } from "../features/flags";
+import { annaPricingHeld, useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import { afterShellBadgeIdle } from "../shellIdle";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
@@ -179,6 +179,7 @@ export default function StayblzAiOrb() {
   const [reminders, setReminders] = useState<AssistantReminder[]>([]);
   const [remindersPending, setRemindersPending] = useState(false);
   const [annaStatus, setAnnaStatus] = useState<AnnaStatus | null>(null);
+  const pricingHeld = annaPricingHeld(flags.annaPricing, annaStatus?.offer);
   const [customTitle, setCustomTitle] = useState("");
   const [customDue, setCustomDue] = useState(() => reminderDateTimeInput(defaultReminderDueAt()));
   const [addingReminder, setAddingReminder] = useState(false);
@@ -341,6 +342,7 @@ export default function StayblzAiOrb() {
   }, [active?.id]);
 
   async function ensurePaid() {
+    if (pricingHeld) return true;
     const row = paidFeature ?? (await reloadPaid());
     if (!row) return false;
     if (row.approved) return true;
@@ -348,6 +350,10 @@ export default function StayblzAiOrb() {
     if (ok) await reloadPaid();
     return ok;
   }
+
+  useEffect(() => {
+    if (pricingHeld) setShowPricing(false);
+  }, [pricingHeld]);
 
   useEffect(() => {
     if (!open || !personaAnna) return;
@@ -663,6 +669,7 @@ export default function StayblzAiOrb() {
   }
 
   async function openConsentFromBlock(caught: unknown) {
+    if (personaAnna && pricingHeld) return false;
     const blocked = paidFeatureBlock(caught);
     if (!blocked) return false;
     const ok = await askPaidFeature(blocked.feature, blocked.hasPaymentMethod);
@@ -873,7 +880,7 @@ export default function StayblzAiOrb() {
     setBusy(true);
     setError("");
     try {
-      if (personaAnna) {
+      if (personaAnna && !pricingHeld) {
         if (paidFailed) {
           setError("Anna's approval couldn't be loaded. Try again.");
           return;
@@ -1509,7 +1516,7 @@ export default function StayblzAiOrb() {
                         if (voiceMode && (state === "speaking" || state === "thinking")) interruptVoice();
                       }}
                     >
-                      {showPricing && personaAnna ? (
+                      {showPricing && personaAnna && !pricingHeld ? (
                         <AnnaShowcase
                           offer={annaStatus?.offer}
                           statusFailed={statusFailed}
@@ -1607,7 +1614,7 @@ export default function StayblzAiOrb() {
                         </section>
                       ) : (
                         <>
-                          {personaAnna && paidFeature && !paidFeature.approved ? (
+                          {personaAnna && !pricingHeld && paidFeature && !paidFeature.approved ? (
                             <p className="anna-price-link">
                               <button type="button" className="bl-link" onClick={() => setShowPricing(true)}>
                                 See Anna pricing and details

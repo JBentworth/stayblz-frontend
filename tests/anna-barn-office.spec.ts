@@ -14,7 +14,7 @@ const overviewData = {
   recentPayments: [],
 };
 
-async function openBarn(page: Page, { approved = true, confirm = false, features = { barnAssistant: true, quickbooksImport: true } as Record<string, unknown> } = {}) {
+async function openBarn(page: Page, { approved = true, confirm = false, features = { barnAssistant: true, annaPricing: true, quickbooksImport: true } as Record<string, unknown> } = {}) {
   const seen = {
     confirm: 0,
     cancel: 0,
@@ -53,7 +53,7 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
         welcome: "Hi, I'm Anna. I can tell you who owes money, set a monthly board bill, remind owners, and walk you through Barn Office.",
         suggestedPrompts: ["Who owes me money?", "Set up my barn with Anna"],
         checklist: { steps: [{ id: "stripe", label: "Finish Stripe setup", done: false, path: "/workspace/billing/settings" }], done: 0, total: 1 },
-        offer: { monthlyCents: 4900, yearlyCents: 49000, foundingMonthlyCents: 2900, foundingMonths: 3, plusMonthlyCents: 7900, monthlySummary: "$49.00 per month per barn", yearlySummary: "$490.00 per year per barn", foundingSummary: "$29.00 per month for 3 months", plusSummary: "$79.00 per month per barn" },
+        offer: { monthlyCents: 4900, yearlyCents: 49000, foundingMonthlyCents: 2900, foundingMonths: 3, plusMonthlyCents: 7900, monthlySummary: "$49.00 per month per barn", yearlySummary: "$490.00 per year per barn", foundingSummary: "$29.00 per month for 3 months", plusSummary: "$79.00 per month per barn", approved: features.annaPricing === true, pricingHeld: features.annaPricing !== true },
       });
     }
     if (path === "/api/workspace/billing/quickbooks/status") {
@@ -266,6 +266,28 @@ test("Anna pricing Back returns to chat, and Close then Ask Anna reopens chat", 
   await expect(page.getByRole("heading", { name: /Anna/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toHaveCount(0);
   await expect(page.getByLabel("Ask Anna")).toBeVisible();
+});
+
+test("held Anna pricing hides the price link, price screen, and Approve Anna", async ({ page }) => {
+  await openBarn(page, { approved: false, features: { barnAssistant: true, annaPricing: false, quickbooksImport: true } });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/billing");
+  await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await expect(page.getByText("Hi, I'm Anna.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "See Anna pricing and details" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Meet Anna" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Approve Anna for this barn" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Who owes me money?" }).click();
+  await expect(page.getByText("You're owed $500.00 across 1 owner.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "See Anna pricing and details" })).toHaveCount(0);
+
+  await openBarn(page, { approved: false, features: { barnAssistant: true, quickbooksImport: true } });
+  await page.goto("/workspace/billing");
+  await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "See Anna pricing and details" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Approve Anna for this barn" })).toHaveCount(0);
 });
 
 test("flags missing or false hide Ask Anna and the Anna panel", async ({ page }) => {
