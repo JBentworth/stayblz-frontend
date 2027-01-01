@@ -18,8 +18,13 @@ export function attachPlaybackToken(url: string, token: string, base = "http://s
   try {
     const next = new URL(url, base);
     if (!isBarnWatchProxyUrl(next.toString(), base)) return url;
-    next.searchParams.set("t", token);
-    if (/^https?:\/\//i.test(url)) return next.toString();
+    const kept = next.search
+      .replace(/^\?/, "")
+      .split("&")
+      .filter((part) => part && decodeURIComponent(part.split("=")[0] ?? "") !== "t");
+    kept.push(`t=${encodeURIComponent(token)}`);
+    next.search = kept.join("&");
+    if (/^https?:\/\//i.test(url)) return `${next.origin}${next.pathname}${next.search}${next.hash}`;
     return `${next.pathname}${next.search}${next.hash}`;
   } catch {
     const join = url.includes("?") ? "&" : "?";

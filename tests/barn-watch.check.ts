@@ -61,6 +61,10 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
     "/api/barns/b1/cameras/c1/hls/seg0.ts?t=fresh",
   );
   assert.equal(
+    attachPlaybackToken("/api/barns/b1/cameras/c1/hls/hls/playlist.m3u8?id=sess1&mp4", "tok-4"),
+    "/api/barns/b1/cameras/c1/hls/hls/playlist.m3u8?id=sess1&mp4&t=tok-4",
+  );
+  assert.equal(
     attachPlaybackToken("stream.m3u8", "tok-3", "https://stayblz.test/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok-3"),
     "/api/barns/b1/cameras/c1/hls/stream.m3u8?t=tok-3",
   );
