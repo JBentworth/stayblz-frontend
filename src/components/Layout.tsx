@@ -410,6 +410,9 @@ function LayoutFrame() {
   const choices = contextChoices(stables);
   const currentContext = resolveContext(choices, contextId, stables);
   const barnContext = currentContext.kind !== "personal" && !!stable;
+  useEffect(() => {
+    if (currentContext.stableId && stable?.id !== currentContext.stableId) select(currentContext.stableId);
+  }, [currentContext.stableId, stable?.id, select]);
   const showBarnWatch = useBarnWatchNav(stable?.id, barnContext);
   const tabChoices = useMemo(
     () =>

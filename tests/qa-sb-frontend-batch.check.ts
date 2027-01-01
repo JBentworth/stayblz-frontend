@@ -32,13 +32,13 @@ test("Wyoming card dates keep one weekday and clean TBA punctuation", () => {
   assert.equal(raceDateOrTba("Trials: TBA"), "Trials: TBA");
 });
 
-test("collected totals keep invoice net apart from the card fee", () => {
-  const payment = { amount: 1030, invoiceAmount: 1000, cardFee: 30, status: "succeeded" as const, createdAt: "2027-01-01T12:00:00Z" };
-  assert.equal(paymentNetCents(payment), 1000);
+test("collected totals use the barn payout, not the invoice amount", () => {
+  const payment = { amount: 1030, invoiceAmount: 1000, cardFee: 30, fee: 70, net: 960, refunded: 0, status: "succeeded" as const, createdAt: "2027-01-01T12:00:00Z" };
+  assert.equal(paymentNetCents(payment), 960);
   assert.equal(paymentChargedCents(payment), 1030);
   const inSpan = (day: string, from: string | null, to: string) => (!from || day >= from) && day <= to;
   const dayOf = (value: string | null | undefined) => (value ?? "").slice(0, 10);
-  assert.equal(sumNetPaid([payment], "2027-01-01", "2027-01-01", dayOf, inSpan), 1000);
+  assert.equal(sumNetPaid([payment], "2027-01-01", "2027-01-01", dayOf, inSpan), 960);
   assert.equal(sumCardFees([payment], "2027-01-01", "2027-01-01", dayOf, inSpan), 30);
   assert.equal(collectedInclFeeLabel(30, (cents) => `$${(cents / 100).toFixed(2)}`), "Collected (incl. $0.30 card fee)");
 });

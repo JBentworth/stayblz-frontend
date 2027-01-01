@@ -149,7 +149,8 @@ test("active barn switches the card to live KPI tiles", async ({ page }) => {
   await expect(card.getByText("$1,200.00")).toBeVisible();
   await expect(card.getByText("Open / Overdue")).toBeVisible();
   await expect(card.getByText("2 / 1")).toBeVisible();
-  await expect(card.getByText("Pending Approvals")).toBeVisible();
+  await expect(card.getByText("Drafts to send")).toBeVisible();
+  await expect(card.getByText("Pending Approvals")).toHaveCount(0);
   await expect(card.getByText("2", { exact: true })).toBeVisible();
   await expect(card.getByText("QuickBooks")).toBeVisible();
   await expect(card.getByRole("link", { name: /Anna AI/ })).toHaveCount(0);

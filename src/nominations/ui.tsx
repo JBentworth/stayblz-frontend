@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type PaymentStatus } from "./api";
-import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, todayIso, type EventGroup, type EventKind } from "./format";
+import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, paymentTitle, siteName, todayIso, type EventGroup, type EventKind } from "./format";
 import "./nominations.css";
 
 export function NomSkeleton({ rows = 3 }: { rows?: number }) {
@@ -155,6 +155,7 @@ export function DeadlineFacts({
   dueOn,
   dueNote,
   basis,
+  paymentKind,
   graceDays,
   graceNote,
   latestPostmarkOn,
@@ -166,6 +167,7 @@ export function DeadlineFacts({
   dueOn: string | null;
   dueNote?: string;
   basis?: string;
+  paymentKind?: string;
   graceDays?: number | null;
   graceNote?: string;
   latestPostmarkOn?: string | null;
@@ -175,14 +177,18 @@ export function DeadlineFacts({
 }) {
   const grace = graceLabel(graceDays ?? null, graceNote ?? "");
   const host = formUrl ? siteName(formUrl) : "";
+  const basisText = basisLabel(basis ?? "");
   return (
     <div className="nom-facts">
-      <h3>{label}</h3>
+      <h3>{paymentTitle(label, paymentKind)}</h3>
       <p>{dueOn ? dayLabel(dueOn) : dueNote || "Due date not stated"}</p>
-      <p>
-        {basisLabel(basis ?? "")}
-        {grace ? ` · ${grace}` : ""}
-      </p>
+      {basisText || grace ? (
+        <p>
+          {basisText}
+          {basisText && grace ? " · " : ""}
+          {grace}
+        </p>
+      ) : null}
       {latestPostmarkOn ? <p>Postmark counts through {dayLabel(latestPostmarkOn)}</p> : null}
       <p>
         {moneyCents(amountCents)}

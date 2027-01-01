@@ -150,8 +150,8 @@ export default function BarnOfficeCard() {
               {invoices ? `${invoices.open} / ${invoices.overdue}` : "—"}
             </strong>
           </Link>
-          <Link className="bo-kpi" to="/workspace/billing/invoices">
-            <span className="bo-kpi-label">Pending Approvals</span>
+          <Link className="bo-kpi" to="/workspace/billing/invoices?status=draft">
+            <span className="bo-kpi-label">Drafts to send</span>
             <strong>{invoices ? invoices.drafts : "—"}</strong>
           </Link>
           {flags.quickbooksImport ? (
