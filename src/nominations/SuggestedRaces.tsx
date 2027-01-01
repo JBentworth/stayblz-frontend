@@ -155,8 +155,11 @@ export default function SuggestedRaces({
       })
       .catch((reason) => {
         if (!live) return;
-        if (reason instanceof ApiError && reason.status === 404) setHidden(true);
-        else setError(reason instanceof ApiError ? reason.message : "Suggestions couldn't be loaded.");
+        if (reason instanceof ApiError && reason.status === 404) {
+          setHidden(false);
+          setData({ eligible: [], unclear: [], gaps: [] });
+          setError("");
+        } else setError(reason instanceof ApiError ? reason.message : "Suggestions couldn't be loaded.");
       });
     return () => {
       live = false;

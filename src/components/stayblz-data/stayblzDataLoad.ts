@@ -16,6 +16,8 @@ export const STAYBLZ_DATA_LIST_TIMEOUT_MS = 15_000;
 export const STAYBLZ_DATA_DETAIL_TIMEOUT_MS = 15_000;
 /** Re-export meetings timeout for single-source consistency across /stayblz-data. */
 export const STAYBLZ_DATA_MEETINGS_TIMEOUT_MS = MEETINGS_TIMEOUT_MS;
+/** Fresh /stayblz-data loads stop waiting and offer Retry after this long. */
+export const STAYBLZ_DATA_PAGE_TIMEOUT_MS = 15_000;
 
 const DEFAULT_CODES = "gallops,harness,greyhounds";
 const DEFAULT_ZONES = "America/New_York,America/Los_Angeles";

@@ -5,6 +5,7 @@ import { canUse } from "../components/account/roles";
 import { community, errorText, money, type Person, type Post } from "../components/community/api";
 import { exampleFeedPost, shareExamplesOn } from "../share/examples";
 import { Avatar, Composer, Empty, FollowButton, Icon, PersonCard, PostCard, Skeletons, type ComposerHorse } from "../components/community/ui";
+import { StayblzLoading } from "../components/StartupLoader";
 import LoadNotice from "../components/load/LoadNotice";
 import { runTimed, useTimedLoad } from "../components/load/useTimedLoad";
 import { afterShellIdle } from "../shellIdle";
@@ -381,6 +382,7 @@ function Members() {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [hasNext, setHasNext] = useState(false);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const topRef = useRef<HTMLElement>(null);
 
   // Typing waits for a pause before searching; the search lives in the address. A new search starts at page 1.
@@ -413,7 +415,7 @@ function Members() {
         setHasNext(false);
       });
     return () => c.abort();
-  }, [urlQ, sort, page]);
+  }, [urlQ, sort, page, attempt]);
 
   function goTo(p: number) {
     const n = new URLSearchParams(params);
@@ -445,16 +447,21 @@ function Members() {
           </select>
         </label>
       </div>
-      {error && <p className="cm-error" role="alert">{error}</p>}
+      {error && (
+        <div className="cm-error" role="alert">
+          <p>{error}</p>
+          <button type="button" className="cm-btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button>
+        </div>
+      )}
       {people === null ? (
-        <Skeletons kind="card" count={6} />
+        <StayblzLoading label="Searching members…" />
       ) : people.length ? (
         <div className="cm-grid">
           {people.map((p) => (
             <PersonCard key={p.id} person={p} onFollow={(u) => setPeople((l) => (l ?? []).map((x) => (x.id === u.id ? u : x)))} />
           ))}
         </div>
-      ) : page > 1 && !error ? (
+      ) : error ? null : page > 1 ? (
         <Empty icon={<Icon.Users />} title="No members on this page" />
       ) : (
         <Empty icon={<Icon.Search />} title={urlQ ? `No members match “${urlQ}”` : "No members to show yet"} />

@@ -9,6 +9,7 @@ import { useAuth } from "../../auth";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import {
   STAYBLZ_DATA_FEATURE_WAIT_MS,
+  STAYBLZ_DATA_PAGE_TIMEOUT_MS,
   STAYBLZ_DATA_SLOW_RETRY_MS,
   meetingsLoadKey,
   showMeetingsLoading,
@@ -199,7 +200,7 @@ function MeetingsView({
   onStats: (t: StatsTarget) => void;
 }) {
   const navigate = useNavigate();
-  const { restoring } = useAuth();
+  const { restoring, retryRestore } = useAuth();
   const features = useFeatureGate();
   const [briefOnOpen, setBriefOnOpen] = useState(false);
   const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
@@ -471,8 +472,20 @@ function MeetingsView({
     !!data,
     !!error,
   );
-  const loadErrorMessage =
-    restoring || (!featuresUsable && !featuresFallbackReady) ? "" : error;
+  const [pageTimedOut, setPageTimedOut] = useState(false);
+  useEffect(() => {
+    if (!isLoadingMeetings || data) {
+      setPageTimedOut(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setPageTimedOut(true), STAYBLZ_DATA_PAGE_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isLoadingMeetings, data, query, restoring]);
+  const loadErrorMessage = pageTimedOut
+    ? "This is taking too long to load."
+    : restoring || (!featuresUsable && !featuresFallbackReady)
+      ? ""
+      : error;
 
   return (
     <>
@@ -531,15 +544,35 @@ function MeetingsView({
         </label>
       </div>
 
-      <LoadNotice
-        loading={isLoadingMeetings}
-        error={loadErrorMessage}
-        hasData={!!data}
-        loadingText="Loading meetings…"
-        slowAfterMs={STAYBLZ_DATA_SLOW_RETRY_MS}
-        slowText="Still loading meetings…"
-        onRetry={meetings.retry}
-      />
+      {pageTimedOut && !data ? (
+        <div className="gx-load gx-glass" role="alert">
+          <p>This is taking too long to load.</p>
+          <button
+            type="button"
+            className="gx-load-retry"
+            onClick={() => {
+              setPageTimedOut(false);
+              if (restoring) retryRestore();
+              meetings.retry();
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <LoadNotice
+          loading={isLoadingMeetings}
+          error={loadErrorMessage}
+          hasData={!!data}
+          loadingText="Loading meetings…"
+          slowAfterMs={STAYBLZ_DATA_SLOW_RETRY_MS}
+          slowText="Still loading meetings…"
+          onRetry={() => {
+            if (restoring) retryRestore();
+            meetings.retry();
+          }}
+        />
+      )}
       {!data ? null : (
         <>
           {savedRacingNote(data) && (

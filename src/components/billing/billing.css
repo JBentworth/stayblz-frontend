@@ -31,6 +31,7 @@
 }
 @media (max-width: 699px) {
   .bl-page .bl-head p { display: none; }
+  .bl-page.is-pnl .bl-head p { display: block; }
 }
 .bl-head-actions {
   display: flex;

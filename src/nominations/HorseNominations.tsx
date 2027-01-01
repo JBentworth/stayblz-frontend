@@ -160,8 +160,11 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
       })
       .catch((reason) => {
         if (!live) return;
-        if (reason instanceof ApiError && reason.status === 404) setHidden(true);
-        else setError(reason instanceof ApiError ? reason.message : "Nominations couldn't be loaded.");
+        if (reason instanceof ApiError && reason.status === 404) {
+          setHidden(false);
+          setData({ canEdit: false, nominations: [], schedule: [] });
+          setError("");
+        } else setError(reason instanceof ApiError ? reason.message : "Nominations couldn't be loaded.");
       });
     return () => {
       live = false;
