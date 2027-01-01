@@ -83,6 +83,7 @@ const BARN_ROLES = new Set(["owner", "trainer", "assistant_trainer", "breeder", 
 export function defaultContextId(racingRole: string | undefined, stables: Stable[], saved: string): string {
   if (saved === "personal" || stables.some((stable) => stable.id === saved)) return saved;
   if (!stables.length) return "personal";
-  if (!racingRole || BARN_ROLES.has(racingRole.trim()) || racingRole.trim() === "fan") return stables[0].id;
+  const role = typeof racingRole === "string" ? racingRole.trim() : "";
+  if (!role || BARN_ROLES.has(role) || role === "fan") return stables[0].id;
   return stables[0].id;
 }
