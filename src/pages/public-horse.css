@@ -377,6 +377,12 @@ a.ph-follow-btn.is-on {
 a.ph-backfill { color: var(--gx-text); }
 .ph-history h2 { margin: 0; font-size: 1.15rem; color: var(--gx-text); }
 .ph-history-count { margin: 0; color: var(--gx-text-2); font-size: 0.86rem; }
+.ph-updating {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 .ph-refresh-pill {
   margin: 0;
   width: fit-content;

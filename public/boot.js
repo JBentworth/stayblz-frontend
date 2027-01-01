@@ -7,8 +7,89 @@
    cut off and retried while the first request is still in flight.
    The signed-in snapshot, when present, lives in localStorage beside stayblz.session and is written by the app, not here.
    A hard reload of /claim-game also starts status and today's picks immediately, so the board does not wait for the
-   app shell before those reads begin. */
+   app shell before those reads begin.
+   A hard load of /h/:id starts the public share, claim-value, and (when the name is already canonical) history
+   reads immediately, so the horse page does not wait for the lazy chunk before those requests begin. */
 (function () {
+  function horseGet(path) {
+    return fetch(path, { credentials: "include", cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) return null;
+        return response.json();
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function decodeHorseId(raw) {
+    var value = String(raw || "").trim();
+    if (!value) return "";
+    try {
+      return decodeURIComponent(value);
+    } catch (error) {
+      return value;
+    }
+  }
+
+  function fromB64Url(value) {
+    try {
+      var pad = value.length % 4 === 0 ? "" : "=".repeat(4 - (value.length % 4));
+      var bin = atob(value.replace(/-/g, "+").replace(/_/g, "/") + pad);
+      var bytes = [];
+      for (var i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i));
+      return new TextDecoder().decode(new Uint8Array(bytes));
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function raceNameFromId(id) {
+    var race = /^(gallops|harness)\|([^/\\?#\u0000-\u001f\u007f]{1,200})$/.exec(id);
+    if (race && race[2] && race[2].trim()) return { code: race[1], name: race[2].trim() };
+    if (id.indexOf("ff_") !== 0) return null;
+    var text = fromB64Url(id.slice(3));
+    if (!text) return null;
+    try {
+      var body = JSON.parse(text);
+      var name = body && typeof body.name === "string" ? body.name.trim() : "";
+      if (!name) return null;
+      return { code: body.code === "harness" ? "harness" : "gallops", name: name };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function lowercaseLegacyName(name) {
+    return !!name && name === name.toLowerCase() && name !== name.toUpperCase();
+  }
+
+  try {
+    if (location.pathname.indexOf("/h/") === 0) {
+      var horseId = decodeHorseId(location.pathname.slice(3));
+      if (horseId) {
+        var primed = {};
+        var sharePath = "/api/public/horses/" + encodeURIComponent(horseId) + "/share";
+        var claimPath = "/api/public/horses/" + encodeURIComponent(horseId) + "/claim-value";
+        primed[sharePath] = horseGet(sharePath);
+        primed[claimPath] = horseGet(claimPath);
+        var race = raceNameFromId(horseId);
+        if (race && !lowercaseLegacyName(race.name)) {
+          var historyPath =
+            "/api/public/racing-horses/history?" + new URLSearchParams({ code: race.code, name: race.name }).toString();
+          primed[historyPath] = horseGet(historyPath);
+          if (race.name.length >= 2) {
+            var catalogPath = "/api/search/catalog?q=" + encodeURIComponent(race.name);
+            primed[catalogPath] = horseGet(catalogPath);
+          }
+        }
+        window.__stayblzHorseGets = primed;
+      }
+    }
+  } catch (error) {
+    /* Horse priming is optional; the page asks in the usual way. */
+  }
+
   try {
     if (localStorage.getItem("stayblz.session") !== "1") return;
     if (location.pathname.indexOf("/claim-game") === 0) {

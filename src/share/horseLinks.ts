@@ -25,7 +25,7 @@ import { decodeHorseShareId, horseSharePagePath, isHorseShareId, parseRaceHorseS
 import { parsePedigreeLinks, type PedigreeLinks } from "./pedigreeLinks";
 
 const SAFE_TOKEN = /^[A-Za-z0-9._~-]{1,120}$/;
-export { decodeHorseShareId, horseSharePagePath, isHorseShareId, isRaceDataHorseShareId, parseRaceHorseShareId } from "./horseShareId";
+export { canonicalRaceHorseShareId, decodeHorseShareId, horseSharePagePath, isHorseShareId, isLowercaseRaceHorseShareId, isRaceDataHorseShareId, parseRaceHorseShareId } from "./horseShareId";
 /** @deprecated Use isHorseShareId. Kept so older call sites can still ask whether an id is safe. */
 export const HORSE_SHARE_ID = { test: isHorseShareId };
 

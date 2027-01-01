@@ -8,9 +8,11 @@ import {
   horseShareLoginPath,
 } from "../src/share/horseShare.ts";
 import {
+  canonicalRaceHorseShareId,
   decodeHorseShareId,
   horseSharePagePath,
   isHorseShareId,
+  isLowercaseRaceHorseShareId,
   isRaceDataHorseShareId,
   parseRaceHorseShareId,
 } from "../src/share/horseShareId.ts";
@@ -64,6 +66,14 @@ test("generated horse paths and share links stay URL-encoded", () => {
     horseShareLoginPath(RACE),
     `/login?returnTo=${encodeURIComponent("/h/gallops%7Cclassic%20legacy")}`,
   );
+});
+
+test("lowercase race-data keys canonicalize to the stored horse name", () => {
+  assert.equal(isLowercaseRaceHorseShareId("gallops|aero star"), true);
+  assert.equal(isLowercaseRaceHorseShareId("gallops|Aero Star"), false);
+  assert.equal(isLowercaseRaceHorseShareId(FF), false);
+  assert.equal(canonicalRaceHorseShareId("gallops", "Aero Star"), "gallops|Aero Star");
+  assert.equal(horseSharePagePath("gallops|Aero Star"), "/h/gallops%7CAero%20Star");
 });
 
 test("race-data keys seed a preview and search keeps the encoded profile path", () => {

@@ -220,6 +220,10 @@ if (firstPath.startsWith("/stayblz-data")) {
   StayblzData.preload();
   prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
 }
+if (firstPath.startsWith("/h/")) {
+  PublicHorse.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+}
 
 function PPLoginRedirect() {
   const { pathname: oldPathname, search } = useLocation();
@@ -316,7 +320,10 @@ export default function App() {
   }, [loading, user, pathname]);
 
   useEffect(() => {
-    if (pathname.startsWith("/h/")) PublicHorse.preload();
+    if (pathname.startsWith("/h/")) {
+      PublicHorse.preload();
+      prefetchRouteData(pathname + window.location.search);
+    }
     if (pathname.startsWith("/stallions") || pathname === "/marketplace" || pathname.startsWith("/auction/catalog")) {
       prefetchRouteData(pathname + window.location.search);
       if (pathname.startsWith("/stallions")) Stallions.preload();

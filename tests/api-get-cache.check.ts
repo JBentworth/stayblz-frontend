@@ -66,6 +66,16 @@ test("in-flight GETs share one promise and a short TTL serves the next reader", 
   assert.deepEqual(third, first);
 });
 
+test("refreshing horse history and profile answers are not reused by the next poll", () => {
+  assert.equal(isTransientGetValue({ historyRefreshing: true }), true);
+  assert.equal(isTransientGetValue({ profileRefreshing: true }), true);
+  assert.equal(isTransientGetValue({ profile_refreshing: true }), true);
+  assert.equal(isTransientGetValue({ profile: { refreshing: true } }), true);
+  assert.equal(isTransientGetValue({ horse: { profileRefreshing: true } }), true);
+  assert.equal(isTransientGetValue({ horse: { profile: { refreshing: true } } }), true);
+  assert.equal(isTransientGetValue({ historyRefreshing: false, profileRefreshing: false, races: [] }), false);
+});
+
 test("a building catalog poll is not reused, and the last aborted waiter cancels the shared GET", async () => {
   assert.equal(isTransientGetValue({ status: "building" }), true);
   const key = apiGetCacheKey("/api/catalog-hips/hip-stable-1/page");
