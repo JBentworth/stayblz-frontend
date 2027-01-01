@@ -80,13 +80,40 @@ export function tokenNeedsRefresh(expiresAt: string, now = Date.now(), skewMs = 
   return expires - now <= skewMs;
 }
 
-export const RECONNECT_BASE_MS = 1_000;
-export const RECONNECT_MAX_MS = 15_000;
+export const RECONNECT_BASE_MS = 3_000;
+export const RECONNECT_MAX_MS = 45_000;
+export const RECONNECT_JITTER = 0.25;
+/** Reset reconnect backoff only after this much continuous advancing playback. */
+export const BACKOFF_RESET_MS = 12_000;
 
-/** attempt is 1 for the first retry. Backoff is capped; retries continue while the page is open. */
-export function reconnectDelayMs(attempt: number, base = RECONNECT_BASE_MS, max = RECONNECT_MAX_MS): number {
+/** attempt is 1 for the first retry. Backoff starts near 3s, caps at 45s, and adds ±25% jitter. */
+export function reconnectDelayMs(
+  attempt: number,
+  random: () => number = Math.random,
+  base = RECONNECT_BASE_MS,
+  max = RECONNECT_MAX_MS,
+  jitter = RECONNECT_JITTER,
+): number {
   const n = Math.max(1, Math.floor(attempt));
-  return Math.min(max, base * 2 ** (n - 1));
+  const raw = Math.min(max, base * 2 ** (n - 1));
+  const spread = (random() * 2 - 1) * jitter;
+  return Math.max(1, Math.round(raw * (1 + spread)));
+}
+
+export function shouldResetBackoff(advancingSince: number, now: number, holdMs = BACKOFF_RESET_MS): boolean {
+  return advancingSince > 0 && now - advancingSince >= holdMs;
+}
+
+/** Mint only when there is no token, it is near expiry, or the stream rejected it. */
+export function shouldMintPlaybackToken(input: {
+  token: string;
+  expiresAt: string;
+  status?: number;
+  now?: number;
+}): boolean {
+  if (!input.token) return true;
+  if (input.status === 401 || input.status === 403) return true;
+  return tokenNeedsRefresh(input.expiresAt, input.now);
 }
 
 export function shouldGiveUpReconnect(_attempt: number): boolean {

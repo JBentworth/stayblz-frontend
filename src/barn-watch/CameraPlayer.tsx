@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { API_BASE } from "../api";
-import { requestCameraToken } from "./api";
 import {
   BARN_WATCH_STARTUP_BUFFER_S,
   BARN_WATCH_STARTUP_WAIT_MS,
@@ -15,6 +14,8 @@ import {
   hlsPlaybackMode,
   hlsPlaylistPath,
   reconnectDelayMs,
+  shouldMintPlaybackToken,
+  shouldResetBackoff,
   tokenRefreshDelayMs,
 } from "./playback";
 import {
@@ -23,8 +24,10 @@ import {
   hlsErrorNeedsRecovery,
   playbackBadge,
   playbackHasStalled,
+  retryAfterSecondsFromHls,
   type PlaybackHealth,
 } from "./recover";
+import { fetchCameraTokenGated, noteTokenRateLimit, tokenGateCooldownRemainingMs } from "./tokenGate";
 import type { BarnCamera, StreamQuality } from "./types";
 
 type Phase = "connecting" | "playing" | "reconnecting" | "interrupted" | "offline" | "error";
@@ -73,10 +76,7 @@ export default function CameraPlayer({
   }, []);
 
   const retry = useCallback(() => {
-    reconnectsRef.current = 0;
     downSinceRef.current = Date.now();
-    tokenRef.current = "";
-    expiresAtRef.current = "";
     setPhase("reconnecting");
     reportHealth("reconnecting");
     setAttempt((n) => n + 1);
@@ -117,21 +117,25 @@ export default function CameraPlayer({
     let maybeStart: (() => void) | null = null;
     let lastMediaTime = 0;
     let lastAdvanceAt = Date.now();
+    let advancingSince = 0;
     let playingNow = false;
     let stallCount = 0;
     let recovering = false;
     let stopped = false;
     let mode: "hls" | "native" | "unsupported" | "" = "";
+    let lastHttpStatus = 0;
     if (!downSinceRef.current) downSinceRef.current = Date.now();
 
     const noteAdvance = () => {
       if (stopped) return false;
       if (element.currentTime > lastMediaTime + 0.01) {
+        const now = Date.now();
         lastMediaTime = element.currentTime;
-        lastAdvanceAt = Date.now();
+        lastAdvanceAt = now;
+        if (!advancingSince) advancingSince = now;
         stallCount = 0;
         downSinceRef.current = 0;
-        reconnectsRef.current = 0;
+        if (shouldResetBackoff(advancingSince, now)) reconnectsRef.current = 0;
         playingNow = true;
         setPhase("playing");
         reportHealth("live");
@@ -162,17 +166,21 @@ export default function CameraPlayer({
       setPhase(interrupted ? "interrupted" : "reconnecting");
       reportHealth(interrupted ? "interrupted" : "reconnecting");
       window.clearTimeout(reconnectTimer);
+      const delay = Math.max(reconnectDelayMs(reconnectsRef.current), tokenGateCooldownRemainingMs());
       reconnectTimer = window.setTimeout(() => {
         if (!stopped) setAttempt((n) => n + 1);
-      }, reconnectDelayMs(reconnectsRef.current));
+      }, delay);
     };
 
-    const recover = () => {
+    const recover = (status = lastHttpStatus) => {
       if (stopped || recovering) return;
       recovering = true;
       playingNow = false;
-      tokenRef.current = "";
-      expiresAtRef.current = "";
+      advancingSince = 0;
+      if (shouldMintPlaybackToken({ token: tokenRef.current, expiresAt: expiresAtRef.current, status })) {
+        tokenRef.current = "";
+        expiresAtRef.current = "";
+      }
       if (!downSinceRef.current) downSinceRef.current = Date.now();
       hls?.destroy();
       hls = null;
@@ -188,7 +196,7 @@ export default function CameraPlayer({
 
     const refreshToken = async () => {
       try {
-        const next = await requestCameraToken(barnId, camera.id, controller.signal);
+        const next = await fetchCameraTokenGated(barnId, camera.id, controller.signal);
         if (stopped) return;
         tokenRef.current = next.token;
         expiresAtRef.current = next.expiresAt;
@@ -220,6 +228,7 @@ export default function CameraPlayer({
       if (stopped) return;
       const now = Date.now();
       if (noteAdvance()) return;
+      advancingSince = 0;
       if (playingNow || downSinceRef.current) {
         const interrupted = feedInterrupted(downSinceRef.current || lastAdvanceAt, now);
         if (!downSinceRef.current) downSinceRef.current = lastAdvanceAt;
@@ -237,11 +246,18 @@ export default function CameraPlayer({
     (async () => {
       markDown();
       let issued;
-      try {
-        issued = await requestCameraToken(barnId, camera.id, controller.signal);
-      } catch {
-        if (!controller.signal.aborted) recover();
-        return;
+      if (!shouldMintPlaybackToken({ token: tokenRef.current, expiresAt: expiresAtRef.current })) {
+        issued = { token: tokenRef.current, expiresAt: expiresAtRef.current, playbackPath: "" };
+      } else {
+        try {
+          issued = await fetchCameraTokenGated(barnId, camera.id, controller.signal);
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            const status = error && typeof error === "object" && "status" in error ? Number((error as { status: number }).status) : 0;
+            recover(status);
+          }
+          return;
+        }
       }
       if (stopped) return;
       tokenRef.current = issued.token;
@@ -282,16 +298,19 @@ export default function CameraPlayer({
           if (stopped) return;
           console.warn("[barn-watch]", data.details, data);
           const details = String(data.details ?? "");
+          const status = data.response?.code;
           if (details === "bufferStalledError") stallCount += 1;
+          if (status) lastHttpStatus = status;
+          if (status === 429) noteTokenRateLimit(retryAfterSecondsFromHls(data));
           if (
             hlsErrorNeedsRecovery({
               fatal: Boolean(data.fatal),
               details,
-              status: data.response?.code,
+              status,
               stallCount,
             })
           ) {
-            recover();
+            recover(status);
           }
         });
         hls.loadSource(url);

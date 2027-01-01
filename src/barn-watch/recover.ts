@@ -12,7 +12,25 @@ export type PlaybackHealth = "idle" | "live" | "reconnecting" | "interrupted";
 
 export function httpStatusNeedsRecovery(status?: number): boolean {
   if (!status) return false;
-  return status === 401 || status === 403 || status === 404 || status >= 500;
+  return status === 401 || status === 403 || status === 404 || status === 429 || status >= 500;
+}
+
+export function retryAfterSecondsFromHls(data: {
+  loader?: { getResponseHeader?: (name: string) => string | null };
+  networkDetails?: unknown;
+}): number {
+  const fromLoader = data.loader?.getResponseHeader?.("Retry-After") ?? "";
+  const details = data.networkDetails;
+  const fromNetwork =
+    details && typeof details === "object" && "getResponseHeader" in details && typeof details.getResponseHeader === "function"
+      ? String((details as { getResponseHeader: (name: string) => string | null }).getResponseHeader("Retry-After") ?? "")
+      : "";
+  const raw = fromLoader || fromNetwork;
+  if (!raw) return 0;
+  if (/^\d+$/.test(raw.trim())) return Number(raw.trim());
+  const when = Date.parse(raw);
+  if (!Number.isFinite(when)) return 0;
+  return Math.max(0, (when - Date.now()) / 1000);
 }
 
 export function hlsErrorNeedsRecovery(input: {

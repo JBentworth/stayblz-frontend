@@ -690,7 +690,7 @@ test("failed camera monitoring load shows retry and never falls back to defaults
   expect(mock.monitoringPuts).toEqual([]);
 });
 
-test("a stalled live feed remints a token, recovers, and hides LIVE while frozen", async ({ page }) => {
+test("a stalled live feed reuses its token, recovers, and hides LIVE while frozen", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const gate = { hold: null as Promise<void> | null };
@@ -715,12 +715,13 @@ test("a stalled live feed remints a token, recovers, and hides LIVE while frozen
   await expect(badge).not.toHaveText("LIVE", { timeout: 20_000 });
   await expect(page.getByText("Reconnecting…").first()).toBeVisible({ timeout: 20_000 });
   await page.screenshot({ path: `${ART}/barn-watch-stalled-reconnecting.png` });
-  await expect.poll(() => mock.tokens.length, { timeout: 25_000 }).toBeGreaterThan(tokensBeforeStall);
+  expect(mock.tokens.length).toBe(tokensBeforeStall);
 
   releaseHold();
   gate.hold = null;
-  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 25_000 }).toBeGreaterThan(0.2);
-  await expect(badge).toHaveText("LIVE", { timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 30_000 }).toBeGreaterThan(0.2);
+  await expect(badge).toHaveText("LIVE", { timeout: 25_000 });
+  expect(mock.tokens.length).toBe(tokensBeforeStall);
   await expect(page.getByText("Connecting to the camera…")).toHaveCount(0);
   await page.screenshot({ path: `${ART}/barn-watch-stall-recovered.png` });
 });
