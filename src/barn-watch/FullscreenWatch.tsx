@@ -61,7 +61,7 @@ export default function FullscreenWatch({
           </button>
           {canManage ? (
             <button type="button" className="bw-gear" aria-label={`Settings for ${camera.name}`} onClick={onSettings}>
-              Gear
+              Settings
             </button>
           ) : null}
         </div>
