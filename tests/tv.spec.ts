@@ -20,7 +20,7 @@ async function mockTv(
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
-    if (path === "/api/auth/me")
+    if (path === "/api/auth/session" || path === "/api/auth/me")
       return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
     if (path === "/api/tv/status") {
       calls.status++;

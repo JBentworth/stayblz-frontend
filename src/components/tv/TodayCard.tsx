@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AiLaunch from "../../ai/AiLaunch";
 import { todayISO } from "../racing/format";
@@ -32,36 +32,48 @@ function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
   };
 }
 
+function meetingKey(meeting: Meeting | null) {
+  if (!meeting) return "";
+  return `${meeting.date}|${meeting.slug ?? ""}|${meeting.raceCode}|${meeting.track ?? ""}`;
+}
+
 /** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
 export default function TodayCard({ track, title }: { track: string; title?: string | null }) {
   const day = todayISO();
-  const [meeting, setMeeting] = useState<Meeting | null>(null);
-  const [raceNo, setRaceNo] = useState<number | null>(null);
+  const [meetings, setMeetings] = useState<Meeting[] | null>(null);
+  const [racePick, setRacePick] = useState<{ key: string; raceNo: number | null }>({ key: "", raceNo: null });
   const [detail, setDetail] = useState<RaceDetail | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [openRace, setOpenRace] = useState(false);
   const navigate = useNavigate();
+  const loadGen = useRef(0);
 
+  // Load today's meetings once and keep them in memory. Switching live streams re-picks
+  // from this list. A stale or cancelled load must not wipe a card that already arrived.
   useEffect(() => {
-    const controller = new AbortController();
-    setMeeting(null);
-    setRaceNo(null);
-    setDetail(null);
+    const mine = ++loadGen.current;
     formFav
-      .meetings({ from: day, to: day, codes: [...CODES], zones: [...ZONES], countries: [...COUNTRIES] }, controller.signal)
+      .meetings({ from: day, to: day, codes: [...CODES], zones: [...ZONES], countries: [...COUNTRIES] })
       .then((body) => {
-        if (controller.signal.aborted) return;
-        const today = (body.meetings ?? []).filter((row) => row.date === day);
-        const picked = pickTodayMeeting(today, track, title);
-        setMeeting(picked);
-        setRaceNo(picked ? defaultRaceNumber(picked.races) : null);
+        if (mine !== loadGen.current) return;
+        setMeetings((body.meetings ?? []).filter((row) => row.date === day));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setMeeting(null);
+        if (mine !== loadGen.current) return;
+        setMeetings((current) => current ?? []);
       });
-    return () => controller.abort();
-  }, [day, track, title]);
+    return () => {
+      loadGen.current += 1;
+    };
+  }, [day]);
 
+  const meeting = useMemo(
+    () => (meetings ? pickTodayMeeting(meetings, track, title) : null),
+    [meetings, track, title],
+  );
+  const currentKey = meetingKey(meeting);
+  const raceNo =
+    meeting && racePick.key === currentKey ? racePick.raceNo : meeting ? defaultRaceNumber(meeting.races) : null;
   const selected = meeting?.races.find((race) => race.number === raceNo) ?? null;
   const where = meeting && raceNo != null ? raceWhere(meeting, raceNo) : null;
   const horseCode: IndexCode | null = meeting?.raceCode === "gallops" || meeting?.raceCode === "harness" ? meeting.raceCode : null;
@@ -96,6 +108,10 @@ export default function TodayCard({ track, title }: { track: string; title?: str
       window.clearTimeout(timer);
     };
   }, [where?.date, where?.track, where?.race, where?.code, where?.country, where?.tz]);
+
+  useEffect(() => {
+    setOpenRace(false);
+  }, [currentKey]);
 
   const runners = detail?.form?.runners ?? [];
   const heading = selected?.name || detail?.form?.raceName || (raceNo != null ? `Race ${raceNo}` : "Today's card");
@@ -166,7 +182,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
             role="tab"
             aria-selected={race.number === raceNo}
             className={race.number === raceNo ? "is-on" : undefined}
-            onClick={() => setRaceNo(race.number)}
+            onClick={() => setRacePick({ key: currentKey, raceNo: race.number })}
           >
             R{race.number}
           </button>
@@ -253,7 +269,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
         <RaceDialog
           where={where}
           cardRaces={meeting.races.map((race) => race.number)}
-          onRaceChange={(next) => setRaceNo(next.race)}
+          onRaceChange={(next) => setRacePick({ key: currentKey, raceNo: next.race })}
           onClose={() => setOpenRace(false)}
           onStats={() => setOpenRace(false)}
           onHorse={(next) => {

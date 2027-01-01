@@ -149,7 +149,7 @@ async function mockApp(page: Page, theme: "light" | "dark" = "light") {
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
-    if (path === "/api/auth/me")
+    if (path === "/api/auth/session" || path === "/api/auth/me")
       return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member", profile: { racingRole: "owner" } } } });
     if (path === "/api/tv/status") return route.fulfill({ json: LIVE });
     if (path === "/api/tv/playback") {
@@ -427,6 +427,101 @@ test("Today's card matches a combined Woodbine · Mohawk live label", async ({ p
   await page.goto("/tv");
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Woodbine Mohawk Park", exact: true })).toBeVisible();
   await expect(page.locator(".tvg-today").getByRole("link", { name: "Mohawk Runner, horse profile" })).toBeVisible();
+});
+
+test("switching live streams updates Today's card without a reload", async ({ page }) => {
+  const day = today();
+  const soon = new Date(Date.now() + 25 * 60_000).toISOString();
+  const santa = "UCxRmRUB3kX-X-_9YsNFhq3g";
+  const nyra = "UCnyraLive000000000001";
+  await mockApp(page);
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({
+      json: {
+        state: "live",
+        title: "Santa Anita Live",
+        startsAt: null,
+        featured: false,
+        live: [
+          { channelId: santa, channelName: "Santa Anita", track: "Santa Anita", videoId: "SAlive00001", title: "Santa Anita Live", startedAt: "2026-12-28T18:00:00Z", viewers: 400 },
+          { channelId: nyra, channelName: "NYRA", track: "Aqueduct · Belmont · Saratoga", videoId: "NYRAlive001", title: "Talking Horses", startedAt: "2026-12-28T17:00:00Z", viewers: 650 },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/tv/playback**", (route) => {
+    const channel = new URL(route.request().url()).searchParams.get("channel");
+    const id = channel === nyra ? "NYRAlive001" : "SAlive00001";
+    return route.fulfill({ json: { url: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`, title: "Live", kind: "embed", embeddable: true } });
+  });
+  await page.route("**/api/stayblz-data/formfav/meetings**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return route.fulfill({
+      json: {
+        from: day,
+        to: day,
+        partial: false,
+        meetings: [
+          {
+            date: day, raceCode: "gallops", timezone: "America/Los_Angeles", track: "Santa Anita", slug: "santa-anita", country: "us", abandoned: false,
+            races: [
+              { number: 1, name: "Santa Anita Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/Los_Angeles", runners: 2 },
+              { number: 8, name: "Santa Anita Feature", distance: "1m", raceClass: "STAKES", abandoned: false, startTime: soon, timezone: "America/Los_Angeles", runners: 2 },
+            ],
+          },
+          {
+            date: day, raceCode: "gallops", timezone: "America/New_York", track: "Aqueduct", slug: "aqueduct", country: "us", abandoned: false,
+            races: [{ number: 1, name: "Aqueduct Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 }],
+          },
+          {
+            date: day, raceCode: "gallops", timezone: "America/New_York", track: "Belmont Park", slug: "belmont-park", country: "us", abandoned: false,
+            races: [
+              { number: 1, name: "Belmont Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+              { number: 2, name: "Belmont Allowance", distance: "1m", raceClass: "ALLOWANCE", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+              { number: 3, name: "Belmont Claiming", distance: "6f", raceClass: "CLAIMING", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+            ],
+          },
+        ],
+      },
+    });
+  });
+  await page.route("**/api/stayblz-data/formfav/race**", (route) => {
+    const url = new URL(route.request().url());
+    const track = url.searchParams.get("track") ?? "";
+    const race = url.searchParams.get("race") ?? "1";
+    const name = track.includes("belmont") ? "Belmont Runner" : track.includes("aqueduct") ? "Aqueduct Runner" : "Santa Anita Runner";
+    return route.fulfill({
+      json: {
+        form: {
+          date: day, track, raceNumber: Number(race), raceName: `Race ${race}`, distance: "1207m", condition: "Fast", weather: "Clear",
+          raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/New_York", prizeMoney: "18000", purse: 18000,
+          claimingPrice: null, numberOfRunners: 1,
+          runners: [{ number: 1, name, jockey: "A. Rider", trainer: "B. Trainer", sire: "Sire One", dam: "Dam One", form: "1-2-3", mlOdds: "5-2", scratched: false, badges: [] }],
+        },
+        predictions: null, results: null,
+      },
+    });
+  });
+
+  await page.goto(`/tv?live=${santa}&stream=${santa}&track=${encodeURIComponent("Santa Anita")}`);
+  const card = page.locator(".tvg-today");
+  await expect(card.getByRole("heading", { name: "Santa Anita", exact: true })).toBeVisible({ timeout: 15_000 });
+  await card.getByRole("tab", { name: "R8" }).click();
+  await expect(card.getByRole("tab", { name: "R8" })).toHaveAttribute("aria-selected", "true");
+
+  const liveNow = page.getByRole("list", { name: "Tracks live now" });
+  await liveNow.getByRole("button", { name: /NYRA/ }).click();
+  await expect(page).toHaveURL(new RegExp(`live=${nyra}`));
+  await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(card.getByRole("tab", { name: "R8" })).toHaveCount(0);
+  await expect(card.getByRole("tab", { name: "R3" })).toBeVisible();
+  await expect(card.getByRole("link", { name: "Belmont Runner, horse profile" })).toBeVisible();
+
+  await liveNow.getByRole("button", { name: /Santa Anita/ }).click();
+  await expect(page).toHaveURL(new RegExp(`live=${santa}`));
+  await expect(card.getByRole("heading", { name: "Santa Anita", exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(card.getByRole("tab", { name: "R8" })).toBeVisible();
+  await expect(card.getByRole("link", { name: "Santa Anita Runner, horse profile" })).toBeVisible();
 });
 
 test("Today's card stays off when the live track has no meeting", async ({ page }) => {
