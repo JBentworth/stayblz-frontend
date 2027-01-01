@@ -40,6 +40,16 @@ export type WatchHorse = {
 
 export type WatchMember = { userId: string; name: string; role: string; joinedAt: string };
 
+export type WatchInvite = {
+  id: string;
+  email: string | null;
+  phone?: string | null;
+  userId: string | null;
+  name?: string;
+  inviteUrl?: string;
+  createdAt: string;
+};
+
 export type WatchGroup = {
   id: string;
   name: string;
@@ -47,6 +57,7 @@ export type WatchGroup = {
   role: string;
   inviteUrl: string | null;
   members: WatchMember[];
+  pendingInvites?: WatchInvite[];
   horses: WatchHorse[];
   salesNote: string;
 };
@@ -59,6 +70,10 @@ export type WatchComment = {
   createdAt: string;
 };
 
+export type WatchChat = { conversationId: string; title: string };
+
+export type InviteBody = { query?: string; userId?: string; email?: string; phone?: string };
+
 export const watchGroupsApi = {
   list: (signal?: AbortSignal) => api.get<{ groups: WatchGroupSummary[] }>("/api/watch-groups", { signal }),
   create: (name: string) => api.post<{ group: { id: string; name: string; inviteUrl: string } }>("/api/watch-groups", { name }),
@@ -66,7 +81,15 @@ export const watchGroupsApi = {
     api.get<{ group: WatchGroup }>(`/api/watch-groups/${encodeURIComponent(id)}?sort=${encodeURIComponent(sort)}`, { signal }),
   rename: (id: string, name: string) => api.patch<{ group: { id: string; name: string } }>(`/api/watch-groups/${encodeURIComponent(id)}`, { name }),
   remove: (id: string) => api.delete<{ ok: boolean }>(`/api/watch-groups/${encodeURIComponent(id)}`),
-  invite: (id: string, query: string) => api.post<{ invite: { inviteUrl: string; pendingSignup: boolean } }>(`/api/watch-groups/${encodeURIComponent(id)}/invite`, { query }),
+  invite: (id: string, body: InviteBody | string) =>
+    api.post<{ invite: { inviteUrl: string; pendingSignup: boolean; sent?: { email?: boolean; sms?: boolean } } }>(
+      `/api/watch-groups/${encodeURIComponent(id)}/invite`,
+      typeof body === "string" ? { query: body } : body,
+    ),
+  revokeInvite: (id: string, inviteId: string) =>
+    api.delete<{ ok: boolean }>(`/api/watch-groups/${encodeURIComponent(id)}/invites/${encodeURIComponent(inviteId)}`),
+  chat: (id: string, signal?: AbortSignal) =>
+    api.get<{ chat: WatchChat }>(`/api/watch-groups/${encodeURIComponent(id)}/chat`, { signal }),
   join: (token: string) => api.post<{ groupId: string; groupName: string }>(`/api/watch-groups/join/${encodeURIComponent(token)}`, {}),
   preview: (token: string, signal?: AbortSignal) =>
     api.get<{ valid: boolean; groupName?: string; invitedBy?: string }>(`/api/public/watch-groups/${encodeURIComponent(token)}`, { signal }),
@@ -85,4 +108,17 @@ export const watchGroupsApi = {
 export function money(value: number | null | undefined) {
   if (value == null) return "—";
   return `$${value.toLocaleString("en-US")}`;
+}
+
+export function formatUsdInput(raw: string) {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  return `$${Number(digits).toLocaleString("en-US")}`;
+}
+
+export function parseUsdInput(raw: string) {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return null;
+  const value = Number(digits);
+  return Number.isFinite(value) ? value : null;
 }
