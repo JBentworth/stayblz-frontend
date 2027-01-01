@@ -4,7 +4,7 @@ import { useFeatures } from "../features/flags";
 import { getWatchAlerts, saveWatchAlerts } from "./api";
 import type { WatchAlerts } from "./types";
 
-const EMPTY: WatchAlerts = { inApp: true, sms: false, email: false, call: false };
+const EMPTY: WatchAlerts = { inApp: true, sms: true, email: true, call: true };
 
 export default function WatchAlertsPanel({ barnId }: { barnId: string }) {
   const flags = useFeatures();
