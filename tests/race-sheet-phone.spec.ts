@@ -217,3 +217,58 @@ test("Race Detail sheet at 1280px still shows every runner by scrolling", async 
   await expectLastRunnerReachable(dialog);
   await expect(dialog.getByTestId("race-nav")).toBeVisible();
 });
+
+for (const vp of [
+  { width: 1024, height: 574 },
+  { width: 1440, height: 900 },
+]) {
+  test(`Race Detail modal at ${vp.width}x${vp.height} scrolls with the wheel to the last runner`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await mock(page);
+    const dialog = await openRaceFromUrl(page);
+    await expect(dialog.getByRole("row")).toHaveCount(RUNNERS.length + 1);
+
+    const tabs = dialog.getByRole("navigation", { name: "Race views" });
+    const tabBox = await tabs.boundingBox();
+    expect(tabBox?.height ?? 0).toBeGreaterThanOrEqual(32);
+    await expectTabsClearOfTable(dialog);
+
+    const locked = await page.evaluate(() => ({
+      body: getComputedStyle(document.body).overflow,
+      html: getComputedStyle(document.documentElement).overflow,
+    }));
+    expect(locked.body).toBe("hidden");
+    expect(locked.html).toBe("hidden");
+
+    const modalBox = await dialog.boundingBox();
+    expect(modalBox).toBeTruthy();
+    expect(modalBox!.y).toBeGreaterThanOrEqual(0);
+    expect(modalBox!.y + modalBox!.height).toBeLessThanOrEqual(vp.height + 1);
+
+    const tableFits = await dialog.locator(".sd-eq").evaluate((table) => table.scrollWidth <= table.clientWidth + 1);
+    expect(tableFits, "runner table fits the modal width").toBe(true);
+
+    const body = dialog.locator(".sd-modal-body");
+    await resetBody(dialog);
+    await dialog.locator(".sd-eq").hover();
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 900);
+        return body.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 2);
+      })
+      .toBe(true);
+
+    const last = dialog.getByRole("row", { name: /Sonoran Storm/ });
+    await expect(last).toBeVisible();
+    const lastBox = await last.boundingBox();
+    const sheetBox = await dialog.boundingBox();
+    expect(lastBox && sheetBox).toBeTruthy();
+    expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(vp.height + 1);
+    expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(vp.height + 1);
+    expect(lastBox!.y).toBeGreaterThanOrEqual(sheetBox!.y - 1);
+    expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1);
+
+    await expect(dialog.getByTestId("race-nav")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
+  });
+}
