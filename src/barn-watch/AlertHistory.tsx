@@ -4,9 +4,11 @@ import AlertActionButtons from "./AlertActionButtons";
 import AlertSnapshot from "./AlertSnapshot";
 import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
 import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
-import { formatBarnTime, severityLabel } from "./parse";
+import { formatBarnTime, severityLabel, watchEventsNewestFirst } from "./parse";
 import WatchSheet from "./WatchSheet";
 import type { BarnCamera, FalseAlarmReason, PauseMinutes, WatchEvent, WatchFeedback } from "./types";
+
+const HISTORY_PAGE_SIZE = 8;
 
 const FALSE_ALARM_REASONS: { id: Exclude<FalseAlarmReason, "">; label: string }[] = [
   { id: "chores", label: "Barn chores / turnout / walker" },
@@ -40,13 +42,19 @@ export default function AlertHistory({
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE);
 
   useEffect(() => {
     const controller = new AbortController();
+    setVisibleCount(HISTORY_PAGE_SIZE);
     void listWatchEvents(barnId, controller.signal)
       .then((rows) => {
         if (controller.signal.aborted) return;
-        setEvents(rows.filter((row) => !row.cameraId || row.cameraId === camera.id || row.cameraName === camera.name));
+        setEvents(
+          watchEventsNewestFirst(
+            rows.filter((row) => !row.cameraId || row.cameraId === camera.id || row.cameraName === camera.name),
+          ),
+        );
       })
       .catch((caught) => {
         if (!controller.signal.aborted) setError(caught instanceof ApiError ? caught.message : "Alert history could not be loaded.");
@@ -127,6 +135,7 @@ export default function AlertHistory({
   };
 
   const openAlerts = events.filter((row) => !row.acknowledged);
+  const visibleEvents = events.slice(0, visibleCount);
 
   return (
     <WatchSheet kicker="Barn Watch" title={`Alert history · ${camera.name}`} onClose={onClose} testId="barn-watch-history">
@@ -163,7 +172,7 @@ export default function AlertHistory({
       ) : null}
       {events.length === 0 ? <p className="bw-muted">No alerts for this camera yet.</p> : null}
       <ul className="bw-history">
-        {events.map((event) => {
+        {visibleEvents.map((event) => {
           const when = formatBarnTime(event.at || event.createdAt, event.timezone);
           const quiet = suppressedReasonLabel(event.suppressedReason);
           const grouped = rollupCopy(event);
@@ -229,6 +238,16 @@ export default function AlertHistory({
           );
         })}
       </ul>
+      {visibleCount < events.length ? (
+        <button
+          type="button"
+          className="bw-btn-quiet"
+          data-testid="barn-watch-history-more"
+          onClick={() => setVisibleCount((count) => count + HISTORY_PAGE_SIZE)}
+        >
+          Load more
+        </button>
+      ) : null}
     </WatchSheet>
   );
 }
