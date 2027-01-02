@@ -1727,8 +1727,8 @@ test("reconnecting badges stay inside 4-up tiles at 390px", async ({ page }) => 
     expect(tileBox && badgeBox).toBeTruthy();
     expect(badgeBox!.x).toBeGreaterThanOrEqual(tileBox!.x - 1);
     expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(tileBox!.x + tileBox!.width + 1);
-    const badgeFits = await tile.locator(".bw-badge").evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
-    expect(badgeFits).toBe(true);
+    const clipped = await tile.locator(".bw-badge").evaluate((node) => node.scrollWidth > node.clientWidth + 1);
+    expect(clipped).toBe(false);
   }
   await page.screenshot({ path: `${ART}/barn-watch-badges-4up-390.png` });
   await noHorizontalOverflow(page);
