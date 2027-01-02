@@ -8,9 +8,7 @@ test.describe("live Add Horse AI Fill", () => {
 
   test("Bundle Doe / Hennesey fills Hennessy and 4847210, then Discard stays clickable", async ({ page }) => {
     await signIn(page);
-    await page.goto("/account/horses?edit=new");
-    const dialog = page.getByRole("dialog", { name: "Add a horse" });
-    await expect(dialog).toBeVisible({ timeout: 45_000 });
+    const dialog = await openAddHorse(page);
     await expect(dialog.locator("#horse-field-name")).toBeVisible({ timeout: 45_000 });
 
     const header = dialog.getByRole("button", { name: /^AI Fill/ });
@@ -61,8 +59,68 @@ test.describe("live Add Horse AI Fill", () => {
 
 async function signIn(page: Page) {
   await page.goto("/login?returnTo=/account/horses");
-  await page.getByLabel("Email", { exact: true }).fill(email);
+  const emailField = page.getByLabel("Email", { exact: true });
+  await expect(emailField).toBeVisible({ timeout: 45_000 });
+  await emailField.fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/account\/horses/, { timeout: 45_000 });
+
+  const loginResponse = page.waitForResponse(
+    (response) => response.url().includes("/api/auth/login") && response.request().method() === "POST",
+    { timeout: 45_000 },
+  );
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  const response = await loginResponse;
+  expect(response.ok(), `Live login failed with HTTP ${response.status()}`).toBeTruthy();
+
+  await dismissPasskeySetup(page);
+  // `/login?returnTo=/account/horses` already matches /account/horses, so wait until login is gone.
+  await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 45_000 });
+  await expect
+    .poll(async () => (await page.request.get("/api/auth/me")).status(), { timeout: 45_000 })
+    .toBe(200);
+  await expect(page.getByRole("heading", { name: "My horses" })).toBeVisible({ timeout: 45_000 });
+  await dismissPrompts(page);
+}
+
+async function openAddHorse(page: Page) {
+  await page.goto("/account/horses?edit=new");
+  await expect(page.getByRole("heading", { name: "My horses" })).toBeVisible({ timeout: 45_000 });
+  await dismissPrompts(page);
+
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  try {
+    await expect(dialog).toBeVisible({ timeout: 20_000 });
+  } catch {
+    const add = page.getByRole("button", { name: "Add a horse" }).first();
+    await expect(add).toBeVisible({ timeout: 45_000 });
+    await add.click();
+    await expect(dialog).toBeVisible({ timeout: 45_000 });
+  }
+  return dialog;
+}
+
+async function dismissPasskeySetup(page: Page) {
+  const notNow = page.getByRole("button", { name: "Not now" });
+  try {
+    await notNow.waitFor({ state: "visible", timeout: 3_000 });
+    await notNow.click();
+  } catch {
+    /* Headless Chromium usually skips Face ID setup. */
+  }
+}
+
+async function dismissPrompts(page: Page) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const dismiss = page.getByRole("button", { name: "Dismiss" });
+    const hideUpdates = page.getByRole("button", { name: "Don't show these" });
+    let clicked = false;
+    if (await dismiss.first().isVisible().catch(() => false)) {
+      await dismiss.first().click();
+      clicked = true;
+    } else if (await hideUpdates.isVisible().catch(() => false)) {
+      await hideUpdates.click();
+      clicked = true;
+    }
+    if (!clicked) break;
+  }
 }
