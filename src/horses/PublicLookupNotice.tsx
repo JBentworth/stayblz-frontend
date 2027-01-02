@@ -20,6 +20,7 @@ const COVERED: Record<string, ProfileKey[]> = {
   owner: ["owner"],
   ownerName: ["owner"],
   location: ["location"],
+  registrationNumber: ["registrationNumber"],
   description: [],
 };
 

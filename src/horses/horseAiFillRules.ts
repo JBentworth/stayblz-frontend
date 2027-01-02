@@ -177,7 +177,10 @@ function readProfile(body: Record<string, unknown> | null): HorseAiFillProfile {
     inFoalTo: text(body.inFoalTo ?? body.in_foal_to, 80),
     coverDate: text(body.coverDate ?? body.cover_date, 10),
     description: bioText(body.description ?? body.about ?? body.bio, 4000),
-    registrationNumber: text(body.registrationNumber ?? body.registration_number ?? body.registration, 40),
+    registrationNumber: text(
+      body.registrationNumber ?? body.registration_number ?? body.registration ?? body.aqhaNumber ?? body.aqha_number,
+      40,
+    ),
   };
 }
 
@@ -216,7 +219,25 @@ export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   const nested = profileSource(root);
   const profile = readProfile(nested ?? (root.matched === false ? null : root));
   if (!profile.registrationNumber) {
-    profile.registrationNumber = text(root.registrationNumber ?? root.registration_number ?? root.registration, 40);
+    const fields = record(root.profileFields) ?? record(root.profile_fields) ?? record(root.identity);
+    profile.registrationNumber = text(
+      root.registrationNumber ??
+        root.registration_number ??
+        root.registration ??
+        fields?.registrationNumber ??
+        fields?.registration_number ??
+        fields?.registration,
+      40,
+    );
+  }
+  if (!profile.registrationNumber) {
+    for (const item of Array.isArray(root.facts) ? root.facts : []) {
+      const row = record(item);
+      const label = text(row?.label ?? row?.field ?? row?.key, 80)?.toLowerCase() ?? "";
+      if (!/registration/.test(label)) continue;
+      profile.registrationNumber = text(row?.value ?? row?.suggested ?? row?.text, 40);
+      if (profile.registrationNumber) break;
+    }
   }
   const matched = root.matched === false ? false : root.matched === true || profileHasFacts(profile);
   const note = text(root.note, 400);
