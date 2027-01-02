@@ -31,6 +31,7 @@ import {
 } from "../components/tv/youtube";
 import { replayCardTitle } from "../components/tv/replayTitle";
 import SearchMiss from "../components/community/SearchMiss";
+import PastRaceSearch from "../races/PastRaceSearch";
 import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
@@ -738,7 +739,7 @@ export default function StayblzTV() {
             type="search"
             value={horse}
             maxLength={60}
-            placeholder={narrowSearch ? "Find a horse" : "Find a horse, track or sale"}
+            placeholder={narrowSearch ? "Find a horse" : "Find a horse, track or race"}
             aria-label="Search for a horse in live races and replays"
             onChange={(e) => {
               const next = e.target.value;
@@ -1031,6 +1032,7 @@ export default function StayblzTV() {
           {finder.length === 0 && !broadcastsLoading && ytMatches.length === 0 && (
             <SearchMiss key={urlHorse} query={urlHorse} onHint={runHorseSearch} />
           )}
+          <PastRaceSearch query={urlHorse} />
           {finder.length > 0 && (
             <ul className="tvg-finder-list">
               {finder.map((h) => {

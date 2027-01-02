@@ -13,6 +13,7 @@ import { examplePublicPost, EXAMPLE_POST_ID, shareExamplesOn } from "../share/ex
 import { attributionSearch, POST_ID } from "../share/links";
 import { parsePublicPost, type PublicPost } from "../share/ogDocument";
 import { PublicPostCard } from "../share/PublicPostCard";
+import HorsePastRaces from "../races/HorsePastRaces";
 import "./landing.css";
 import "./faq.css";
 import "./public-post.css";
@@ -103,12 +104,14 @@ export default function PublicPost() {
         <div className="cm">
           <Link className="pp-feed-link" to="/community">Back to Feeds</Link>
           <PostCard post={memberPost} />
+          {memberPost.horse?.name ? <HorsePastRaces horseId={memberPost.horse.id} name={memberPost.horse.name} breed={memberPost.horse.breed} /> : null}
         </div>
       )}
       {phase === "ready" && (!user || !memberPost) && post && (
         <div className="cm">
           {user && <Link className="pp-feed-link" to="/community">Back to Feeds</Link>}
           <PublicPostCard post={post} linked={!!user} />
+          {post.horse?.name ? <HorsePastRaces horseId={post.horse.id} name={post.horse.name} breed={post.horse.breed} /> : null}
         </div>
       )}
       {!user && phase !== "loading" && (

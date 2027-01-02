@@ -15,6 +15,7 @@ import SaleCatalogSection from "../../components/auction/SaleCatalogSection";
 import { useFeatureGate } from "../../features/flags";
 import { viewFromRacingHorse } from "../../components/horses/communityHorseModel";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import HorsePastRaces from "../../races/HorsePastRaces";
 const CommunityHorseProfile = lazy(() => import("../../components/horses/CommunityHorseProfile"));
 
 export function StatTiles({ stats }: { stats: Stats }) {
@@ -225,6 +226,7 @@ export function HorsePage() {
               </div>
             </dl>
           </section>
+          <HorsePastRaces horseId={horse.id} name={horse.name} breed={horse.breed} />
           <section className="rc-profile-main" aria-label="Record">
             <h2 className="rc-section-title">Record on Stayblz</h2>
             {data.stats && <StatTiles stats={data.stats} />}

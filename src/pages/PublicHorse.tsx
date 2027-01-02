@@ -27,6 +27,7 @@ import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { resolvePedigreeHrefs } from "../share/pedigreeLinks";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
+import HorsePastRaces from "../races/HorsePastRaces";
 import { careerRaceCount, careerSourceLabel, careerStartCount, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, startsLogNote, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
 import type { HorseCardFacts } from "../share/horseCardFacts";
@@ -427,6 +428,7 @@ export default function PublicHorse() {
             historyPage={historyPage}
             stayblzScore={stayblzScore}
           />
+          {horse.name ? <HorsePastRaces horseId={id} name={horse.name} code={horse.code} breed={horse.breed} /> : null}
           {showHistory ? (
             <HorseProfileFacts
               history={history}

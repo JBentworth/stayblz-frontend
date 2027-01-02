@@ -33,6 +33,16 @@ import {
 } from "../auction/saleCatalog";
 import SearchMiss from "./SearchMiss";
 import { Avatar, Icon } from "./ui";
+import {
+  canOpenRaceWatch,
+  fetchPastRaceSearch,
+  finishLabel,
+  profileHref,
+  raceWatchHref,
+  type PastRaceSearchHorse,
+  type PastRaceSearchResult,
+} from "../../races/raceVideoApi";
+import { fmtDay } from "../../appTime";
 
 export type Suggestion =
   | { kind: "person"; id: string; to: string; label: string }
@@ -44,17 +54,19 @@ export type Suggestion =
   | { kind: "entry-horse"; id: string; to: string; label: string }
   | { kind: "all-results"; id: string; to: string; label: string }
   | { kind: "catalog"; id: string; to: string; label: string }
+  | { kind: "past-race-horse"; id: string; to: string; label: string }
+  | { kind: "past-race"; id: string; to: string; label: string }
   | { kind: "all-members"; id: string; to: string; label: string }
   | { kind: "records"; id: string; to: string; label: string };
 
 /** Opening one of these finds that exact horse or person (the rest are "see all" links). */
-export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse", "entry-horse", "catalog"];
+export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse", "entry-horse", "catalog", "past-race-horse", "past-race"];
 
 /**
  * Members and their horses, plus everywhere else a horse is found: your Virtual Stayblz list, US & Canada race data
  * (last 30 days), older US & Canada horses (race history and FormFav profiles) and the earlier published racing records.
  */
-export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[]; catalog: CatalogSearchHit[]; entries: EntryHit[] };
+export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[]; catalog: CatalogSearchHit[]; entries: EntryHit[]; pastHorses: PastRaceSearchHorse[]; pastRaces: PastRaceSearchResult[] };
 
 const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
 
@@ -100,9 +112,9 @@ export function useQuickSearch(query: string, enabled: boolean) {
     setCatalogStatus(catalogOn ? "pending" : "");
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
-      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [], entries: [] };
+      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [], entries: [], pastHorses: [], pastRaces: [] };
       const withRaces = text.length >= 3;
-      const parts = (withRaces ? 5 : 3) + (catalogOn ? 1 : 0) + (entriesOn ? 1 : 0);
+      const parts = (withRaces ? 5 : 3) + (catalogOn ? 1 : 0) + (entriesOn ? 1 : 0) + 1;
       let settled = 0;
       let answered = 0;
       const finish = (patch?: Partial<QuickResults>) => {
@@ -154,6 +166,10 @@ export function useQuickSearch(query: string, enabled: boolean) {
         })();
       }
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
+      fetchPastRaceSearch(text, c.signal, { limit: 6 }).then(
+        (page) => finish({ pastHorses: page?.horses ?? [], pastRaces: page?.results ?? [] }),
+        () => finish({ pastHorses: [], pastRaces: [] }),
+      );
       searchPublishedHorses(text, c.signal).then(
         (r) => finish({ published: r }),
         (error) => {
@@ -213,6 +229,15 @@ export function useQuickSearch(query: string, enabled: boolean) {
     for (const h of older) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });
     for (const h of published) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
     for (const h of entries) items.push({ kind: "entry-horse", id: h.id, to: h.to, label: h.name });
+    for (const h of results?.pastHorses ?? []) {
+      const to = profileHref(h.profilePath, h.name, h.code);
+      if (to) items.push({ kind: "past-race-horse", id: h.horseKey || h.name, to, label: h.name });
+    }
+    for (const row of results?.pastRaces ?? []) {
+      if (!canOpenRaceWatch(row)) continue;
+      const to = raceWatchHref(row.raceId, row);
+      if (to) items.push({ kind: "past-race", id: `${row.raceId}|${row.horseKey}`, to, label: `${row.horseName} · ${row.track}` });
+    }
     if (entriesOn && entries.length > 0) {
       items.push({ kind: "all-results", id: "all-results", to: raceSearchPath(text), label: "See all race entries" });
     }
@@ -293,7 +318,9 @@ export function SearchSuggestions({
   const published = entriesOn ? hideRowsCoveredByEntries(results?.published ?? [], entries) : (results?.published ?? []);
   const horseHits = horses.length + virtual.length + raceHorses.length + older.length + published.length + entries.length;
   const catalog = catalogOn ? (results?.catalog ?? []).slice(0, 3) : [];
-  const total = people.length + horseHits + catalog.length;
+  const pastHorses = results?.pastHorses ?? [];
+  const pastRaces = results?.pastRaces ?? [];
+  const total = people.length + horseHits + catalog.length + pastHorses.length + pastRaces.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
   const empty = !loading && !failed && !entriesPending && !entriesFailed && !catalogFailed && !publishedFailed && results && !total;
   const row = (index: number) => ({
@@ -469,6 +496,51 @@ export function SearchSuggestions({
                   )}
                 </span>
                 <span className="gx-catalog-reason">{catalogReasonLabel(hit.matchReason)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {pastHorses.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="Horses with past races">
+          <div className="gx-suggest-head"><Icon.Horse /> Past race horses</div>
+          {pastHorses.map((h) => {
+            const i = indexOf("past-race-horse", h.horseKey || h.name);
+            return (
+              <div key={h.horseKey || h.name} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Horse /></span>
+                <span className="gx-suggest-text">
+                  <strong><Highlight text={h.name} query={text} /></strong>
+                  <small>
+                    {[h.starts != null ? `${h.starts} ${h.starts === 1 ? "start" : "starts"}` : "", h.lastDate ? `Last raced ${fmtDay(h.lastDate)}` : ""]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {pastRaces.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="Past races">
+          <div className="gx-suggest-head"><Icon.Flag /> Past races</div>
+          {pastRaces.map((race) => {
+            const i = indexOf("past-race", `${race.raceId}|${race.horseKey}`);
+            return (
+              <div key={`${race.raceId}|${race.horseKey}`} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Flag /></span>
+                <span className="gx-suggest-text">
+                  <strong><Highlight text={race.horseName} query={text} /></strong>
+                  <small>
+                    {[race.track, race.date ? fmtDay(race.date) : "", race.raceNumber != null ? `Race ${race.raceNumber}` : "", finishLabel(race.finish, race.fieldSize)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </span>
+                {race.video ? <span className="gx-suggest-meta">Video</span> : null}
               </div>
             );
           })}
