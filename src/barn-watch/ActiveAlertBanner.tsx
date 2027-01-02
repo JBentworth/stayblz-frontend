@@ -9,6 +9,7 @@ import { ackWatchEvent, clearWatchAlerts, listWatchEvents, sendAlertAction } fro
 import {
   actionFeedback,
   alertControlErrorMessage,
+  alertNoteErrorAlias,
   falseAlarmToast,
   isCriticalAlert,
   alertGroupLabel,
@@ -131,7 +132,7 @@ export default function ActiveAlertBanner({
       }
       if (action === "cleaning" && rows[0]?.cameraId) onCameraPause?.(rows[0].cameraId, last?.pausedUntil ?? null, last?.pausedBy ?? null);
     } catch (caught) {
-      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message, alertNoteErrorAlias(caught.details)) : "The alert could not be updated.");
     } finally {
       setBusy("");
     }
@@ -182,7 +183,7 @@ export default function ActiveAlertBanner({
                 setNoteFor(null);
                 setFeedback("Note saved");
               } catch (caught) {
-                setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The note could not be saved.");
+                setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message, alertNoteErrorAlias(caught.details)) : "The note could not be saved.");
               } finally {
                 setBusy("");
               }

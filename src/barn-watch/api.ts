@@ -230,6 +230,10 @@ export function alertActionFrom(body: unknown): AlertActionResult | null {
     reason: textField(bag.reason) || null,
     note: textField(bag.note) || null,
     feedbackReason: textField(bag.feedbackReason) || textField(bag.reason) || null,
+    feedbackNote: textField(bag.feedbackNote) || textField(bag.note) || null,
+    feedbackAction: textField(bag.feedbackAction) || null,
+    feedbackBy: textField(bag.feedbackBy) || null,
+    feedbackAt: textField(bag.feedbackAt) || null,
   };
 }
 
@@ -307,7 +311,7 @@ export async function sendAlertAction(
   falseAlarm?: { reason: string; note?: string },
   note?: string,
 ): Promise<AlertActionResult> {
-  const trimmed = (note ?? falseAlarm?.note ?? "").trim().slice(0, 500);
+  const trimmed = (note ?? falseAlarm?.note ?? "").trim();
   const body = await api.post<unknown>(
     `/api/barn-watch/${encodeURIComponent(barnId)}/alerts/${encodeURIComponent(eventId)}/action`,
     action === "cleaning"

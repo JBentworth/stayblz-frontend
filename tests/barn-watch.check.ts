@@ -453,7 +453,22 @@ test("alert control client matches backend #628 paths, bodies, and 400 codes", a
   assert.equal(historyFeedbackCopy({ feedback: "false_alarm", feedbackReason: "horse_standing" }), "Marked false: horse standing");
   assert.equal(trimFeedbackNote("  hi  "), "hi");
   assert.equal(trimFeedbackNote("   "), "");
-  assert.equal(trimFeedbackNote("x".repeat(520)).length, 500);
+  assert.equal(alertControlErrorMessage("barn_watch_alert_note_invalid", "x"), "Keep the note to 500 characters.");
+  assert.equal(alertControlErrorMessage("barn_watch_false_alarm_note_invalid", "x"), "Keep the note to 500 characters.");
+  assert.equal(alertControlErrorMessage("other", "x", "barn_watch_false_alarm_note_invalid"), "Keep the note to 500 characters.");
+  const actionSaved = alertActionFrom({
+    eventId: "e1",
+    action: "real",
+    acknowledged: true,
+    note: "stall check",
+    feedbackNote: "stall check",
+    feedbackAction: "real",
+    feedbackBy: "11111111-1111-4111-8111-111111111111",
+    feedbackAt: "2027-01-02T00:00:00.000Z",
+  });
+  assert.equal(actionSaved?.feedbackNote, "stall check");
+  assert.equal(actionSaved?.feedbackBy, "11111111-1111-4111-8111-111111111111");
+  assert.equal(watchEventsFrom([{ id: "e12", type: "restless", actionBy: "user-1", actionAt: "2027-01-01T20:10:00.000Z" }])[0]?.feedbackBy, "");
 });
 
 test("alert control UI hides new buttons on a 404 and keeps I've got it", async () => {

@@ -366,10 +366,17 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           event.feedback = "false_alarm";
           event.feedbackReason = body.reason ?? "";
         }
-        const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+        const note = typeof body.note === "string" ? body.note.trim() : "";
+        if (note.length > 500) {
+          return json({
+            error: "Note must be 500 characters or fewer.",
+            code: "barn_watch_alert_note_invalid",
+            ...(action === "false_alarm" ? { alias: "barn_watch_false_alarm_note_invalid" } : {}),
+          }, 400);
+        }
         if (note) event.feedbackNote = note;
         event.feedbackAction = action;
-        event.feedbackBy = member.displayName;
+        event.feedbackBy = member.id;
         event.feedbackAt = new Date().toISOString();
         event.actionBy = member.displayName;
         event.actionAt = event.feedbackAt;
@@ -393,6 +400,8 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           feedbackReason: action === "false_alarm" ? body.reason ?? null : null,
           feedbackNote: note || null,
           feedbackAction: action,
+          feedbackBy: member.id,
+          feedbackAt: event.feedbackAt,
         });
       }
       if (path === `/api/barn-watch/${stable}/alerts/clear-all` && route.request().method() === "POST") {
@@ -2147,6 +2156,7 @@ test("optional alert notes stay one tap and show in history at 390px", async ({ 
   const stall2History = page.locator(".bw-tile").filter({ hasText: "Stall 2" }).getByRole("button", { name: "History" });
   await stall2History.click();
   await expect(page.getByText('Marked real — "stood up after the camera ping"')).toBeVisible();
+  await expect(page.getByTestId("barn-watch-history").getByText("Ada Owner")).toBeVisible();
   await page.screenshot({ path: `${ART}/barn-watch-note-history-390.png` });
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("switch", { name: "Dark mode" }).click();
@@ -2238,6 +2248,41 @@ test("false alarm note, cleaning note, and normal note work at 390px", async ({ 
   await noHorizontalOverflow(page);
 });
 
+test("a note over 500 characters shows the backend note error at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, {
+    alertControls: true,
+    camerasBody: controlCameras(),
+    alertEvents: [{
+      id: restlessId,
+      cameraId,
+      cameraName: "Stall 1",
+      type: "restless",
+      severity: "warning",
+      createdAt: "2027-01-01T20:05:00.000Z",
+    }],
+  });
+  await page.route("**/api/barn-watch/**/action", async (route) => {
+    const body = route.request().postDataJSON() as { action?: string };
+    return route.fulfill({
+      status: 400,
+      json: {
+        error: "Note must be 500 characters or fewer.",
+        code: "barn_watch_alert_note_invalid",
+        ...(body.action === "false_alarm" ? { alias: "barn_watch_false_alarm_note_invalid" } : {}),
+      },
+    });
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await page.getByRole("button", { name: "It's real for Stall 1" }).click();
+  await expect(page.getByText("Keep the note to 500 characters.")).toBeVisible();
+  await page.getByRole("button", { name: "False alarm for Stall 1" }).click();
+  await page.getByRole("button", { name: "Horse is standing" }).click();
+  await expect(page.getByText("Keep the note to 500 characters.")).toBeVisible();
+});
+
 test("history still shows a false alarm when note fields are missing at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockBarnWatch(page, {
@@ -2264,4 +2309,6 @@ test("history still shows a false alarm when note fields are missing at 390px", 
   await page.locator(".bw-tile").filter({ hasText: "Stall 2" }).getByRole("button", { name: "History" }).click();
   await expect(page.getByText("Marked false: horse standing")).toBeVisible();
   await expect(page.getByText("—")).toHaveCount(0);
-  await noHorizontalOverflow(page);});
+  await noHorizontalOverflow(page);
+});
+

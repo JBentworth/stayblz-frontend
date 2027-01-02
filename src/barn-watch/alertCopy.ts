@@ -87,12 +87,23 @@ export function isCriticalAlert(event: { type?: string; severity?: string | null
   return severity === "critical" || severity === "high";
 }
 
-export function alertControlErrorMessage(code: string | undefined, fallback: string): string {
+export function alertControlErrorMessage(code: string | undefined, fallback: string, alias?: string): string {
   if (code === "barn_watch_pause_invalid") return "Pause minutes must be 15, 30, or 60.";
   if (code === "barn_watch_alert_action_invalid") return "Choose cleaning, normal, or real.";
   if (code === "barn_watch_false_alarm_reason_invalid") return "Choose why this alarm was false.";
-  if (code === "barn_watch_false_alarm_note_invalid") return "Keep the note to 200 characters.";
+  if (
+    code === "barn_watch_alert_note_invalid" ||
+    code === "barn_watch_false_alarm_note_invalid" ||
+    alias === "barn_watch_false_alarm_note_invalid" ||
+    alias === "barn_watch_alert_note_invalid"
+  ) {
+    return "Keep the note to 500 characters.";
+  }
   return fallback;
+}
+
+export function alertNoteErrorAlias(details: Record<string, unknown> | undefined): string | undefined {
+  return typeof details?.alias === "string" ? details.alias : undefined;
 }
 
 export const FALSE_ALARM_CHOICES = [
@@ -117,9 +128,9 @@ export function falseAlarmReasonLabel(reason: string): string {
 
 export const FEEDBACK_NOTE_MAX = 500;
 
-/** Trim a feedback note and drop anything past 500 characters. Empty notes are not sent. */
+/** Trim a feedback note. Empty notes are not sent. The field itself stops at 500 characters. */
 export function trimFeedbackNote(value: string): string {
-  return value.trim().slice(0, FEEDBACK_NOTE_MAX);
+  return value.trim();
 }
 
 export function markedFalseCopy(reason: string, note = ""): string {

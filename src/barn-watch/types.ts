@@ -128,6 +128,10 @@ export type AlertActionResult = {
   reason: string | null;
   note: string | null;
   feedbackReason: string | null;
+  feedbackNote: string | null;
+  feedbackAction: string | null;
+  feedbackBy: string | null;
+  feedbackAt: string | null;
 };
 
 export type ClearAllResult = {

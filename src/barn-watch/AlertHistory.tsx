@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../api";
+import { useAuth } from "../auth";
 import AlertActionButtons from "./AlertActionButtons";
 import AlertSnapshot from "./AlertSnapshot";
 import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
-import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, falseAlarmToast, historyFeedbackCopy, isCriticalAlert, rollupCopy, suppressedReasonLabel } from "./alertCopy";
+import { actionFeedback, alertControlErrorMessage, alertNoteErrorAlias, clearAllCopy, eventHeading, falseAlarmToast, historyFeedbackCopy, isCriticalAlert, rollupCopy, suppressedReasonLabel } from "./alertCopy";
 import FeedbackNoteSheet from "./FeedbackNoteSheet";
 import { formatBarnTime, severityLabel } from "./parse";
 import WatchSheet from "./WatchSheet";
 import type { BarnCamera, FalseAlarmReason, PauseMinutes, WatchEvent, WatchFeedback } from "./types";
+import type { User } from "../types";
+
+function feedbackWho(value: string, user: User | null): string {
+  if (!value) return "";
+  if (user && (value === user.id || value === user.displayName)) return user.displayName;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return "";
+  return value;
+}
 
 const FALSE_ALARM_REASONS: { id: Exclude<FalseAlarmReason, "">; label: string }[] = [
   { id: "chores", label: "Barn chores / turnout / walker" },
@@ -34,6 +43,7 @@ export default function AlertHistory({
   onClose: () => void;
   onCameraPause?: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
 }) {
+  const { user } = useAuth();
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const [learned, setLearned] = useState("");
   const [reasonFor, setReasonFor] = useState("");
@@ -103,8 +113,10 @@ export default function AlertHistory({
                 actionAt: saved.actionAt,
                 feedback: action === "false_alarm" ? "false_alarm" : row.feedback,
                 feedbackReason: (saved.feedbackReason || falseAlarm?.reason || row.feedbackReason) as WatchEvent["feedbackReason"],
-                feedbackNote: savedNote || row.feedbackNote,
-                feedbackAction: action,
+                feedbackNote: saved.feedbackNote || savedNote || row.feedbackNote,
+                feedbackAction: (saved.feedbackAction || action) as WatchEvent["feedbackAction"],
+                feedbackBy: saved.feedbackBy || row.feedbackBy,
+                feedbackAt: saved.feedbackAt || row.feedbackAt,
               }
             : row,
         ),
@@ -118,7 +130,7 @@ export default function AlertHistory({
       if (action === "cleaning") onCameraPause?.(camera.id, saved.pausedUntil, saved.pausedBy);
       return true;
     } catch (caught) {
-      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message, alertNoteErrorAlias(caught.details)) : "The alert could not be updated.");
       return false;
     } finally {
       setBusy("");
@@ -237,8 +249,8 @@ export default function AlertHistory({
                 {historyFeedbackCopy(event) ? (
                   <span className="bw-muted">
                     {historyFeedbackCopy(event)}
-                    {event.feedbackBy || event.feedbackAt
-                      ? ` · ${[event.feedbackBy, event.feedbackAt ? formatBarnTime(event.feedbackAt, event.timezone) : ""].filter(Boolean).join(" · ")}`
+                    {feedbackWho(event.feedbackBy, user) || event.feedbackAt
+                      ? ` · ${[feedbackWho(event.feedbackBy, user), event.feedbackAt ? formatBarnTime(event.feedbackAt, event.timezone) : ""].filter(Boolean).join(" · ")}`
                       : ""}
                   </span>
                 ) : null}
