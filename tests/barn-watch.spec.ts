@@ -1529,11 +1529,15 @@ test("barn watch mobile polish keeps controls readable at 390px", async ({ page 
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible();
+    await expect.poll(async () => page.locator(".gx-shell").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(238, 242, 249)");
+    await page.evaluate(() => window.scrollTo(0, 0));
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${ART}/barn-watch-mobile-${width}-light.png`, fullPage: true });
     await page.getByRole("switch", { name: "Dark mode" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator(".gx-shell")).toHaveAttribute("data-theme", "dark");
+    await expect.poll(async () => page.locator(".gx-shell").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(8, 23, 15)");
+    await page.evaluate(() => window.scrollTo(0, 0));
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${ART}/barn-watch-mobile-${width}-dark.png`, fullPage: true });
     await page.getByRole("switch", { name: "Dark mode" }).click();
