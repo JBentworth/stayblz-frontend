@@ -55,6 +55,7 @@ export default function HorseAiFill({
   onForm,
   onMatched,
   onTransient,
+  onStart,
 }: {
   form: HorseInput;
   locks: HorseAiFillLocks;
@@ -62,6 +63,7 @@ export default function HorseAiFill({
   onForm: (next: HorseInput) => void;
   onMatched?: () => void;
   onTransient?: () => void;
+  onStart?: () => void;
 }) {
   const flags = useFeatures();
   const location = useLocation();
@@ -171,6 +173,7 @@ export default function HorseAiFill({
     setNotice("");
     setSireNote("");
     setCompact(false);
+    onStart?.();
     const payload = {
       name: current.name.trim(),
       sire: current.sire.trim(),

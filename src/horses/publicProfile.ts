@@ -20,6 +20,7 @@ export const PROFILE_KEYS = [
   "careerEarnings",
   "peakSpeedFigure",
   "location",
+  "registrationNumber",
 ] as const;
 
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
@@ -110,6 +111,10 @@ const KEY_ALIASES: Record<string, ProfileKey> = {
   speedfigure: "peakSpeedFigure",
   peakspeed: "peakSpeedFigure",
   location: "location",
+  registrationnumber: "registrationNumber",
+  registration: "registrationNumber",
+  registrationno: "registrationNumber",
+  regnumber: "registrationNumber",
 };
 
 export const PROFILE_LABEL: Record<ProfileKey, string> = {
@@ -130,6 +135,7 @@ export const PROFILE_LABEL: Record<ProfileKey, string> = {
   careerEarnings: "Career earnings",
   peakSpeedFigure: "Peak speed figure",
   location: "Location",
+  registrationNumber: "Registration Number",
 };
 
 const EMPTY: PublicProfile = {
@@ -264,11 +270,12 @@ export function parsePublicProfile(body: unknown): PublicProfile {
     sources: [],
   };
 
-  const bags = [record(root.profileFields), record(root.profile_fields), record(root.profile)];
+  const bags = [record(root.profileFields), record(root.profile_fields), record(root.profile), record(root.identity)];
   for (const bag of bags) {
     if (!bag) continue;
     for (const [key, value] of Object.entries(bag)) putField(profile, keyOf(key), value);
   }
+  putField(profile, "registrationNumber", root.registrationNumber ?? root.registration_number ?? root.registration);
 
   const suggestionRows = collectList(root, ["suggestions", "facts", "fields", "publicFacts"]);
   for (const item of suggestionRows) {

@@ -161,7 +161,7 @@ export default function ActiveAlertBanner({
               aria-label="Clear all non-serious alerts"
               onClick={() => void clearAll()}
             >
-              {busy === "clear-all" ? "Clearing…" : "Clear all"}
+              {busy === "clear-all" ? "Clearing…" : "Clear"}
             </button>
           ) : null}
         </div>

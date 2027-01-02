@@ -151,14 +151,29 @@ export function playbackBadge(
 export function badgeClass(label: string): string {
   if (label === "LIVE") return "is-live";
   if (label === "TEST FEED") return "is-test";
-  if (label === "Offline" || label === "Feed interrupted") return "is-offline";
-  if (label === "Tap to view") return "is-idle";
+  if (label === "Offline" || label === "Feed interrupted" || label === "Interrupted") return "is-offline";
+  if (label === "Tap to view" || label === "Thumbnail") return "is-idle";
   return "is-reconnect";
 }
 
-/** Off-screen tiles that have not started are idle, not a reconnect failure. */
-export function tileIdleLabel(input: { offscreen: boolean; waitingToPlay: boolean }): string | null {
-  if (input.offscreen) return "Tap to view";
-  if (input.waitingToPlay) return "Tap to view";
+/** Off-screen, thumbnail, or not-yet-started tiles are idle, not a reconnect failure. */
+export function tileIdleLabel(input: {
+  offscreen: boolean;
+  waitingToPlay: boolean;
+  thumbnails?: boolean;
+  snapshotShowing?: boolean;
+}): string | null {
+  if (input.offscreen || input.waitingToPlay) return "Tap to view";
+  if (input.thumbnails) return input.snapshotShowing ? "Thumbnail" : "Tap to view";
   return null;
+}
+
+/** Tile badge follows the player. Short stalls stay LIVE. Idle tiles say Tap to view. */
+export function tileStatusBadge(
+  camera: Pick<BarnCamera, "status" | "isTest">,
+  input: { stream: boolean; health: PlaybackHealth; idleLabel: string | null },
+): string {
+  if (input.stream) return playbackBadge(camera, input.health);
+  if (input.idleLabel) return input.idleLabel;
+  return cameraBadge(camera) === "LIVE" ? "Tap to view" : cameraBadge(camera);
 }
