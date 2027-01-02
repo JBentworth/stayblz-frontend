@@ -1,3 +1,4 @@
+import { ApiError } from "../api";
 import { reconnectDelayMs, tokenRefreshDelayMs, tokenStillValid } from "./playback";
 import { fetchCameraTokenGated, tokenGateCooldownRemainingMs } from "./tokenGate";
 import type { CameraToken } from "./types";
@@ -26,8 +27,13 @@ export async function runScheduledTokenRefresh(input: {
     }
     const now = input.now ?? Date.now();
     if (tokenStillValid(input.expiresAt, now)) {
+      const retryAfterMs =
+        error instanceof ApiError && error.status === 429 && error.retryAfterSeconds > 0
+          ? Math.ceil(error.retryAfterSeconds * 1000)
+          : 0;
       const delayMs = Math.max(
         tokenGateCooldownRemainingMs(now, input.barnId, input.cameraId),
+        retryAfterMs,
         reconnectDelayMs(1, input.random ?? Math.random),
       );
       return { action: "retry", delayMs };

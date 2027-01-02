@@ -460,6 +460,7 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
 
 test("a slow briefing keeps a waiting state, then Try again after a timeout sends one more request", async ({ page }) => {
   let posts = 0;
+  const kinds: string[] = [];
   let release: (() => void) | null = null;
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -505,6 +506,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
     if (path === "/api/ai/race-briefing" && method === "POST") {
       posts += 1;
       const body = (route.request().postDataJSON() ?? {}) as { factsOnly?: boolean };
+      kinds.push(body.factsOnly === true ? "factsOnly" : "full");
       if (posts === 1) {
         await new Promise<void>((resolve) => {
           release = resolve;
@@ -513,9 +515,6 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
       }
       if (body.factsOnly === true) {
         return route.fulfill({ json: { ...structuredBrief, factsOnly: true, summary: "Stored Los Alamitos facts." } });
-      }
-      if (posts === 2) {
-        return route.fulfill({ status: 504, json: { error: "Stayblz is taking too long to answer. Please try again in a moment." } });
       }
       return route.fulfill({ json: structuredBrief });
     }
@@ -531,6 +530,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await dialog.getByRole("button", { name: "Retry" }).click();
   await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
   expect(posts).toBe(3);
+  expect(kinds).toEqual(["full", "factsOnly", "full"]);
 });
 
 test("the briefing heading stays put when the full briefing replaces the stored facts", async ({ page }) => {

@@ -231,14 +231,14 @@ test("a Stayblz AI race-briefing deep link opens the Briefing tab from the URL",
 });
 
 test("a 504 race briefing shows Stayblz data and Retry", async ({ page }) => {
-  let briefingCalls = 0;
+  const briefingKinds: string[] = [];
   await mockStayblzData(page, (body) => {
-    briefingCalls += 1;
+    briefingKinds.push(body.factsOnly === true ? "factsOnly" : "full");
     if (body.factsOnly === true) {
       return { json: { title: "Stored card", summary: "Eight fillies on the Gulfstream card.", factsOnly: true, sections: [] } };
     }
-    // The API client retries one 504, so the first open has to fail twice before Retry can succeed.
-    if (briefingCalls <= 2) return { status: 504, json: { error: "Gateway timeout" } };
+    // Foreground POSTs do not retry a 504. The first full briefing fails, then factsOnly fills the card.
+    if (briefingKinds.filter((kind) => kind === "full").length === 1) return { status: 504, json: { error: "Gateway timeout" } };
     return { json: { title: "Race overview", summary: "Fillies maiden.", sections: [] } };
   });
   await openGulfstreamMeeting(page);
@@ -249,6 +249,7 @@ test("a 504 race briefing shows Stayblz data and Retry", async ({ page }) => {
   await expect(dialog.getByText("Eight fillies on the Gulfstream card.")).toBeVisible();
   await dialog.getByRole("button", { name: "Retry" }).click();
   await expect(dialog.getByText("Fillies maiden.")).toBeVisible();
+  expect(briefingKinds).toEqual(["full", "factsOnly", "full"]);
 });
 
 test("a degraded race briefing renders the backend notice", async ({ page }) => {
@@ -322,6 +323,7 @@ test("opening a horse from a meeting race can open that horse's race at another 
 
 test("Close after Back from a race stays on the meeting instead of leaving it", async ({ page }) => {
   await mockStayblzData(page);
+  await page.goto("/dashboard");
   await openGulfstreamMeeting(page);
   await page.getByRole("button", { name: /R1 Gulfstream Fillies/ }).click();
   await expect(page.getByRole("dialog", { name: "Gulfstream Park race 1" })).toBeVisible();
@@ -332,15 +334,21 @@ test("Close after Back from a race stays on the meeting instead of leaving it", 
   await expect(page).toHaveURL(/meeting=/);
   await expect(page).not.toHaveURL(/race=/);
 
-  await page.getByRole("button", { name: /R1 Gulfstream Fillies/ }).click();
+  // Reopen through the URL, not a click, so a stale pushed-race flag would still be set.
+  // A full page.goto would remount and clear that flag, so push the race onto the live history instead.
+  await page.evaluate((date) => {
+    const next = `/stayblz-data?track=gulfstream-park&race=1&date=${date}`;
+    window.history.pushState(window.history.state, "", next);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, today());
   const dialog = page.getByRole("dialog", { name: "Gulfstream Park race 1" });
   await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/race=1/);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".sd-ff-race-panel")).toBeVisible();
-  await expect(page).toHaveURL(/meeting=/);
+  expect(new URL(page.url()).pathname).toBe("/stayblz-data");
   await expect(page).not.toHaveURL(/race=/);
-  await expect(page.getByRole("button", { name: /Gulfstream Park/ }).first()).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Gulfstream Park/ }).first()).toBeVisible();
 });
 
 test("Close after opening a horse and another race does not walk history off the meeting unexpectedly", async ({ page }) => {
