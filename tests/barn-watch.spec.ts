@@ -1515,6 +1515,36 @@ test("false alarm sheet, snapshot, and past reason work at 390px", async ({ page
   await page.getByRole("button", { name: "Horse is standing" }).click();
   await expect(page.getByText("Thanks, marked as false alarm")).toBeVisible();
   await expect(page.getByText("quiet for 1 hour")).toHaveCount(0);
+  const realButton = page.getByRole("button", { name: "It's real for Stall 1" });
+  await realButton.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
+  const toast = page.locator(".bw-toast");
+  const toastBox = await toast.boundingBox();
+  const navBox = await page.getByRole("navigation").boundingBox();
+  expect(toastBox && navBox).toBeTruthy();
+  expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
+  const toastFill = await toast.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(toastFill).not.toBe("rgba(0, 0, 0, 0)");
+  expect(toastFill).not.toBe("transparent");
+  for (const button of await page.locator(".bw-alert-btn").all()) {
+    const box = await button.boundingBox();
+    if (!box) continue;
+    const overlaps = box.x < toastBox!.x + toastBox!.width && box.x + box.width > toastBox!.x && box.y < toastBox!.y + toastBox!.height && box.y + box.height > toastBox!.y;
+    expect(overlaps).toBe(false);
+  }
+  await expect(realButton).toBeVisible();
+  const clipped = await realButton.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return box.height < 36 || box.bottom > window.innerHeight || box.top < 0;
+  });
+  expect(clipped).toBe(false);
+  const realBox = await realButton.boundingBox();
+  expect(realBox).toBeTruthy();
+  expect(realBox!.height).toBeGreaterThan(36);
+  expect(realBox!.y + realBox!.height).toBeLessThanOrEqual(toastBox!.y + 1);
+  const alarmCard = await page.locator(".bw-alarm").first().boundingBox();
+  const pageBox = await page.locator(".bw-page").boundingBox();
+  expect(alarmCard && pageBox).toBeTruthy();
+  expect(alarmCard!.width).toBeGreaterThan(pageBox!.width - 8);
   await page.screenshot({ path: `${ART}/barn-watch-false-alarm-390.png` });
 
   const stall2History = page.locator(".bw-tile").filter({ hasText: "Stall 2" }).getByRole("button", { name: "History" });
@@ -1682,7 +1712,7 @@ test("stall names, order, and playing overlay stay stable at 390px", async ({ pa
   expect(gridBox && pageBox).toBeTruthy();
   expect(gridBox!.width).toBeGreaterThan(pageBox!.width - 8);
   const lastTools = page.locator(".bw-tile").last().getByRole("button", { name: "Pause alerts for Stall 10" });
-  await lastTools.scrollIntoViewIfNeeded();
+  await lastTools.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
   const tabbar = page.locator(".gx-tabbar, nav").last();
   const pauseBox = await lastTools.boundingBox();
   const navBox = await page.getByRole("navigation").boundingBox().catch(() => null);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { API_BASE, ApiError } from "../api";
-import BriefNotice from "../components/ui/BriefNotice";
 import { useAuth } from "../auth";
 import AlertActionButtons from "./AlertActionButtons";
 import AlertSnapshot from "./AlertSnapshot";
@@ -143,11 +143,7 @@ export default function ActiveAlertBanner({
 
   return (
     <div className="bw-alerts-stack" data-testid="barn-watch-alarms">
-      {feedback ? (
-        <BriefNotice title={feedback} seconds={6} onClose={() => setFeedback("")}>
-          {null}
-        </BriefNotice>
-      ) : null}
+      {feedback ? <BarnWatchToast text={feedback} onClose={() => setFeedback("")} /> : null}
       {active.length ? (
         <div className="bw-alarm-bar">
           <button
@@ -247,5 +243,26 @@ export default function ActiveAlertBanner({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function BarnWatchToast({ text, onClose }: { text: string; onClose: () => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(onClose, 6000);
+    document.body.classList.add("has-bw-toast");
+    return () => {
+      document.body.classList.remove("has-bw-toast");
+      window.clearTimeout(timer);
+    };
+  }, [text]);
+
+  return createPortal(
+    <div className="bw-toast gx-layer" role="status">
+      <p>{text}</p>
+      <button type="button" className="bw-toast-close" aria-label="Dismiss" onClick={onClose}>
+        ×
+      </button>
+    </div>,
+    document.body,
   );
 }
