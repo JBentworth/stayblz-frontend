@@ -371,7 +371,7 @@ test("a failed chat or walkthrough send shows an error and Retry", async ({ page
   await expect(drawer.getByText(/This is your dashboard/)).toBeVisible();
   await drawer.getByRole("button", { name: "Retry" }).click();
   await expect(drawer.getByText("This dashboard shows your horses and race activity.")).toBeVisible();
-  await expect(drawer.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(drawer.locator(".ai-orb-msg").filter({ hasText: "This dashboard shows your horses and race activity." }).getByRole("button", { name: "Retry" })).toBeVisible();
   expect(chats).toBe(2);
 });
 
@@ -1116,10 +1116,10 @@ test("Not now shows a real error with Retry when cancel returns 403 stable_requi
   await drawer.getByRole("button", { name: "Not now" }).click();
   await expect(drawer.getByText("Cancelled. Nothing was sent.")).toHaveCount(0);
   await expect(drawer.getByRole("alert")).toContainText(/stable|belong|cancel/i);
-  await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(drawer.getByRole("alert").getByRole("button", { name: "Retry" })).toBeVisible();
   expect(seen[0]?.stable).toBe(stable);
   expect(seen[0]?.bodyStable).toBe(stable);
-  await drawer.getByRole("button", { name: "Retry" }).click();
+  await drawer.getByRole("alert").getByRole("button", { name: "Retry" }).click();
   await expect(drawer.getByText("Cancelled. Nothing was sent.")).toBeVisible();
 });
 
@@ -1146,9 +1146,9 @@ test("confirm sends the active stable and shows success only after 2xx", async (
   await drawer.getByRole("button", { name: "Create invoice" }).click();
   await expect(drawer.getByText("Done. I saved that after you confirmed.")).toHaveCount(0);
   await expect(drawer.getByRole("alert")).toBeVisible();
-  await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(drawer.getByRole("alert").getByRole("button", { name: "Retry" })).toBeVisible();
   expect(seen[0]?.stable).toBe(stable);
-  await drawer.getByRole("button", { name: "Retry" }).click();
+  await drawer.getByRole("alert").getByRole("button", { name: "Retry" }).click();
   await expect(drawer.getByText("Done. I saved that after you confirmed.")).toBeVisible();
 });
 

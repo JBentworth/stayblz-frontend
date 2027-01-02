@@ -43,6 +43,63 @@ const PREFERRED_VOICE = /samantha|ava|allison|google us english|natural|neural|o
 const LOW_QUALITY_VOICE = /compact|novelty|whisper|zarvox|trinoids|bad news|good news|bells|cellos|boing|bubbles|deranged|hysterical/i;
 
 export const MUTE_KEY = "stayblz.ai.orb-mute";
+export const NATURAL_VOICE_NOTICE = "Natural voice unavailable — using device voice";
+const SPEECH_NOTICE_KEY = "stayblz.ai.naturalVoiceNotice";
+
+type SpeechUnavailableListener = () => void;
+const speechUnavailableListeners = new Set<SpeechUnavailableListener>();
+let speechUnavailableNoted = false;
+
+function readSpeechNoticeSeen(): boolean {
+  if (speechUnavailableNoted) return true;
+  try {
+    return sessionStorage.getItem(SPEECH_NOTICE_KEY) === "1";
+  } catch {
+    return speechUnavailableNoted;
+  }
+}
+
+function markSpeechNoticeSeen() {
+  speechUnavailableNoted = true;
+  try {
+    sessionStorage.setItem(SPEECH_NOTICE_KEY, "1");
+  } catch {
+    /* Session storage blocked: the in-memory flag still keeps this visit to one notice. */
+  }
+}
+
+/** True the first time this session should show the natural-voice fallback notice. */
+export function takeNaturalVoiceNotice(): boolean {
+  if (readSpeechNoticeSeen()) return false;
+  markSpeechNoticeSeen();
+  return true;
+}
+
+export function subscribeNaturalVoiceNotice(listener: SpeechUnavailableListener): () => void {
+  speechUnavailableListeners.add(listener);
+  return () => {
+    speechUnavailableListeners.delete(listener);
+  };
+}
+
+function noteSpeechUnavailable() {
+  if (!takeNaturalVoiceNotice()) return;
+  for (const listener of speechUnavailableListeners) listener();
+}
+
+async function speechUnavailableResponse(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return true;
+    const bag = data as Record<string, unknown>;
+    const code = String(bag.code ?? "").toLowerCase();
+    const nested = bag.details && typeof bag.details === "object" ? String((bag.details as Record<string, unknown>).code ?? "").toLowerCase() : "";
+    return !code || code === "speech_unavailable" || nested === "speech_unavailable";
+  } catch {
+    return true;
+  }
+}
 
 function readStoredMute(): string | null {
   try {
@@ -256,7 +313,10 @@ async function fetchNeuralSpeech(text: string, signal: AbortSignal): Promise<Blo
       headers: { "Content-Type": "application/json", Accept: "audio/mpeg, audio/wav, audio/*" },
       body: JSON.stringify({ text }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (await speechUnavailableResponse(res)) noteSpeechUnavailable();
+      return null;
+    }
     const type = (res.headers.get("content-type") ?? "").toLowerCase();
     if (type && !type.startsWith("audio/") && !type.includes("octet-stream")) return null;
     const blob = await res.blob();
