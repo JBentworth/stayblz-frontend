@@ -390,14 +390,14 @@ test("header AI Fill is visible immediately and guides missing required fields",
   await header.click();
   const pop = page.locator("#haf-pop");
   await expect(pop).toBeVisible();
-  await expect(pop.getByText("Add Horse name and Sire to run AI Fill.")).toBeVisible();
+  await expect(pop.getByText("Add Horse name to run AI Fill.")).toBeVisible();
   await expect(pop.getByText("$0.10")).toHaveCount(0);
   await expect(pop.getByRole("button", { name: "AI Fill", exact: true })).toBeDisabled();
   await pop.locator("#haf-field-name").fill("Perfect Practice");
   await expect(dialog.getByLabel("Registered name")).toHaveValue("Perfect Practice");
+  await expect(pop.getByRole("button", { name: "AI Fill", exact: true })).toBeEnabled();
   await pop.locator("#haf-field-sire").fill("One Famous Eagle");
   await expect(dialog.locator("#horse-field-sire")).toHaveValue("One Famous Eagle");
-  await expect(pop.getByRole("button", { name: "AI Fill", exact: true })).toBeEnabled();
   expect(api.fillCalls()).toBe(0);
   await expect(dialog.getByRole("button", { name: /Save & add photos/ })).toBeEnabled();
 });
@@ -424,7 +424,6 @@ test("registered AI Fill needs horse name and sire, fills the form, and can undo
   expect(api.fills[0]).toMatchObject({
     name: "Perfect Practice",
     sire: "One Famous Eagle",
-    dam: "",
     unregistered: false,
     returnTo: "/account/horses?edit=new",
   });
@@ -911,6 +910,33 @@ for (const viewport of [
     await expect(page.getByText("Live lookup is temporarily unavailable")).toHaveCount(0);
   });
 }
+
+test("name-only AI Fill fires and fills the registration number", async ({ page }) => {
+  const api = await install(page, "bundle");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Bundle Doe");
+  await headerFill(page).click();
+  await expect(dialog.locator("#horse-field-sire")).toHaveValue("Hennessy");
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("4847210");
+  await expect(page.getByText(/Registration Number could not be verified/)).toHaveCount(0);
+  expect(api.fills[0]).toMatchObject({ name: "Bundle Doe", unregistered: false });
+  expect(api.fills[0]).not.toHaveProperty("sire");
+  expect(api.fills[0]).not.toHaveProperty("dam");
+});
+
+test("a null registration number can still say Registration Number could not be verified", async ({ page }) => {
+  await install(page, "on");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Perfect Practice");
+  await headerFill(page).click();
+  await expect(dialog.locator("#horse-field-breed")).toHaveValue("Quarter Horse");
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("");
+  await expect(page.getByText(/Registration Number could not be verified/)).toBeVisible();
+});
 
 test("public lookup fills Registration Number when the lookup returns one", async ({ page }) => {
   await install(page, "miss", {

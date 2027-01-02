@@ -12,6 +12,7 @@ import {
   liveLookupUnavailableEmpty,
   parseHorseAiFill,
   planHorseAiFillWrites,
+  remainingBlankLabels,
   sireSpellingNote,
   undoHorseAiFillWrites,
 } from "../src/horses/horseAiFillRules.ts";
@@ -61,9 +62,10 @@ const matched = {
   note: null,
 };
 
-test("registered AI Fill needs name and sire; unregistered needs sire and dam", () => {
+test("registered AI Fill needs only the registered name; unregistered needs sire and dam", () => {
   assert.equal(aiFillReady({ name: "Perfect Practice", sire: "One Famous Eagle", dam: "" }, false), true);
-  assert.equal(aiFillReady({ name: "Perfect Practice", sire: "", dam: "" }, false), false);
+  assert.equal(aiFillReady({ name: "Perfect Practice", sire: "", dam: "" }, false), true);
+  assert.equal(aiFillReady({ name: "", sire: "One Famous Eagle", dam: "" }, false), false);
   assert.equal(aiFillReady({ name: "", sire: "One Famous Eagle", dam: "Cashing In" }, true), true);
   assert.equal(aiFillReady({ name: "", sire: "One Famous Eagle", dam: "" }, true), false);
 });
@@ -237,8 +239,14 @@ test("AI Fill reads a root or facts registration number", () => {
   assert.equal(facts.profile.registrationNumber, "4847210");
 });
 
-test("missing labels name the two fields AI Fill still needs", () => {
-  assert.deepEqual(aiFillMissingLabels({ name: "", sire: "", dam: "" }, false), ["Horse name", "Sire"]);
-  assert.deepEqual(aiFillMissingLabels({ name: "Perfect Practice", sire: "", dam: "" }, false), ["Sire"]);
+test("missing labels name the fields AI Fill still needs", () => {
+  assert.deepEqual(aiFillMissingLabels({ name: "", sire: "", dam: "" }, false), ["Horse name"]);
+  assert.deepEqual(aiFillMissingLabels({ name: "Perfect Practice", sire: "", dam: "" }, false), []);
   assert.deepEqual(aiFillMissingLabels({ name: "", sire: "One Famous Eagle", dam: "" }, true), ["Dam"]);
+});
+
+test("Registration Number stays unverified only when the response left it blank", () => {
+  const filled = { ...blank, registrationNumber: "4847210" };
+  assert.equal(remainingBlankLabels(filled, ["registrationNumber"]).includes("Registration Number"), false);
+  assert.equal(remainingBlankLabels(blank, ["registrationNumber"]).includes("Registration Number"), true);
 });

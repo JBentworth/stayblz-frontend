@@ -295,19 +295,19 @@ export function aiFillMissingLabels(form: Pick<HorseInput, "name" | "sire" | "da
   if (unregistered) {
     return [!form.sire.trim() ? "Sire" : "", !form.dam.trim() ? "Dam" : ""].filter(Boolean);
   }
-  return [!form.name.trim() ? "Horse name" : "", !form.sire.trim() ? "Sire" : ""].filter(Boolean);
+  return !form.name.trim() ? ["Horse name"] : [];
 }
 
 export function aiFillReady(form: Pick<HorseInput, "name" | "sire" | "dam">, unregistered: boolean): boolean {
   if (unregistered) return Boolean(form.sire.trim() && form.dam.trim());
-  return Boolean(form.name.trim() && form.sire.trim());
+  return Boolean(form.name.trim());
 }
 
 export function aiFillHint(unregistered: boolean): string {
   if (unregistered) {
     return "Enter sire + dam to AI Fill. For unregistered horses, AI Fill pulls verified pedigree and parent details, such as breed and the dam's sire, and leaves unknown fields blank.";
   }
-  return "Enter horse name + sire to AI Fill.";
+  return "Enter the registered name to AI Fill. Sire and dam are optional.";
 }
 
 function currentValue(form: HorseInput, field: keyof HorseInput): string {
@@ -458,6 +458,8 @@ export function remainingBlankLabels(form: HorseInput, missingFields: string[]):
   const labels: string[] = [];
   const seen = new Set<string>();
   for (const key of missingFields) {
+    const field = key as keyof HorseInput;
+    if (field in AI_FILL_FIELD_LABEL && !blank(form, field, form.status)) continue;
     const label = AI_FILL_FIELD_LABEL[key] || key;
     if (!seen.has(label)) {
       seen.add(label);

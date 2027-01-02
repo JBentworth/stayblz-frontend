@@ -176,7 +176,7 @@ export default function HorseAiFill({
     if (!aiFillReady(current, unregistered)) {
       setOpen(true);
       setError("");
-      setNotice(unregistered ? "Add sire and dam to enable AI Fill." : "Add horse name and sire to enable AI Fill.");
+      setNotice(unregistered ? "Add sire and dam to enable AI Fill." : "Add the registered name to enable AI Fill.");
       return;
     }
     const id = ++runId.current;
@@ -192,15 +192,15 @@ export default function HorseAiFill({
     setSireNote("");
     setCompact(false);
     onStart?.();
-    const payload = {
+    const payload: Record<string, unknown> = {
       name: current.name.trim(),
-      sire: current.sire.trim(),
-      dam: current.dam.trim(),
       unregistered,
       breed: current.breed.trim(),
       foaledYear: current.foaledYear,
       returnTo,
     };
+    if (current.sire.trim()) payload.sire = current.sire.trim();
+    if (current.dam.trim()) payload.dam = current.dam.trim();
     const postFill = () => api.post<unknown>("/api/horses/ai-fill", payload, { timeoutMs: 90_000, signal: controller.signal });
     try {
       let body: unknown;
@@ -291,6 +291,9 @@ export default function HorseAiFill({
     setSireNote(sireWrite ? sireSpellingNote(sireWrite.previous, sireWrite.value) : "");
     const nextForm = writes.length ? applyHorseAiFillWrites(current, writes) : current;
     const remaining = remainingBlankLabels(nextForm, answer.missingFields);
+    if (!answer.profile.registrationNumber && !(nextForm.registrationNumber ?? "").trim() && !remaining.includes("Registration Number")) {
+      remaining.push("Registration Number");
+    }
     const fallbackNotice = liveLookupFallbackNotice(answer);
     setOpen(false);
     setCompact(true);
@@ -395,10 +398,12 @@ export default function HorseAiFill({
             {ready
               ? unregistered
                 ? `Ready to look up sire ${form.sire.trim()} and dam ${form.dam.trim()}.`
-                : `Ready to look up ${form.name.trim()} by ${form.sire.trim()}.`
+                : form.sire.trim()
+                  ? `Ready to look up ${form.name.trim()} by ${form.sire.trim()}.`
+                  : `Ready to look up ${form.name.trim()}.`
               : unregistered
                 ? `Add ${missing.join(" and ") || "sire and dam"} to run AI Fill. You can also type them in the form.`
-                : `Add ${missing.join(" and ") || "horse name and sire"} to run AI Fill. You can also type them in the form.`}
+                : `Add ${missing.join(" and ") || "the registered name"} to run AI Fill. You can also type it in the form.`}
           </p>
           {!unregistered ? (
             <label className="haf-field">
