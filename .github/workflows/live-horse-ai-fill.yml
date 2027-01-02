@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: "0 * * * *"
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/live/**"
+      - "playwright.live.config.ts"
+      - ".github/workflows/live-horse-ai-fill.yml"
   workflow_run:
     workflows: ["Deploy to Vercel production"]
     types: [completed]
@@ -49,6 +54,13 @@ jobs:
           STAYBLZ_LIVE_PASSWORD: ${{ secrets.STAYBLZ_LIVE_PASSWORD }}
           STAYBLZ_LIVE_BASE_URL: https://stayblz-app.com
         run: npx playwright test --config=playwright.live.config.ts
+      - name: Upload live trace
+        if: failure() && steps.secrets.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-horse-ai-fill-trace
+          path: test-results/
+          if-no-files-found: ignore
       - name: Open or update ai-fill-down
         if: failure() && steps.secrets.outputs.ready == 'true'
         env:
