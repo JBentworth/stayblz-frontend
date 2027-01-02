@@ -152,6 +152,10 @@ export const assistantApi = {
           speaker: "Stayblz AI",
           chips: [],
           choices: [],
+          usage: result?.usage ?? null,
+          degraded: false,
+          notice: null,
+          stakesCard: null,
         };
       }
     } catch (error) {
