@@ -99,6 +99,10 @@ export type WatchEvent = {
   snapshotStatus: WatchSnapshotStatus;
   feedback: WatchFeedback;
   feedbackReason: FalseAlarmReason;
+  feedbackNote: string;
+  feedbackAction: WatchAlertAction;
+  feedbackBy: string;
+  feedbackAt: string;
   action: WatchAlertAction;
   actionBy: string;
   actionAt: string;

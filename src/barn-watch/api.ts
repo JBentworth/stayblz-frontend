@@ -305,14 +305,16 @@ export async function sendAlertAction(
   action: Exclude<WatchAlertAction, "" | "clear_all">,
   pauseMinutes?: PauseMinutes,
   falseAlarm?: { reason: string; note?: string },
+  note?: string,
 ): Promise<AlertActionResult> {
+  const trimmed = (note ?? falseAlarm?.note ?? "").trim().slice(0, 500);
   const body = await api.post<unknown>(
     `/api/barn-watch/${encodeURIComponent(barnId)}/alerts/${encodeURIComponent(eventId)}/action`,
     action === "cleaning"
-      ? { action, pauseMinutes: pauseMinutes ?? 30 }
+      ? { action, pauseMinutes: pauseMinutes ?? 30, ...(trimmed ? { note: trimmed } : {}) }
       : action === "false_alarm"
-        ? { action, reason: falseAlarm?.reason, ...(falseAlarm?.note ? { note: falseAlarm.note } : {}) }
-        : { action },
+        ? { action, reason: falseAlarm?.reason, ...(trimmed ? { note: trimmed } : {}) }
+        : { action, ...(trimmed ? { note: trimmed } : {}) },
     { headers: barnHeaders(barnId) },
   );
   const saved = alertActionFrom(body);

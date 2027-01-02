@@ -44,6 +44,9 @@ import { camerasForGrid, defaultGridLayout, layoutStorageKey, liveTileCap, parse
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import {
   actionFeedback,
+  historyFeedbackCopy,
+  markedFalseCopy,
+  trimFeedbackNote,
   clearAllCopy,
   eventHeading,
   eventTypeLabel,
@@ -432,6 +435,25 @@ test("alert control client matches backend #628 paths, bodies, and 400 codes", a
   const quiet = watchEventsFrom([{ id: "e10", type: "restless", suppressedReason: "quieted", rollupCount: 2, rollupSince: "2027-01-01T20:05:00.000Z", rollupParentId: "e9", rollupLabel: "x 2 since 1:05 PM" }])[0];
   assert.equal(quiet?.suppressedReason, "quieted");
   assert.equal(quiet?.rollupParentId, "e9");
+  assert.equal(parsed?.feedbackNote, "");
+  const noted = watchEventsFrom([{
+    id: "e11",
+    type: "restless",
+    feedback: "false_alarm",
+    feedbackReason: "horse_standing",
+    feedbackNote: "  mare is up  ",
+    feedbackAction: "false_alarm",
+    feedbackBy: "Ada Owner",
+    feedbackAt: "2027-01-01T20:10:00.000Z",
+  }])[0];
+  assert.equal(noted?.feedbackNote, "mare is up");
+  assert.equal(noted?.feedbackBy, "Ada Owner");
+  assert.equal(markedFalseCopy("horse_standing", "mare is up"), 'Marked false: horse standing — "mare is up"');
+  assert.equal(markedFalseCopy("horse_standing"), "Marked false: horse standing");
+  assert.equal(historyFeedbackCopy({ feedback: "false_alarm", feedbackReason: "horse_standing" }), "Marked false: horse standing");
+  assert.equal(trimFeedbackNote("  hi  "), "hi");
+  assert.equal(trimFeedbackNote("   "), "");
+  assert.equal(trimFeedbackNote("x".repeat(520)).length, 500);
 });
 
 test("alert control UI hides new buttons on a 404 and keeps I've got it", async () => {

@@ -115,9 +115,35 @@ export function falseAlarmReasonLabel(reason: string): string {
   return reason.replace(/_/g, " ");
 }
 
-export function markedFalseCopy(reason: string): string {
+export const FEEDBACK_NOTE_MAX = 500;
+
+/** Trim a feedback note and drop anything past 500 characters. Empty notes are not sent. */
+export function trimFeedbackNote(value: string): string {
+  return value.trim().slice(0, FEEDBACK_NOTE_MAX);
+}
+
+export function markedFalseCopy(reason: string, note = ""): string {
   const label = falseAlarmReasonLabel(reason);
-  return label ? `Marked false: ${label}` : "Marked false alarm";
+  const base = label ? `Marked false: ${label}` : "Marked false alarm";
+  const trimmed = trimFeedbackNote(note);
+  return trimmed ? `${base} — "${trimmed}"` : base;
+}
+
+export function historyFeedbackCopy(event: {
+  feedback?: string;
+  feedbackReason?: string;
+  feedbackNote?: string;
+  feedbackAction?: string;
+  action?: string;
+}): string {
+  const note = trimFeedbackNote(event.feedbackNote ?? "");
+  const action = event.feedbackAction || event.action || "";
+  if (event.feedback === "false_alarm" || action === "false_alarm") return markedFalseCopy(event.feedbackReason ?? "", note);
+  if (event.feedback === "real" || action === "real") return note ? `Marked real — "${note}"` : event.feedback === "real" ? "Marked real" : "";
+  if (action === "cleaning") return note ? `Cleaning — "${note}"` : "";
+  if (action === "normal") return note ? `Normal movement — "${note}"` : "";
+  if (event.feedback === "missed") return "Marked missed";
+  return note ? `"${note}"` : "";
 }
 
 export function falseAlarmToast(critical: boolean): string {

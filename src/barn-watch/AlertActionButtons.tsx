@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DEFAULT_PAUSE_MINUTES, FALSE_ALARM_CHOICES, PAUSE_CHOICES, isCriticalAlert } from "./alertCopy";
+import { DEFAULT_PAUSE_MINUTES, FALSE_ALARM_CHOICES, FEEDBACK_NOTE_MAX, PAUSE_CHOICES, isCriticalAlert, trimFeedbackNote } from "./alertCopy";
 import WatchSheet from "./WatchSheet";
 import type { PauseMinutes, WatchEvent } from "./types";
 
@@ -19,18 +19,33 @@ export default function AlertActionButtons({
   const [sheet, setSheet] = useState(false);
   const [other, setOther] = useState(false);
   const [note, setNote] = useState("");
+  const [picked, setPicked] = useState("");
   const camera = event.cameraName || "this camera";
+  const trimmed = trimFeedbackNote(note);
 
   const closeSheet = () => {
     setSheet(false);
     setOther(false);
     setNote("");
+    setPicked("");
   };
 
   const sendFalse = (reason: string) => {
-    const trimmed = note.trim();
     onAction("false_alarm", undefined, { reason, ...(trimmed ? { note: trimmed } : {}) });
     closeSheet();
+  };
+
+  const chooseReason = (reason: string) => {
+    if (reason === "other") {
+      setOther(true);
+      setPicked("other");
+      return;
+    }
+    if (!trimmed) {
+      sendFalse(reason);
+      return;
+    }
+    setPicked(reason);
   };
 
   if (picking) {
@@ -99,32 +114,36 @@ export default function AlertActionButtons({
                 type="button"
                 className="bw-alert-btn"
                 disabled={busy}
-                onClick={() => {
-                  if (reason.id === "other") {
-                    setOther(true);
-                    return;
-                  }
-                  sendFalse(reason.id);
-                }}
+                aria-pressed={picked === reason.id}
+                onClick={() => chooseReason(reason.id)}
               >
                 {reason.label}
               </button>
             ))}
           </div>
+          <label className="bw-false-note">
+            Add a note (optional)
+            <textarea
+              value={note}
+              maxLength={FEEDBACK_NOTE_MAX}
+              rows={3}
+              onChange={(event) => setNote(event.target.value.slice(0, FEEDBACK_NOTE_MAX))}
+              aria-label="Add a note (optional)"
+            />
+          </label>
+          <p className="bw-note-count" aria-live="polite">
+            {note.length}/{FEEDBACK_NOTE_MAX}
+          </p>
+          <button
+            type="button"
+            className="bw-alert-btn is-false"
+            disabled={busy || !picked || (picked !== "other" && !trimmed)}
+            onClick={() => sendFalse(picked)}
+          >
+            Send
+          </button>
           {other ? (
             <div className="bw-false-other">
-              <label className="bw-false-note">
-                Optional note
-                <input
-                  value={note}
-                  maxLength={200}
-                  onChange={(event) => setNote(event.target.value)}
-                  aria-label="False alarm note"
-                />
-              </label>
-              <button type="button" className="bw-alert-btn is-false" disabled={busy} onClick={() => sendFalse("other")}>
-                Send
-              </button>
               {!critical ? (
                 <button
                   type="button"

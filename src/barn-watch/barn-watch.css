@@ -742,15 +742,41 @@
   font-weight: 650;
 }
 
-.bw-false-note input {
+.bw-false-note input,
+.bw-false-note textarea {
   min-height: 44px;
-  padding: 0 12px;
+  padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--gx-border-strong);
   background: var(--gx-field);
   color: var(--gx-text);
   font: inherit;
   font-size: 16px;
+  resize: vertical;
+}
+
+.bw-note-count {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.bw-toast-note {
+  flex: none;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--gx-accent-text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bw-alert-feedback .bw-toast-note {
+  margin-left: 8px;
 }
 
 .bw-alert-actions.is-critical .bw-alert-btn.is-clean {
