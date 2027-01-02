@@ -338,6 +338,11 @@
 }
 .ai-draft-go .ai-go { width: auto; }
 .ai-draft-go .ai-alert { flex: 1 1 12rem; min-width: 0; }
+.ai-draft-manual {
+  display: inline-flex;
+  margin-top: 8px;
+  min-height: 44px;
+}
 .ai-consent {
   display: flex;
   align-items: flex-start;
