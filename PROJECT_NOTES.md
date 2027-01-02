@@ -1,3 +1,5 @@
+- 2027-01-02: Barn Watch #671 rebased onto frontend `main` `cbfe8211` after #669 and #681. Phone polish, layout memory, and the 1-up stack are still only on this branch. #674 badge fit and tab-return stay. Do not merge until asked.
+
 - 2027-01-02: Barn Watch #671 rebased onto `origin/main` `03155f95` after #674. Badge fit stays #674's approach: the tile clips overflow, the badge can shrink, and a long label ellipsizes inside the tile. Stall names still sit on their own line and wrap in full. Tab return keeps #674's last-frame resume and does not show a full reconnect cover. Layout memory and the 1-up stack stay. Do not merge until asked.
 
 - 2027-01-02: Barn Watch layout memory (same branch `cursor/barn-watch-tile-pills-795f`, PR #671). The chosen grid is saved in localStorage as `bw-layout:<barnId>` and read before the first grid render, so a reload or a new tab keeps 4 or the 1-up stack instead of falling back to 16. If storage throws, the in-memory choice still applies. Checks: `npx tsc -b`, `npx vite build`, `npm run test:unit` (835), Playwright `tests/barn-watch.spec.ts` (48). Do not merge until asked.
