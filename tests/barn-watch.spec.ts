@@ -50,12 +50,14 @@ type MockOpts = {
   alertEvents?: Record<string, unknown>[];
   camerasPausedUntil?: string | null;
   foalingIds?: string[];
+  role?: "owner" | "manager" | "member";
 };
 
 async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
   const tokens: string[] = [];
   const hlsHits: { id: string; quality: string; path: string; search: string }[] = [];
   const snapshots: string[] = [];
+  const eventSnapshots: string[] = [];
   const monitoringPuts: unknown[] = [];
   const setup = { paired: false, added: false };
   const pauseState = new Map<string, { pausedUntil: string | null; pausedBy: string | null }>();
@@ -71,7 +73,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: member, passSeconds: 3600 });
     if (path === "/api/features") return json({ barnAssistant: true, reproduction: true, barnWatch: opts.barnWatch !== false, barnWatchCalls: true });
-    if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Supreme Q Racing", role: "owner" }] });
+    if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Supreme Q Racing", role: opts.role ?? "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/feed") return json({ posts: [] });
     if (path === "/api/team-messages") return json({ conversations: [] });
@@ -183,6 +185,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
               at: "2027-01-01T13:12:00.000Z",
               timezone: "America/Denver",
               hasSnapshot: true,
+              snapshotStatus: "available",
               snapshotPath: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
               snapshotUrl: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
             }]
@@ -192,7 +195,9 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
         : rows;
       return json(visible);
     }
-    if (path === `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`) {
+    const eventShot = path.match(new RegExp(`^/api/barns/${stable}/watch-events/([^/]+)/snapshot\\.jpg$`));
+    if (eventShot) {
+      eventSnapshots.push(eventShot[1] ?? "");
       return route.fulfill({ status: 200, contentType: "image/jpeg", body: readFileSync(join(fixtureDir, "snapshot.jpg")) });
     }
     if (path === `/api/barns/${stable}/watch-training`) {
@@ -394,7 +399,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     return json({});
   });
-  return { tokens, hlsHits, snapshots, monitoringPuts, actionPosts, liveEvents, pauseState };
+  return { tokens, hlsHits, snapshots, eventSnapshots, monitoringPuts, actionPosts, liveEvents, pauseState };
 }
 
 async function noHorizontalOverflow(page: Page) {
@@ -639,8 +644,19 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByText("Jan 1, 6:12 AM")).toBeVisible();
     await expect(page.getByText("Warning")).toBeVisible();
     await expect(page.getByRole("img", { name: /Snapshot for/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enlarge snapshot for Foaling stall" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Real" })).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-history-${width}.png` });
+    await page.getByRole("button", { name: "Enlarge snapshot for Foaling stall" }).click();
+    const viewer = page.getByTestId("barn-watch-snapshot-viewer");
+    await expect(viewer).toBeVisible();
+    await expect(viewer.getByText("Foaling stall")).toBeVisible();
+    await expect(viewer.getByText("Jan 1, 6:12 AM")).toBeVisible();
+    await expect(viewer.getByRole("img", { name: /Snapshot for/ })).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-snapshot-viewer-${width}.png` });
+    await viewer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(viewer).toHaveCount(0);
+    await expect(page.getByTestId("barn-watch-history")).toBeVisible();
     await page.getByRole("button", { name: "False alarm" }).click();
     await expect(page.getByRole("button", { name: "Barn chores / turnout / walker" })).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-alert-card-${width}.png` });
@@ -1772,4 +1788,181 @@ test("chosen grid layout survives reload and a new tab", async ({ page, context 
   await expect(page.locator(".bw-tile")).toHaveCount(6);
   await expect(page.locator(".bw-pager")).toHaveCount(0);
   await noHorizontalOverflow(page);
+});
+
+for (const width of [390, 1440] as const) {
+  test(`alert snapshots show offline, none, and stay backward compatible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await mockBarnWatch(page, {
+      history: true,
+      alertEvents: [
+        {
+          id: "event-available",
+          cameraId,
+          cameraName: "Foaling stall",
+          type: "restless",
+          severity: "warning",
+          createdAt: "2027-01-01T13:12:00.000Z",
+          at: "2027-01-01T13:12:00.000Z",
+          timezone: "America/Denver",
+          acknowledged: true,
+          hasSnapshot: true,
+          snapshotStatus: "available",
+          snapshotPath: `/api/barns/${stable}/watch-events/event-available/snapshot.jpg`,
+          snapshotUrl: `/api/barns/${stable}/watch-events/event-available/snapshot.jpg`,
+        },
+        {
+          id: "event-offline",
+          cameraId,
+          cameraName: "Foaling stall",
+          type: "no_video",
+          severity: "critical",
+          createdAt: "2027-01-01T13:20:00.000Z",
+          at: "2027-01-01T13:20:00.000Z",
+          timezone: "America/Denver",
+          acknowledged: true,
+          hasSnapshot: false,
+          snapshotStatus: "offline",
+          snapshotPath: null,
+          snapshotUrl: null,
+        },
+        {
+          id: "event-none",
+          cameraId,
+          cameraName: "Foaling stall",
+          type: "restless",
+          severity: "info",
+          createdAt: "2027-01-01T13:30:00.000Z",
+          at: "2027-01-01T13:30:00.000Z",
+          timezone: "America/Denver",
+          acknowledged: true,
+          hasSnapshot: false,
+          snapshotStatus: "none",
+          snapshotPath: null,
+          snapshotUrl: null,
+        },
+        {
+          id: "event-legacy",
+          cameraId,
+          cameraName: "Foaling stall",
+          type: "restless",
+          severity: "warning",
+          createdAt: "2027-01-01T13:40:00.000Z",
+          at: "2027-01-01T13:40:00.000Z",
+          timezone: "America/Denver",
+          acknowledged: true,
+          snapshotPath: `/api/barns/${stable}/watch-events/event-legacy/snapshot.jpg`,
+        },
+      ],
+    });
+    await page.goto("/workspace/barn-watch");
+    await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "History" }).click();
+    const history = page.getByTestId("barn-watch-history");
+    await expect(history).toBeVisible();
+    await expect(history.getByRole("img", { name: /Snapshot for/ }).first()).toBeVisible();
+    await expect(history.getByTestId("barn-watch-snapshot-offline")).toHaveText("Camera offline");
+    await expect(history.getByTestId("barn-watch-snapshot-none")).toHaveText("No snapshot");
+    await page.screenshot({ path: `${ART}/barn-watch-snapshot-states-${width}.png` });
+    await history.locator(".bw-alert-card").last().scrollIntoViewIfNeeded();
+    await expect(history.getByRole("img", { name: /Snapshot for/ })).toHaveCount(2);
+    await expect(history.getByRole("button", { name: "False alarm" }).first()).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+}
+
+test("alert snapshot thumbnails lazy-load, cache across polls, and stay visible to viewers", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const historyRows = Array.from({ length: 8 }, (_, index) => {
+    const id = `event-lazy-${index + 1}`;
+    return {
+      id,
+      cameraId,
+      cameraName: "Foaling stall",
+      type: "restless",
+      severity: "warning",
+      createdAt: `2027-01-01T13:${String(10 + index).padStart(2, "0")}:00.000Z`,
+      at: `2027-01-01T13:${String(10 + index).padStart(2, "0")}:00.000Z`,
+      timezone: "America/Denver",
+      acknowledged: true,
+      hasSnapshot: true,
+      snapshotStatus: "available",
+      snapshotPath: `/api/barns/${stable}/watch-events/${id}/snapshot.jpg`,
+      snapshotUrl: `/api/barns/${stable}/watch-events/${id}/snapshot.jpg`,
+    };
+  });
+  const mock = await mockBarnWatch(page, { history: true, alertEvents: historyRows });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "History" }).click();
+  const history = page.getByTestId("barn-watch-history");
+  await expect(history.getByRole("img", { name: /Snapshot for/ }).first()).toBeVisible();
+  const firstWave = mock.eventSnapshots.length;
+  expect(firstWave).toBeGreaterThan(0);
+  expect(firstWave).toBeLessThan(historyRows.length);
+  for (const card of await history.locator(".bw-alert-card").all()) {
+    await card.scrollIntoViewIfNeeded();
+  }
+  await expect.poll(() => mock.eventSnapshots.length).toBe(historyRows.length);
+  await history.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(page.getByTestId("barn-watch-history").getByRole("img", { name: /Snapshot for/ }).first()).toBeVisible();
+  expect(mock.eventSnapshots.length).toBe(historyRows.length);
+
+  await page.getByTestId("barn-watch-history").getByRole("button", { name: "Close", exact: true }).click();
+});
+
+test("active alert cards keep one snapshot fetch across the 15s poll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mock = await mockBarnWatch(page, {
+    alarm: true,
+    alertEvents: [{
+      id: "event-1",
+      cameraId,
+      cameraName: "Foaling stall",
+      type: "foaling",
+      severity: "high",
+      createdAt: "2027-01-01T08:00:00.000Z",
+      at: "2027-01-01T08:00:00.000Z",
+      timezone: "America/Denver",
+      hasSnapshot: true,
+      snapshotStatus: "available",
+      snapshotPath: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
+      snapshotUrl: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
+    }],
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await expect(page.getByRole("img", { name: /Snapshot for/ })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
+  expect(mock.eventSnapshots.filter((id) => id === "event-1").length).toBe(1);
+  await page.waitForTimeout(16_000);
+  expect(mock.eventSnapshots.filter((id) => id === "event-1").length).toBe(1);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.screenshot({ path: `${ART}/barn-watch-alarm-snapshot-390.png` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("img", { name: /Snapshot for/ }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${ART}/barn-watch-alarm-snapshot-1440.png` });
+});
+
+test("viewers can open alert snapshots and do not get training controls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, { history: true, role: "member" });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Settings for Foaling stall" })).toHaveCount(0);
+  await page.getByRole("button", { name: "History" }).click();
+  const history = page.getByTestId("barn-watch-history");
+  await expect(history.getByRole("img", { name: /Snapshot for/ })).toBeVisible();
+  await expect(history.getByRole("button", { name: "False alarm" })).toHaveCount(0);
+  await expect(history.getByRole("button", { name: "Real", exact: true })).toHaveCount(0);
+  await expect(history.getByRole("button", { name: "Missed" })).toHaveCount(0);
+  await history.getByRole("button", { name: "Enlarge snapshot for Foaling stall" }).click();
+  await expect(page.getByTestId("barn-watch-snapshot-viewer")).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-viewer-snapshot-390.png` });
+  await page.getByTestId("barn-watch-snapshot-viewer").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(history).toBeVisible();
 });
