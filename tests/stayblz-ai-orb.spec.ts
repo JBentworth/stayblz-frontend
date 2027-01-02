@@ -1087,3 +1087,90 @@ test("the floating orb stays quiet and light until the user opens Stayblz AI", a
     await expectQuietOrb(page);
   }
 });
+
+test("Not now shows a real error with Retry when cancel returns 403 stable_required", async ({ page }) => {
+  const seen: { path: string; stable: string; bodyStable: string }[] = [];
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/actions/act-1/cancel" || path === "/api/ai/assistant/actions/act-1/confirm" || path === "/api/ai/assistant/confirm") {
+      const req = route.request();
+      const body = req.postDataJSON() ?? {};
+      seen.push({
+        path,
+        stable: req.headers()["x-stayblz-stable"] ?? "",
+        bodyStable: typeof body.stableId === "string" ? body.stableId : "",
+      });
+      if (path.endsWith("/cancel") && seen.filter((row) => row.path.endsWith("/cancel")).length === 1) {
+        return route.fulfill({ status: 403, json: { error: "Choose a stable you belong to.", code: "stable_required" } }), true;
+      }
+      return route.fulfill({ json: { ok: true } }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("textbox", { name: "Ask Stayblz AI" }).fill("Remind me to bill an owner");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByRole("group", { name: "Confirm with Stayblz AI" })).toBeVisible();
+  await drawer.getByRole("button", { name: "Not now" }).click();
+  await expect(drawer.getByText("Cancelled. Nothing was sent.")).toHaveCount(0);
+  await expect(drawer.getByRole("alert")).toContainText(/stable|belong|cancel/i);
+  await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
+  expect(seen[0]?.stable).toBe(stable);
+  expect(seen[0]?.bodyStable).toBe(stable);
+  await drawer.getByRole("button", { name: "Retry" }).click();
+  await expect(drawer.getByText("Cancelled. Nothing was sent.")).toBeVisible();
+});
+
+test("confirm sends the active stable and shows success only after 2xx", async ({ page }) => {
+  const seen: { stable: string; bodyStable: string }[] = [];
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/actions/act-1/confirm") {
+      const req = route.request();
+      const body = req.postDataJSON() ?? {};
+      seen.push({
+        stable: req.headers()["x-stayblz-stable"] ?? "",
+        bodyStable: typeof body.stableId === "string" ? body.stableId : "",
+      });
+      if (seen.length === 1) return route.fulfill({ status: 403, json: { error: "Choose a stable you belong to.", code: "stable_required" } }), true;
+      return route.fulfill({ json: { ok: true } }), true;
+    }
+    return false;
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("textbox", { name: "Ask Stayblz AI" }).fill("Remind me to bill an owner");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await drawer.getByRole("button", { name: "Create invoice" }).click();
+  await expect(drawer.getByText("Done. I saved that after you confirmed.")).toHaveCount(0);
+  await expect(drawer.getByRole("alert")).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
+  expect(seen[0]?.stable).toBe(stable);
+  await drawer.getByRole("button", { name: "Retry" }).click();
+  await expect(drawer.getByText("Done. I saved that after you confirmed.")).toBeVisible();
+});
+
+test("remaining AI runs show in the assistant panel when usage is reported", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/status") {
+      return route.fulfill({
+        json: {
+          available: true,
+          configured: true,
+          complimentary: true,
+          subscribed: true,
+          hasConsent: true,
+          includedRuns: 100,
+          usage: { used: 12, included: 100, remaining: 88, overage: 0 },
+        },
+      }), true;
+    }
+    if (path === "/api/ai/usage") return route.fulfill({ json: { used: 12, included: 100, remaining: 88, overage: 0 } }), true;
+    return false;
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  await expect(page.getByRole("dialog", { name: "Stayblz AI" }).getByText("88 included runs left")).toBeVisible();
+});

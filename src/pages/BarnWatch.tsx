@@ -7,6 +7,7 @@ import CameraGrid from "../barn-watch/CameraGrid";
 import CameraSettings from "../barn-watch/CameraSettings";
 import DevicePill from "../barn-watch/DevicePill";
 import FullscreenWatch from "../barn-watch/FullscreenWatch";
+import PairTvPanel from "../barn-watch/PairTvPanel";
 import SetupBarnWatch from "../barn-watch/SetupBarnWatch";
 import WatchAlertsPanel from "../barn-watch/WatchAlertsPanel";
 import WhoCanWatch from "../barn-watch/WhoCanWatch";
@@ -28,6 +29,7 @@ export default function BarnWatch() {
   const { active, stables, select } = useWorkspace();
   const features = useFeatureGate();
   const barnWatchOn = features.flags.barnWatch;
+  const barnWatchTvOn = features.flags.barnWatchTv;
   const invitedBarn = params.get("barn") ?? "";
   const barnId = invitedBarn || active?.id || "";
   const barn = stables.find((row) => row.id === barnId) ?? active;
@@ -44,6 +46,7 @@ export default function BarnWatch() {
   const [settingsId, setSettingsId] = useState("");
   const [historyId, setHistoryId] = useState("");
   const [setupOpen, setSetupOpen] = useState(false);
+  const [pairTvOpen, setPairTvOpen] = useState(false);
   const [setupOffered, setSetupOffered] = useState(false);
   const [tab, setTab] = useState<WatchTab>("cameras");
   const [alertControls, setAlertControls] = useState(false);
@@ -188,11 +191,22 @@ export default function BarnWatch() {
             Add cameras
           </button>
         ) : null}
+        {owner && barnWatchTvOn ? (
+          <button type="button" className="bw-btn-quiet bw-pair-tv-entry" onClick={() => setPairTvOpen(true)} data-testid="barn-watch-pair-tv-entry">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="12" rx="2" />
+              <path d="M8 21h8M12 17v4" />
+            </svg>
+            Pair a TV
+          </button>
+        ) : null}
       </header>
 
       {!unavailable && barnId ? (
         <ActiveAlertBanner barnId={barnId} alertControls={alertControls} onEvents={onEvents} onCameraPause={onCameraPause} />
       ) : null}
+
+      {pairTvOpen && owner && barnWatchTvOn && barnId ? <PairTvPanel barnId={barnId} onClose={() => setPairTvOpen(false)} /> : null}
 
       {unavailable && (
         <section className="gx-glass bw-empty">

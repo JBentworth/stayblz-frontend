@@ -21,6 +21,10 @@ import { armAvatarLookups } from './components/account/avatars';
 import { afterShellIdle } from './shellIdle';
 import { startEdgeWidgetWatch } from './hideEdgeWidgets';
 
+function barnWatchTvOpen() {
+  return typeof window !== "undefined" && window.location.pathname === "/tv/barn-watch";
+}
+
 // After a cache-busting update reload, keep the address bar clean.
 stripUpdateCacheBustParam();
 // Before React starts: the browser can offer "Install app" straight away.
@@ -43,9 +47,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <ConfirmProvider>
           <AuthProvider>
             <App />
-            <PaymentMethodRequired />
-            <ConnectionNotice />
-            <UpdateNotice />
+            {barnWatchTvOpen() ? null : <PaymentMethodRequired />}
+            {barnWatchTvOpen() ? null : <ConnectionNotice />}
+            {barnWatchTvOpen() ? null : <UpdateNotice />}
           </AuthProvider>
         </ConfirmProvider>
       </ErrorBoundary>

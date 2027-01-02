@@ -11,6 +11,7 @@ type FakeUtterance = {
 
 const spoken: string[] = [];
 const session = new Map<string, string>();
+const local = new Map<string, string>();
 let failSpeak = true;
 
 function installBrowser() {
@@ -57,17 +58,16 @@ function installBrowser() {
   Object.defineProperty(globalThis, "SpeechSynthesisUtterance", { value: SpeechSynthesisUtterance, configurable: true });
   Object.defineProperty(win, "speechSynthesis", { value: speechSynthesis, configurable: true });
   Object.defineProperty(win, "SpeechSynthesisUtterance", { value: SpeechSynthesisUtterance, configurable: true });
-  Object.defineProperty(globalThis, "sessionStorage", {
-    configurable: true,
-    value: {
-      getItem(key: string) {
-        return session.has(key) ? session.get(key)! : null;
-      },
-      setItem(key: string, value: string) {
-        session.set(key, value);
-      },
+  const store = (map: Map<string, string>) => ({
+    getItem(key: string) {
+      return map.has(key) ? map.get(key)! : null;
+    },
+    setItem(key: string, value: string) {
+      map.set(key, value);
     },
   });
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: store(session) });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store(local) });
 }
 
 installBrowser();
@@ -76,6 +76,7 @@ const speech = await import("../src/ai/assistantSpeech.ts");
 
 function resetMute(muted: boolean) {
   session.clear();
+  local.clear();
   failSpeak = true;
   speech.writeMuted(muted);
   speech.setSpeechMuted(muted);
@@ -111,9 +112,9 @@ test("muted speech never calls speechSynthesis.speak or the failure callback", a
   assert.equal(ended, 1);
 });
 
-test("sessionStorage mute blocks playback even if playback is attempted", async () => {
+test("localStorage mute blocks playback even if playback is attempted", async () => {
   resetMute(false);
-  session.set("stayblz.ai.orb-mute", "1");
+  local.set("stayblz.ai.orb-mute", "1");
   let failed = 0;
   speech.unlockSpeech();
   speech.speakReply(
@@ -144,6 +145,15 @@ test("turning mute on before a rejected utterance settles swallows the error cal
   await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(failed, 0);
   assert.equal(speech.isSpeechMuted(), true);
+});
+
+test("mute survives a reload by reading localStorage, including a sessionStorage migrate", () => {
+  resetMute(true);
+  assert.equal(local.get("stayblz.ai.orb-mute"), "1");
+  local.clear();
+  session.set("stayblz.ai.orb-mute", "1");
+  assert.equal(speech.readMuted(), true);
+  assert.equal(local.get("stayblz.ai.orb-mute"), "1");
 });
 
 test("unmuted rejected playback still reports failure", async () => {

@@ -1,0 +1,286 @@
+html.bw-tv-root,
+html.bw-tv-root body,
+html.bw-tv-root #root {
+  height: 100%;
+  margin: 0;
+  background: #070b12;
+}
+
+.bw-tv {
+  --tv-bg: #070b12;
+  --tv-text: #f8fafc;
+  --tv-muted: #cbd5e1;
+  --tv-accent: #34d399;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  padding: 3vh 3vw;
+  background: var(--tv-bg);
+  color: var(--tv-text);
+  font-family: Archivo, system-ui, sans-serif;
+  font-size: calc(100vw / 120);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.bw-tv *,
+.bw-tv *::before,
+.bw-tv *::after {
+  box-sizing: border-box;
+}
+
+.bw-tv-pair {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 1rem;
+}
+
+.bw-tv-kicker {
+  margin: 0;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--tv-accent);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.bw-tv h1,
+.bw-tv h2,
+.bw-tv h3,
+.bw-tv h4,
+.bw-tv p {
+  margin: 0;
+}
+
+.bw-tv-code {
+  font-size: 6.4rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bw-tv-code.is-wait {
+  opacity: 0.45;
+}
+
+.bw-tv-instruction,
+.bw-tv-wait,
+.bw-tv-message,
+.bw-tv-cast,
+.bw-tv-status,
+.bw-tv-clock-date {
+  font-size: 1.5rem;
+  color: var(--tv-muted);
+  max-width: 42rem;
+}
+
+.bw-tv-btn {
+  min-height: 3.4rem;
+  min-width: 12rem;
+  padding: 0.7rem 1.4rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--tv-text);
+  font: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bw-tv-btn:focus,
+.bw-tv-btn:focus-visible {
+  outline: 4px solid #fbbf24;
+  outline-offset: 3px;
+}
+
+.bw-tv-head,
+.bw-tv-foot,
+.bw-tv-hero-meta,
+.bw-tv-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.bw-tv-clock-time {
+  font-size: 3.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+.bw-tv-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 72%) minmax(0, 28%);
+  gap: 0.8rem;
+}
+
+.bw-tv-stage,
+.bw-tv-rail,
+.bw-tv-hero,
+.bw-tv-small,
+.bw-tv-mare,
+.bw-tv-others {
+  min-height: 0;
+}
+
+.bw-tv-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.bw-tv-hero,
+.bw-tv-small,
+.bw-tv-mare,
+.bw-tv-others {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1rem;
+  padding: 0.6rem;
+}
+
+.bw-tv-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.bw-tv-hero .bw-watch,
+.bw-tv-small .bw-watch,
+.bw-tv-hero .bw-stage,
+.bw-tv-small .bw-stage {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.bw-tv-hero .bw-video,
+.bw-tv-small .bw-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.bw-tv-hero h2 {
+  font-size: 1.6rem;
+}
+
+.bw-tv-mare h2 {
+  font-size: 4rem;
+  line-height: 1.05;
+}
+
+.bw-tv-due {
+  font-size: 3.4rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.bw-tv-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.bw-tv-small {
+  margin-top: 0.45rem;
+}
+
+.bw-tv-small .bw-stage {
+  aspect-ratio: 16 / 9;
+  max-height: 9rem;
+}
+
+.bw-tv-chip {
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.bw-tv-chip.is-live {
+  color: #052e1a;
+  background: #34d399;
+}
+
+.bw-tv-alarm,
+.bw-tv-offline {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border-radius: 0.8rem;
+  font-size: 1.7rem;
+  font-weight: 800;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.bw-tv-alarm {
+  background: #b91c1c;
+  color: white;
+  animation: bw-tv-flash 1s steps(2, start) infinite;
+}
+
+.bw-tv-offline {
+  background: #b45309;
+  color: white;
+}
+
+.bw-tv-warnings {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.7rem;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+  font-size: 1.15rem;
+}
+
+.bw-tv-empty {
+  font-size: 2rem;
+  padding: 2rem;
+}
+
+.bw-tv.is-alarm .bw-tv-hero {
+  box-shadow: 0 0 0 3px #ef4444;
+}
+
+@keyframes bw-tv-flash {
+  50% {
+    background: #7f1d1d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-tv-alarm {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .bw-tv {
+    height: auto;
+    overflow: auto;
+    font-size: 16px;
+  }
+  .bw-tv-main {
+    grid-template-columns: 1fr;
+  }
+  .bw-tv-code {
+    font-size: 3.2rem;
+  }
+}

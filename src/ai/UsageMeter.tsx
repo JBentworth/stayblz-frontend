@@ -14,13 +14,16 @@ export default function UsageMeter({
   const included = usage?.included ?? status.includedRuns ?? AI_INCLUDED_RUNS;
   const used = usage?.used ?? null;
   const remaining = usage?.remaining ?? (used != null ? Math.max(0, included - used) : null);
+  const remainingLabel = remaining != null ? `${remaining} included runs left` : null;
   const overage = usage?.overage ?? null;
 
   return (
     <section className={`ai-card gx-glass ai-usage${compact ? " is-compactable" : ""}`} aria-labelledby="ai-usage-title">
       {compact ? (
         <p className="ai-usage-line">
-          {used != null ? `${used} / ${included} runs used this cycle` : "Runs used this cycle haven't been reported."}
+          {used != null
+            ? `${used} / ${included} runs used this cycle${remainingLabel ? ` · ${remainingLabel}` : ""}`
+            : remainingLabel || "Runs used this cycle haven't been reported."}
         </p>
       ) : null}
       <div className="ai-usage-detail">
@@ -44,7 +47,7 @@ export default function UsageMeter({
       </p>
       {usageState === "loading" ? <p className="ai-status" role="status">Checking usage…</p> : null}
       {usageState === "unreported" ? <p className="ai-status">Usage hasn't been reported for this cycle.</p> : null}
-      {remaining != null ? <p className="ai-num">{remaining} included runs left</p> : null}
+      {remainingLabel ? <p className="ai-num">{remainingLabel}</p> : null}
       {overage != null ? (
         <p className="ai-num">
           {overage} overage {overage === 1 ? "run" : "runs"}

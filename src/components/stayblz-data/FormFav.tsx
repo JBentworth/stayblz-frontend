@@ -35,6 +35,8 @@ import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { RaceMoneyPills } from "./RaceMoneyPills";
 import AiLaunch from "../../ai/AiLaunch";
+import RacePicker from "../../ai/RacePicker";
+import "../../ai/ai.css";
 import { usDistance } from "./usDistance";
 import LiveTvPill from "../tv/LiveTvPill";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
@@ -244,8 +246,9 @@ function MeetingsView({
   // SB-089: race numbers on the card the open race came from, for prev/next inside the race dialog.
   const [raceCard, setRaceCard] = useState<number[] | undefined>(undefined);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
-  const urlMeetingKey = params.get("meeting");
+  const urlMeetingKey = params.get("meeting") || params.get("meetingId");
   const urlRace = params.get("race");
+  const urlRaceId = (params.get("raceId") ?? "").trim();
   const urlBriefing = params.get("briefing") === "1";
   const [autoMeetingKey, setAutoMeetingKey] = useState<string | null>(null);
   const openMeetingKey = urlMeetingKey || autoMeetingKey;
@@ -325,30 +328,43 @@ function MeetingsView({
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
+  const briefingNeedsPick = urlBriefing && !race && !linkTrack && !urlMeetingKey && !urlRaceId && !(Number.isInteger(linkRace) && linkRace > 0);
   useEffect(() => {
-    if (!linkTrack || !data) return;
-    const meeting = data.meetings.find((item) => {
+    if (!data) return;
+    const meetings = Array.isArray(data.meetings) ? data.meetings : [];
+    const meeting = meetings.find((item) => {
+      if (urlMeetingKey && meetingPanelKey(item) === urlMeetingKey) return true;
+      if (urlRaceId) {
+        const races = Array.isArray(item.races) ? item.races : [];
+        if (races.some((row) => String((row as { id?: string; raceId?: string }).id ?? (row as { raceId?: string }).raceId ?? "") === urlRaceId)) return true;
+      }
+      if (!linkTrack) return false;
       const slug = (item.slug ?? "").toLowerCase();
       const name = (item.track ?? "").toLowerCase();
       const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
       return trackMatch && (!linkDate || item.date === linkDate);
     });
     if (!meeting) return;
-    if (linkDate && meeting.date !== linkDate) return;
+    if (linkDate && meeting.date !== linkDate && !urlMeetingKey && !urlRaceId) return;
     const races = Array.isArray(meeting.races) ? meeting.races : [];
-    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : races.find((item) => item.number != null)?.number;
-    const chosen = races.find((item) => item.number === raceNumber);
-    if (chosen) openRace(meeting, chosen, false);
-  }, [data, linkTrack, linkRace, linkDate]);
+    const byId = urlRaceId
+      ? races.find((item) => String((item as { id?: string; raceId?: string }).id ?? (item as { raceId?: string }).raceId ?? "") === urlRaceId)
+      : undefined;
+    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : urlBriefing && linkTrack ? races.find((item) => item.number != null)?.number : undefined;
+    const chosen = byId ?? (raceNumber != null ? races.find((item) => item.number === raceNumber) : undefined);
+    if (chosen && (urlRaceId || (Number.isInteger(linkRace) && linkRace > 0) || (urlBriefing && !!linkTrack))) {
+      openRace(meeting, chosen, false, urlBriefing);
+    } else if (urlMeetingKey || (urlBriefing && meeting)) {
+      set({ meeting: meetingPanelKey(meeting) }, { replace: true });
+    }
+  }, [data, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
   useEffect(() => {
     if (!urlBriefing) return;
     if (race) {
       setBriefOnOpen(true);
       set({ briefing: "" }, { replace: true });
-      return;
     }
-    if (!linkTrack) set({ briefing: "" }, { replace: true });
-  }, [linkTrack, race, urlBriefing]);
+  }, [race, urlBriefing]);
   const error = meetings.error;
 
   const countryMeetings = useMemo(
@@ -579,7 +595,26 @@ function MeetingsView({
           }}
         />
       )}
-      {!data ? null : (
+      {briefingNeedsPick ? (
+        <section className="gx-glass" aria-labelledby="briefing-race-picker">
+          <h2 id="briefing-race-picker">Pick a race to brief</h2>
+          <p>Choose a published race. Stayblz opens that race on the Briefing tab.</p>
+          <RacePicker
+            onPick={(choice) =>
+              set(
+                {
+                  track: choice.track ?? "",
+                  race: choice.raceNumber ?? "",
+                  date: choice.date ?? "",
+                  briefing: "1",
+                },
+                { replace: true },
+              )
+            }
+          />
+        </section>
+      ) : null}
+      {!data || briefingNeedsPick ? null : (
         <>
           {savedRacingNote(data) && (
             <p className={`sd-saved gx-glass${data.stale ? " is-warn" : ""}`} role="status">
