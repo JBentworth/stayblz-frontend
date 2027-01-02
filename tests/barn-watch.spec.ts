@@ -1368,3 +1368,37 @@ test("a steady Chromium stream stays LIVE and does not sit in Reconnecting", asy
     await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(before);
   }
 });
+
+test("returning from a hidden tab keeps the last frame and shows no reconnect cover", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, {
+    camerasBody: [cameraRow(cameraId, "Foaling Stall 1", true)],
+    hlsLiveLoop: true,
+  });
+  await page.goto("/workspace/barn-watch");
+  await page.getByRole("button", { name: "1", exact: true }).click();
+  const tile = page.locator(".bw-tile").first();
+  const player = tile.getByTestId("barn-watch-tile-player");
+  await expect(player).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  await expect(tile.locator(".bw-badge")).toHaveText("LIVE", { timeout: 10_000 });
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(6_000);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+  });
+  await expect(tile.locator(".bw-overlay")).toHaveCount(0);
+  await expect(page.locator(".bw-overlay")).toHaveCount(0);
+  await expect(player).toBeVisible();
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
+  await expect(tile.locator(".bw-badge")).toHaveText("LIVE", { timeout: 8_000 });
+  await page.screenshot({ path: `${ART}/barn-watch-tab-return-390.png` });
+});
