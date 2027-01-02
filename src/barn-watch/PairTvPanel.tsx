@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api";
 import WatchSheet from "./WatchSheet";
 import { approveErrorMessage } from "./tv/parse";
 import { approveTvPairing, listTvPairings, listTvSessions, revokeTvPairing, revokeTvSession } from "./tv/api";
+import { pairTvListShouldPoll, TV_PAIR_LIST_POLL_MS } from "./tv/pairList";
 import type { TvOwnerPairing, TvOwnerSession } from "./tv/types";
 
 function formatWhen(iso: string | null): string {
@@ -25,24 +26,38 @@ export default function PairTvPanel({ barnId, onClose }: { barnId: string; onClo
   const [pairings, setPairings] = useState<TvOwnerPairing[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [reload, setReload] = useState(0);
+
+  const loadLists = useCallback(async (signal?: AbortSignal, quiet = false) => {
+    try {
+      const [sessionRows, pairingRows] = await Promise.all([
+        listTvSessions(barnId, signal),
+        listTvPairings(barnId, signal),
+      ]);
+      if (signal?.aborted) return;
+      setSessions(sessionRows.filter((row) => !row.revokedAt));
+      setPairings(pairingRows);
+    } catch (caught) {
+      if (signal?.aborted) return;
+      if (quiet) return;
+      setSessions([]);
+      setPairings([]);
+      setError(caught instanceof Error ? caught.message : "Paired TVs could not be loaded.");
+    }
+  }, [barnId]);
 
   useEffect(() => {
+    if (!pairTvListShouldPoll(true)) return;
     const controller = new AbortController();
-    void Promise.all([listTvSessions(barnId, controller.signal), listTvPairings(barnId, controller.signal)])
-      .then(([sessionRows, pairingRows]) => {
-        if (controller.signal.aborted) return;
-        setSessions(sessionRows.filter((row) => !row.revokedAt));
-        setPairings(pairingRows);
-      })
-      .catch((caught) => {
-        if (controller.signal.aborted) return;
-        setSessions([]);
-        setPairings([]);
-        setError(caught instanceof Error ? caught.message : "Paired TVs could not be loaded.");
-      });
-    return () => controller.abort();
-  }, [barnId, reload]);
+    void loadLists(controller.signal);
+    const timer = window.setInterval(() => {
+      if (!pairTvListShouldPoll(true)) return;
+      void loadLists(controller.signal, true);
+    }, TV_PAIR_LIST_POLL_MS);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [loadLists]);
 
   const approve = async () => {
     setBusy(true);
@@ -50,7 +65,7 @@ export default function PairTvPanel({ barnId, onClose }: { barnId: string; onClo
     try {
       await approveTvPairing(barnId, code, name);
       setCode("");
-      setReload((n) => n + 1);
+      await loadLists();
     } catch (caught) {
       setError(caught instanceof ApiError ? approveErrorMessage(caught) : "That pairing code could not be approved.");
     } finally {
@@ -63,7 +78,7 @@ export default function PairTvPanel({ barnId, onClose }: { barnId: string; onClo
     setError("");
     try {
       await revokeTvSession(barnId, id);
-      setReload((n) => n + 1);
+      await loadLists();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "That TV could not be revoked.");
     } finally {
@@ -76,7 +91,7 @@ export default function PairTvPanel({ barnId, onClose }: { barnId: string; onClo
     setError("");
     try {
       await revokeTvPairing(barnId, id);
-      setReload((n) => n + 1);
+      await loadLists();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "That waiting TV could not be revoked.");
     } finally {

@@ -37,9 +37,10 @@ export function modeLabel(mode: string): string {
   return "Just watch";
 }
 
-export function healthChip(camera: { status: string; health: { stale: boolean; outage: boolean; videoOk: boolean | null } }): string {
-  if (camera.health.outage) return "Outage";
-  if (camera.status === "offline" || camera.health.stale || camera.health.videoOk === false) return "Offline";
+export function healthChip(camera: { status: string; health?: { stale: boolean; outage: boolean; videoOk: boolean | null } }): string {
+  // Match the workspace grid: live means the camera stream is up. A watch-mode
+  // camera can have the watchdog off and no monitoring heartbeat and still play.
+  if (camera.status === "offline") return "Offline";
   if (camera.status === "test") return "Test feed";
   return "Live";
 }

@@ -250,6 +250,36 @@ test("owner can pair a TV from Barn Watch on a phone", async ({ page }) => {
   await expect(page.getByText("No TVs are paired to this barn.")).toBeVisible();
 });
 
+test("Pair a TV refreshes when the TV connects and when a TV is revoked", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mock = await mockTvApis(page, { signedIn: true });
+  await page.goto("/workspace/barn-watch");
+  await page.getByTestId("barn-watch-pair-tv-entry").click();
+  await expect(page.getByTestId("barn-watch-pair-tv")).toBeVisible();
+  await page.getByTestId("barn-watch-pair-code").fill("K7M-4QX");
+  await page.getByTestId("barn-watch-pair-name").fill("House TV");
+  await page.getByTestId("barn-watch-pair-approve").click();
+  await expect(page.getByTestId(`barn-watch-waiting-${pairingId}`)).toContainText("Waiting for TV");
+
+  mock.pairings = [];
+  mock.sessions = [
+    {
+      id: sessionId,
+      name: "House TV",
+      createdAt: "2027-01-01T20:00:00.000Z",
+      lastSeenAt: "2027-01-01T20:01:00.000Z",
+      expiresAt: "2027-03-02T20:00:00.000Z",
+      revokedAt: null,
+    },
+  ];
+  await expect(page.getByTestId(`barn-watch-waiting-${pairingId}`)).toHaveCount(0, { timeout: 8_000 });
+  await expect(page.getByTestId(`barn-watch-revoke-${sessionId}`)).toBeVisible();
+
+  await page.getByTestId(`barn-watch-revoke-${sessionId}`).click();
+  await expect(page.getByText("No TVs are paired to this barn.")).toBeVisible();
+  await expect(page.getByTestId("barn-watch-pair-tv")).toBeVisible();
+});
+
 test("phone approve shows the expired-code message after a failed pairing", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockTvApis(page, { signedIn: true, failApprove: true });
