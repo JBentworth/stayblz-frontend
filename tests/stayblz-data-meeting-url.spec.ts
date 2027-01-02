@@ -59,27 +59,92 @@ async function mockStayblzData(page: Page, briefing?: (body: Record<string, unkn
               },
             ],
           },
+          {
+            date,
+            raceCode: "gallops",
+            timezone: "America/Los_Angeles",
+            track: "Santa Anita Park",
+            slug: "santa-anita-park",
+            country: "us",
+            abandoned: false,
+            races: [
+              {
+                number: 1,
+                name: "Santa Anita Allowance",
+                distance: "6f",
+                raceClass: "ALW",
+                abandoned: false,
+                startTime: `${date}T20:00:00Z`,
+                timezone: "America/Los_Angeles",
+                runners: 7,
+              },
+            ],
+          },
         ],
       });
     }
     if (path === "/api/stayblz-data/formfav/race") {
       const date = url.searchParams.get("date") ?? today();
+      const track = (url.searchParams.get("track") ?? "gulfstream-park").toLowerCase();
+      const santaAnita = track.includes("santa-anita");
       return json({
         form: {
           date,
-          track: "Gulfstream Park",
-          raceNumber: 1,
-          raceName: "Gulfstream Fillies",
+          track: santaAnita ? "Santa Anita Park" : "Gulfstream Park",
+          raceNumber: Number(url.searchParams.get("race") ?? "1"),
+          raceName: santaAnita ? "Santa Anita Allowance" : "Gulfstream Fillies",
           distance: "6f",
-          raceClass: "MSW",
+          raceClass: santaAnita ? "ALW" : "MSW",
           abandoned: false,
           startTime: `${date}T18:00:00Z`,
-          timezone: "America/New_York",
-          numberOfRunners: 8,
-          runners: [],
+          timezone: santaAnita ? "America/Los_Angeles" : "America/New_York",
+          numberOfRunners: santaAnita ? 7 : 8,
+          runners: santaAnita ? [] : [{ number: 1, name: "Gulfstream Filly", jockey: "J Rider", trainer: "T Trainer", scratched: false }],
         },
         predictions: null,
         results: null,
+      });
+    }
+    if (path === "/api/stayblz-data/formfav/horse") {
+      const date = today();
+      return json({
+        name: url.searchParams.get("name") ?? "Gulfstream Filly",
+        code: "gallops",
+        countries: ["us"],
+        starts: 1,
+        wins: 0,
+        places: 0,
+        lastStart: null,
+        nextEntry: {
+          date,
+          track: "Santa Anita Park",
+          slug: "santa-anita-park",
+          country: "us",
+          code: "gallops",
+          timezone: "America/Los_Angeles",
+          raceNumber: 1,
+          startTime: `${date}T20:00:00Z`,
+        },
+        jockey: "J Rider",
+        trainer: "T Trainer",
+        history: [
+          {
+            date,
+            code: "gallops",
+            timezone: "America/Los_Angeles",
+            track: "Santa Anita Park",
+            slug: "santa-anita-park",
+            country: "us",
+            raceNumber: 1,
+            raceName: "Santa Anita Allowance",
+            startTime: `${date}T20:00:00Z`,
+            status: "entered",
+            position: null,
+            scratched: false,
+            jockey: "J Rider",
+            trainer: "T Trainer",
+          },
+        ],
       });
     }
     if (path === "/api/ai/race-briefing") {
@@ -233,4 +298,66 @@ test("a degraded stallion-comparison table reply shows the notice above the tabl
   const noticeBox = await notice.boundingBox();
   const tableBox = await table.boundingBox();
   expect(noticeBox && tableBox && noticeBox.y < tableBox.y).toBeTruthy();
+});
+
+test("opening a horse from a meeting race can open that horse's race at another track", async ({ page }) => {
+  await mockStayblzData(page);
+  await openGulfstreamMeeting(page);
+  await page.getByRole("button", { name: /R1 Gulfstream Fillies/ }).click();
+  const gulfstream = page.getByRole("dialog", { name: "Gulfstream Park race 1" });
+  await expect(gulfstream).toBeVisible();
+  await gulfstream.getByRole("button", { name: "Gulfstream Filly" }).click();
+  const horse = page.getByRole("dialog", { name: /Gulfstream Filly/ });
+  await expect(horse).toBeVisible();
+  const openRace = horse.getByRole("button", { name: /Open race|R1/ }).first();
+  await expect(openRace).toBeVisible();
+  await openRace.click();
+  const santaAnita = page.getByRole("dialog", { name: "Santa Anita Park race 1" });
+  await expect(santaAnita).toBeVisible();
+  await expect(santaAnita.getByRole("heading", { name: "Santa Anita Allowance" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Gulfstream Park race 1" })).toHaveCount(0);
+  await expect(page).toHaveURL(/track=santa-anita-park/);
+  await expect(page).toHaveURL(/race=1/);
+});
+
+test("Close after Back from a race stays on the meeting instead of leaving it", async ({ page }) => {
+  await mockStayblzData(page);
+  await openGulfstreamMeeting(page);
+  await page.getByRole("button", { name: /R1 Gulfstream Fillies/ }).click();
+  await expect(page.getByRole("dialog", { name: "Gulfstream Park race 1" })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".sd-ff-race-panel")).toBeVisible();
+  await expect(page).toHaveURL(/meeting=/);
+  await expect(page).not.toHaveURL(/race=/);
+
+  await page.getByRole("button", { name: /R1 Gulfstream Fillies/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Gulfstream Park race 1" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".sd-ff-race-panel")).toBeVisible();
+  await expect(page).toHaveURL(/meeting=/);
+  await expect(page).not.toHaveURL(/race=/);
+  await expect(page.getByRole("button", { name: /Gulfstream Park/ }).first()).toHaveCount(0);
+});
+
+test("Close after opening a horse and another race does not walk history off the meeting unexpectedly", async ({ page }) => {
+  await mockStayblzData(page);
+  await page.goto("/dashboard");
+  await openGulfstreamMeeting(page);
+  await page.getByRole("button", { name: /R1 Gulfstream Fillies/ }).click();
+  const gulfstream = page.getByRole("dialog", { name: "Gulfstream Park race 1" });
+  await expect(gulfstream).toBeVisible();
+  await gulfstream.getByRole("button", { name: "Gulfstream Filly" }).click();
+  const horse = page.getByRole("dialog", { name: /Gulfstream Filly/ });
+  await expect(horse).toBeVisible();
+  await horse.getByRole("button", { name: /Open race|R1/ }).first().click();
+  const santaAnita = page.getByRole("dialog", { name: "Santa Anita Park race 1" });
+  await expect(santaAnita).toBeVisible();
+  await santaAnita.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/stayblz-data");
+  await expect(page).not.toHaveURL(/race=/);
 });

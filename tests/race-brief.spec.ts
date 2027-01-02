@@ -530,7 +530,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible();
   await dialog.getByRole("button", { name: "Retry" }).click();
   await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
-  expect(posts).toBeGreaterThanOrEqual(3);
+  expect(posts).toBe(3);
 });
 
 test("the briefing heading stays put when the full briefing replaces the stored facts", async ({ page }) => {

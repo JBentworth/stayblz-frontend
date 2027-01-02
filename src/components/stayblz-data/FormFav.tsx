@@ -113,7 +113,7 @@ export default function FormFav({ view }: { view: View }) {
     };
   }, [attempt, restoring]);
 
-  const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
+  const set = (values: Record<string, string>, options?: { replace?: boolean; state?: unknown }) => {
     // React Router's functional updater still receives the params from this render, not the live address.
     const current = new URLSearchParams(window.location.search);
     const next = new URLSearchParams(current);
@@ -122,7 +122,7 @@ export default function FormFav({ view }: { view: View }) {
       else next.delete(k);
     }
     if (next.toString() === current.toString()) return;
-    setParams(next, { replace: options?.replace ?? true });
+    setParams(next, { replace: options?.replace ?? true, state: options?.state });
   };
 
   return (
@@ -203,17 +203,19 @@ function meetingFromSearch(
 ) {
   return (
     meetings.find((item) => {
+      if (linkTrack) {
+        const slug = (item.slug ?? "").toLowerCase();
+        const name = (item.track ?? "").toLowerCase();
+        const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
+        if (trackMatch && (!linkDate || item.date === linkDate)) return true;
+      }
       if (urlMeetingKey && meetingPanelKey(item) === urlMeetingKey) return true;
       if (urlRaceId) {
         const races = Array.isArray(item.races) ? item.races : [];
         if (races.some((row) => String((row as { id?: string; raceId?: string }).id ?? (row as { raceId?: string }).raceId ?? "") === urlRaceId))
           return true;
       }
-      if (!linkTrack) return false;
-      const slug = (item.slug ?? "").toLowerCase();
-      const name = (item.track ?? "").toLowerCase();
-      const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
-      return trackMatch && (!linkDate || item.date === linkDate);
+      return false;
     }) ?? null
   );
 }
@@ -251,7 +253,7 @@ function MeetingsView({
   onStats,
 }: {
   params: URLSearchParams;
-  set: (values: Record<string, string>, options?: { replace?: boolean }) => void;
+  set: (values: Record<string, string>, options?: { replace?: boolean; state?: unknown }) => void;
   onStats: (t: StatsTarget) => void;
 }) {
   const navigate = useNavigate();
@@ -274,7 +276,7 @@ function MeetingsView({
   const rawTo = params.get("to");
   // No from/to in the address means every upcoming day the search can cover. A chosen date, including today, stays put.
   const custom = inWindow(rawFrom) || inWindow(rawTo);
-  const linkedDate = urlMeetingDate(params.get("meeting"));
+  const linkedDate = urlMeetingDate(params.get("meeting")) ?? (isISODate(params.get("date")) ? params.get("date") : null);
   const queryFrom = !custom
     ? linkedDate && inWindow(linkedDate) && linkedDate < today
       ? linkedDate
@@ -303,7 +305,6 @@ function MeetingsView({
   const listScrollRef = useRef<number | null>(null);
   const wasMeetingOpenRef = useRef(false);
   const pushedMeetingRef = useRef(false);
-  const pushedRaceRef = useRef(false);
   const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
     if (!meeting.slug || r.number === null) return null;
     return {
@@ -345,12 +346,14 @@ function MeetingsView({
       briefing: briefing ? "1" : "",
       raceTab: "",
     };
-    if (pushHistory) pushedRaceRef.current = true;
-    set(next, { replace: !pushHistory });
+    set(next, { replace: !pushHistory, state: pushHistory ? { stayblzRaceDialog: true } : undefined });
+  };
+  const raceDialogHistoryState = () => {
+    const historyState = window.history.state as { usr?: { stayblzRaceDialog?: boolean } | null } | null;
+    return historyState?.usr?.stayblzRaceDialog ? { stayblzRaceDialog: true } : undefined;
   };
   const closeRace = () => {
-    if (pushedRaceRef.current) {
-      pushedRaceRef.current = false;
+    if (raceDialogHistoryState()) {
       navigate(-1);
       return;
     }
@@ -387,7 +390,7 @@ function MeetingsView({
     linkedMeeting && (urlMeetingKey || urlRaceId || linkTrack) && !(linkDate && linkedMeeting.date !== linkDate && !urlMeetingKey && !urlRaceId)
       ? meetingPanelKey(linkedMeeting)
       : null;
-  const openMeetingKey = urlMeetingKey || linkedMeetingKey || autoMeetingKey;
+  const openMeetingKey = (linkTrack && linkedMeetingKey) || urlMeetingKey || linkedMeetingKey || autoMeetingKey;
   const error = meetings.error;
 
   const countryMeetings = useMemo(
@@ -473,7 +476,6 @@ function MeetingsView({
     if (!openMeetingKey && wasMeetingOpenRef.current) {
       wasMeetingOpenRef.current = false;
       pushedMeetingRef.current = false;
-      pushedRaceRef.current = false;
       const saved = listScrollRef.current;
       if (saved != null) {
         listScrollRef.current = null;
@@ -717,20 +719,21 @@ function MeetingsView({
           startBriefing={raceView === "briefing"}
           view={raceView}
           onViewChange={(next) => {
-            if (next === "briefing") set({ briefing: "1", raceTab: "" }, { replace: true });
-            else set({ briefing: "", raceTab: next === "form" ? "" : next }, { replace: true });
+            const state = raceDialogHistoryState();
+            if (next === "briefing") set({ briefing: "1", raceTab: "" }, { replace: true, state });
+            else set({ briefing: "", raceTab: next === "form" ? "" : next }, { replace: true, state });
           }}
           briefingHorse={(params.get("horse") ?? "").trim()}
           onClose={closeRace}
           onRaceChange={(next) => {
-            set({ race: String(next.race), briefing: "", raceTab: "" }, { replace: true });
+            set({ race: String(next.race), briefing: "", raceTab: "" }, { replace: true, state: raceDialogHistoryState() });
           }}
           onStats={(t) => {
             closeRace();
             onStats(t);
           }}
           onHorse={(h) => {
-            set({ race: "", raceId: "", briefing: "", raceTab: "" }, { replace: true });
+            set({ race: "", raceId: "", briefing: "", raceTab: "" }, { replace: true, state: undefined });
             setHorse(h);
           }}
         />
@@ -743,7 +746,19 @@ function MeetingsView({
           onClose={() => setHorse(null)}
           onRace={(where) => {
             setHorse(null);
-            set({ race: String(where.race), date: where.date, track: where.track, briefing: "", raceTab: "" }, { replace: true });
+            set(
+              {
+                meeting: "",
+                meetingId: "",
+                raceId: "",
+                track: where.track,
+                date: where.date,
+                race: String(where.race),
+                briefing: "",
+                raceTab: "",
+              },
+              { replace: true, state: undefined },
+            );
           }}
           extra={<AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code } }} name={horse.name} />}
         />
