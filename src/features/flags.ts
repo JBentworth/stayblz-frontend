@@ -124,6 +124,8 @@ export type FeatureFlags = {
   barnWatch: boolean;
   /** Barn Watch foaling voice calls. On only when /api/features sends barnWatchCalls true. A missing key stays off. */
   barnWatchCalls: boolean;
+  /** Barn Watch TV pairing. On only when /api/features sends barnWatchTv true. A missing key stays off. */
+  barnWatchTv: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -191,6 +193,7 @@ const OFF: FeatureFlags = {
   horseWatchGroups: false,
   barnWatch: false,
   barnWatchCalls: false,
+  barnWatchTv: false,
 };
 
 function flagOn(value: unknown) {
@@ -323,6 +326,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.horseWatchGroups = flagOn(source.horseWatchGroups);
   next.barnWatch = flagOn(source.barnWatch);
   next.barnWatchCalls = flagOn(source.barnWatchCalls);
+  next.barnWatchTv = flagOn(source.barnWatchTv);
   return next;
 }
 

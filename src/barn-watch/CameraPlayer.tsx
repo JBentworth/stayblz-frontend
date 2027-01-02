@@ -37,7 +37,9 @@ import {
   type PlaybackHealth,
 } from "./recover";
 import { fetchCameraTokenGated, noteTokenRateLimit, tokenGateCooldownRemainingMs } from "./tokenGate";
-import type { BarnCamera, StreamQuality } from "./types";
+import type { BarnCamera, CameraToken, StreamQuality } from "./types";
+
+type TokenFetcher = (barnId: string, cameraId: string, signal?: AbortSignal) => Promise<CameraToken>;
 
 type Phase = "connecting" | "playing" | "buffering" | "reconnecting" | "interrupted" | "offline" | "error";
 
@@ -48,6 +50,8 @@ export default function CameraPlayer({
   active = true,
   compact = false,
   hideTitle = false,
+  tvMode = false,
+  tokenFetcher,
   onHealth,
 }: {
   barnId: string;
@@ -56,6 +60,8 @@ export default function CameraPlayer({
   active?: boolean;
   compact?: boolean;
   hideTitle?: boolean;
+  tvMode?: boolean;
+  tokenFetcher?: TokenFetcher;
   onHealth?: (health: PlaybackHealth) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -341,6 +347,7 @@ export default function CameraPlayer({
         cameraId: camera.id,
         expiresAt: expiresAtRef.current,
         signal: controller.signal,
+        fetcher: tokenFetcher,
       });
       if (stopped) return;
       if (result.action === "refreshed") {
@@ -397,7 +404,7 @@ export default function CameraPlayer({
 
     watchdogTimer = window.setInterval(() => {
       if (stopped) return;
-      if (pageHiddenRef.current || document.visibilityState === "hidden") return;
+      if (!tvMode && (pageHiddenRef.current || document.visibilityState === "hidden")) return;
       const now = Date.now();
       if (noteAdvance()) return;
       advancingSince = 0;
@@ -422,7 +429,9 @@ export default function CameraPlayer({
         issued = { token: tokenRef.current, expiresAt: expiresAtRef.current, playbackPath: "" };
       } else {
         try {
-          issued = await fetchCameraTokenGated(barnId, camera.id, controller.signal);
+          issued = tokenFetcher
+            ? await fetchCameraTokenGated(barnId, camera.id, controller.signal, tokenFetcher)
+            : await fetchCameraTokenGated(barnId, camera.id, controller.signal);
         } catch (error) {
           if (!controller.signal.aborted) {
             const status = error && typeof error === "object" && "status" in error ? Number((error as { status: number }).status) : 0;
@@ -547,7 +556,7 @@ export default function CameraPlayer({
         element.load();
       }
     };
-  }, [active, attempt, barnId, camera.hasMain, camera.id, camera.mainPlaybackPath, camera.playbackPath, camera.status, quality, reportHealth]);
+  }, [active, attempt, barnId, camera.hasMain, camera.id, camera.mainPlaybackPath, camera.playbackPath, camera.status, quality, reportHealth, tokenFetcher, tvMode]);
 
   const unmute = () => {
     const element = video.current;
@@ -586,12 +595,19 @@ export default function CameraPlayer({
           data-testid={compact ? "barn-watch-tile-player" : "barn-watch-player"}
           muted
           playsInline
-          controls={!compact && phase === "playing"}
+          controls={!compact && !tvMode && phase === "playing"}
           aria-label={`${camera.name} live view`}
           onClick={() => {
-            if (muted) unmute();
+            if (!tvMode && muted) unmute();
           }}
-          onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
+          onVolumeChange={(event) => {
+            if (tvMode) {
+              event.currentTarget.muted = true;
+              setMuted(true);
+              return;
+            }
+            setMuted(event.currentTarget.muted);
+          }}
         />
         {bufferDot && (
           <span className="bw-buffer-dot" data-testid="barn-watch-buffer-dot" aria-hidden="true" />
@@ -629,7 +645,7 @@ export default function CameraPlayer({
             <p>This browser can't play live video. Try an up-to-date Chrome, Edge, Firefox or Safari.</p>
           </div>
         )}
-        {phase === "playing" && muted && !compact && (
+        {phase === "playing" && muted && !compact && !tvMode && (
           <button type="button" className="bw-btn-quiet bw-unmute" onClick={unmute}>
             Tap for sound
           </button>
