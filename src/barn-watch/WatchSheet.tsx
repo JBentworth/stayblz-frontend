@@ -30,8 +30,8 @@ export default function WatchSheet({
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
-      const sheets = document.querySelectorAll(".bw-sheet-overlay");
-      if (sheets[sheets.length - 1] !== overlay.current) return;
+      const layers = document.querySelectorAll(".bw-sheet-overlay, .bw-snap-viewer");
+      if (layers[layers.length - 1] !== overlay.current) return;
       if (event.key === "Escape") closeRef.current();
     };
     document.addEventListener("keydown", onKey);
