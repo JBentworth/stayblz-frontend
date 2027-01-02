@@ -435,8 +435,11 @@ p.acct-related,
 }
 .acct-toggle small {
   display: block;
-  opacity: 0.75;
+  color: var(--gx-text-2, var(--ink-soft));
   font-size: 13.5px;
+}
+.acct-toggle {
+  color: var(--gx-text, var(--ink));
 }
 .acct-form-grid {
   display: grid;

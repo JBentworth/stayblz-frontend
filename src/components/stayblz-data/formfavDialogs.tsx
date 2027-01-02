@@ -24,6 +24,7 @@ import { formatPersonName } from "../../share/personName";
 import { StayblzLoading } from "../StartupLoader";
 import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
+import { horseSharePath } from "../../share/horseProfile";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
@@ -294,7 +295,8 @@ function RaceDialogBody({
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
   const hidePrize = form != null && prizeAmount !== null && readRaceMoney(form).purse === prizeAmount;
-  const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
+  const horseCode: IndexCode | null =
+    where.code === "harness" ? "harness" : where.code === "greyhounds" ? null : "gallops";
   const loadBrief = () => {
     if (!form || brief || briefBusy) return;
     if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
@@ -350,6 +352,20 @@ function RaceDialogBody({
   }, [ai?.phase, ai?.status, form, view]);
   const runnerPrice = (row: { number: number | null; name: string | null }) =>
     form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
+  const runnerHref = (name: string, row?: unknown) => {
+    if (!horseCode || !name.trim()) return "";
+    const raw =
+      (row && typeof row === "object" ? row : null) ??
+      form?.runners.find((item) => (item.name ?? "").trim() === name.trim()) ??
+      data?.results?.placings.find((item) => (item.name ?? "").trim() === name.trim()) ??
+      null;
+    const card = raw ? factsFromRunner(raw, form, where) : null;
+    return horseSharePath(horseCode, name.trim(), card?.trainer ?? "", {
+      sire: card?.sire ?? "",
+      dam: card?.dam ?? "",
+      damSire: card?.damSire ?? "",
+    });
+  };
   const openHorse = (name: string) => {
     if (!onHorse || !horseCode) return;
     const raw =
@@ -358,9 +374,14 @@ function RaceDialogBody({
       null;
     onHorse({ name, code: horseCode, card: raw ? factsFromRunner(raw, form, where) : { raceDate: where.date, raceNumber: where.race, slug: where.track, country: where.country, timezone: where.tz, code: horseCode, post: form?.startTime, distance: form?.distance, track: form?.track } });
   };
-  // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
+  // A runner opens that horse's profile. Greyhound races keep plain names.
   const runner = (name: string | null, row?: unknown) => {
-    const label = name && onHorse && horseCode ? (
+    const href = name ? runnerHref(name, row) : "";
+    const label = name && href ? (
+      <Link className="cm-link sd-runner sd-horse-link" to={href} onClick={() => onClose()}>
+        {name}
+      </Link>
+    ) : name && onHorse && horseCode ? (
       <button type="button" className="cm-link sd-runner sd-horse-link" onClick={() => openHorse(name)}>
         {name}
       </button>
@@ -439,7 +460,7 @@ function RaceDialogBody({
               </button>
               <Link
                 className="sd-glass-pill"
-                to={`/pps/by-track?track=${encodeURIComponent(form.track || where.track)}&date=${encodeURIComponent(where.date)}`}
+                to={`/pps/by-track?track=${encodeURIComponent(form.track || where.track)}&date=${encodeURIComponent(where.date)}&from=race`}
               >
                 Past performances
               </Link>

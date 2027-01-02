@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import ExplainPanel from "./explain";
@@ -15,6 +15,7 @@ export default function AiDrawer() {
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawer = ai.drawer;
   const closeDrawer = ai.closeDrawer;
+  const [waited, setWaited] = useState(false);
 
   useEffect(() => {
     if (!drawer) return;
@@ -25,6 +26,18 @@ export default function AiDrawer() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [closeDrawer, drawer]);
+  useEffect(() => {
+    if (!drawer) {
+      setWaited(false);
+      return;
+    }
+    if (ai.phase !== "idle" && ai.phase !== "loading") {
+      setWaited(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setWaited(true), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [ai.phase, drawer]);
 
   if (!drawer) return null;
   const entitled = hasSuite(ai.status);
@@ -48,7 +61,19 @@ export default function AiDrawer() {
         </header>
         <div className="ai-drawer-body">
         {ai.phase === "idle" || ai.phase === "loading" ? (
-          <p className="ai-status" role="status">Opening Stayblz AI…</p>
+          waited ? (
+            <section className="ai-card">
+              <p className="ai-status" role="alert">Stayblz AI is taking too long to open.</p>
+              <button type="button" className="ai-quiet" onClick={() => { setWaited(false); ai.reload(); }}>Try again</button>
+            </section>
+          ) : (
+            <p className="ai-status" role="status">Opening Stayblz AI…</p>
+          )
+        ) : ai.phase === "error" ? (
+          <section className="ai-card">
+            <p className="ai-status" role="alert">{ai.error || "Stayblz AI could not be opened."}</p>
+            <button type="button" className="ai-quiet" onClick={() => ai.reload()}>Try again</button>
+          </section>
         ) : ai.phase === "missing" || (ai.status && !ai.status.available && !ai.status.complimentary) ? (
           <section className="ai-card">
             <p className="ai-status">{ai.phase === "missing" ? "Stayblz AI isn't on this server yet." : "Stayblz AI isn't turned on yet."}</p>

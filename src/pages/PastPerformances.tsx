@@ -82,7 +82,31 @@ function ProductCard({ product }: { product: PPProduct }) {
   );
 }
 
+function TrackPastPerformancesEmpty({ track, date }: { track: string; date: string }) {
+  return (
+    <section className="pp-panel">
+      <div className="pp-empty" role="status">
+        <h3>Past performances aren't available yet.</h3>
+        <p>
+          Stayblz does not have past performance files for {track}
+          {date ? ` on ${date}` : ""}. Race entries and results stay on Entries & Results.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function TrackBrowser() {
+  const { params } = usePPFilters();
+  const track = (params.get("track") ?? "").trim();
+  const date = params.get("date") ?? "";
+  if (track || params.get("from") === "race") {
+    return <TrackPastPerformancesEmpty track={track || "this race"} date={date} />;
+  }
+  return <TrackBrowserList />;
+}
+
+function TrackBrowserList() {
   const { user } = useAuth();
   const { data, error, refreshing, refresh } = useRacingOverview();
   const { pathname, search } = useLocation();

@@ -77,6 +77,31 @@ export function broadcastDate(v: YouTubeVideo) {
   return fmt(v.publishedAt, opts);
 }
 
+function knownRaceCount(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const n = Number(value.trim());
+    return n > 0 ? n : null;
+  }
+  return null;
+}
+
+function knownPost(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed || null;
+}
+
+/** Keep race count and first post only when the payload actually has them. */
+export function normalizeYoutubeVideo(video: YouTubeVideo): YouTubeVideo {
+  const row = video as YouTubeVideo & Record<string, unknown>;
+  return {
+    ...video,
+    races: knownRaceCount(row.races ?? row.raceCount ?? row.race_count),
+    firstPost: knownPost(row.firstPost ?? row.first_post ?? row.postTime ?? row.post_time),
+  };
+}
+
 export const viewCount = (n: number | null) =>
   n === null ? null : `${new Intl.NumberFormat(undefined, { notation: n >= 10_000 ? "compact" : "standard" }).format(n)} ${n === 1 ? "view" : "views"}`;
 
@@ -96,7 +121,12 @@ export function useYouTubeReplays() {
       const d = await api.get<{ channels: YouTubeChannel[]; videos: YouTubeVideo[] }>("/api/tv/youtube");
       if (mine !== generation.current) return;
       if (!Array.isArray(d?.channels) || !Array.isArray(d?.videos)) throw new Error("YouTube replays couldn't be loaded.");
-      setState({ loading: false, error: "", channels: d.channels, videos: d.videos.filter((v) => isVideoId(v.id)) });
+      setState({
+        loading: false,
+        error: "",
+        channels: d.channels,
+        videos: d.videos.filter((v) => isVideoId(v.id)).map(normalizeYoutubeVideo),
+      });
     } catch (e) {
       if (mine !== generation.current) return;
       setState((s) => ({

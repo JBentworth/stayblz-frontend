@@ -43,6 +43,7 @@ import StayblzScoreCard from "../stayblz/StayblzScoreCard";
 import { publicStayblzScore, type StayblzScoreView } from "../stayblz/stayblzScore";
 import "./landing.css";
 import "./faq.css";
+import { peekVisit, rememberVisit } from "../visitCache";
 import "./public-horse.css";
 
 const CommunityHorseProfile = lazy(() => import("../components/horses/CommunityHorseProfile"));
@@ -77,9 +78,11 @@ export default function PublicHorse() {
   const raceDataId = isRaceDataHorseShareId(id);
   const location = useLocation();
   const seed = isHorseShareId(id) ? previewFromShareId(id) : null;
-  const [horse, setHorse] = useState<HorseSharePreview | null>(seed && seed.name ? seed : null);
-  const [phase, setPhase] = useState<"loading" | "ready" | "missing">(seed?.name ? "ready" : "loading");
-  const [history, setHistory] = useState<HorseHistory | null>(null);
+  const cachedShare = isHorseShareId(id) ? peekVisit<HorseSharePreview>(`horse-share:${id}`) : undefined;
+  const cachedHistory = isHorseShareId(id) ? peekVisit<HorseHistory>(`horse-history:${id}`) : undefined;
+  const [horse, setHorse] = useState<HorseSharePreview | null>(cachedShare ?? (seed && seed.name ? seed : null));
+  const [phase, setPhase] = useState<"loading" | "ready" | "missing">(cachedShare?.name || seed?.name ? "ready" : "loading");
+  const [history, setHistory] = useState<HorseHistory | null>(cachedHistory ?? null);
   const [historyLoading, setHistoryLoading] = useState(raceDataId);
   const [historyTimedOut, setHistoryTimedOut] = useState(false);
   const [profileRefreshing, setProfileRefreshing] = useState(false);
@@ -107,13 +110,15 @@ export default function PublicHorse() {
     const apply = (body: unknown) => {
       const parsed = parseHorseSharePayload(id, body);
       if (!parsed) return false;
-      setHorse({
+      const nextHorse = {
         ...parsed,
         sire: parsed.sire || local?.sire || "",
         dam: parsed.dam || local?.dam || "",
         damSire: parsed.damSire || local?.damSire || "",
         breed: parsed.breed || local?.breed || "",
-      });
+      };
+      rememberVisit(`horse-share:${id}`, nextHorse);
+      setHorse(nextHorse);
       setStayblzScore(publicStayblzScore(body, { sex: parsed.sex }));
       setPhase("ready");
       return true;
@@ -196,7 +201,11 @@ export default function PublicHorse() {
       setHistoryLoading(false);
       setProfileRefreshing(false);
       setHistoryTimedOut(true);
-    }, HORSE_PAGE_TIMEOUT_MS);
+      // Keep cached or skeleton content on screen and try the history again in the background.
+      refreshTimer = window.setTimeout(() => {
+        if (!controller.signal.aborted) load();
+      }, 1_200);
+    }, 8_000);
     const load = () => {
       polls += 1;
       api
@@ -204,6 +213,7 @@ export default function PublicHorse() {
         .then((body) => {
           if (controller.signal.aborted) return;
           const parsed = parseHorseHistory(body);
+          if (parsed) rememberVisit(`horse-history:${id}`, parsed);
           setHistory(parsed);
           setStayblzScore((current) => current ?? publicStayblzScore(body, { sex: parsed?.sex || horse?.sex || "" }));
           setHistoryLoading(false);
@@ -331,7 +341,16 @@ export default function PublicHorse() {
   }
 
   if (user && !featureGate.ready && !horse) {
-    return <p className="ph-quiet-note" role="status">Loading this horse…</p>;
+    return (
+      <div className="cm cm-horse-page ch-profile" role="status" aria-label="Loading this horse">
+        <section className="cm-horse-hero gx-glass cm-horse-skel" aria-hidden="true">
+          <p className="care-kicker">Loading this horse…</p>
+          <span className="cm-sk cm-horse-skel-photo" />
+          <span className="cm-sk cm-horse-skel-title" />
+          <span className="cm-sk cm-horse-skel-line" />
+        </section>
+      </div>
+    );
   }
 
   if (communityProfile && phase === "ready" && horse) {
@@ -400,7 +419,16 @@ export default function PublicHorse() {
   const showHistory = raceDataId;
   const body = (
     <div className={`ph${user ? " ph-signed-in" : ""}`}>
-      {phase === "loading" && <p className="ph-quiet-note" role="status">Loading this horse…</p>}
+      {phase === "loading" && (
+        <div className="cm cm-horse-page ch-profile" role="status" aria-label="Loading this horse">
+          <section className="cm-horse-hero gx-glass cm-horse-skel" aria-hidden="true">
+            <p className="care-kicker">Loading this horse…</p>
+            <span className="cm-sk cm-horse-skel-photo" />
+            <span className="cm-sk cm-horse-skel-title" />
+            <span className="cm-sk cm-horse-skel-line" />
+          </section>
+        </div>
+      )}
       {phase === "missing" && (
         <section className="ph-card gx-glass" aria-labelledby="ph-missing">
           <h1 id="ph-missing">This horse isn't available to preview</h1>

@@ -35,6 +35,8 @@ import HorsePapersCard from "../components/community/HorsePapersCard";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
+import { peekVisit, rememberVisit } from "../visitCache";
+import { displayTrackSlug } from "../trackSlug";
 import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
@@ -108,7 +110,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const id = profileId || routeId;
   const flags = useFeatures();
   const { user } = useAuth();
-  const [horse, setHorse] = useState<HorseDetail | null>(null);
+  const [horse, setHorse] = useState<HorseDetail | null>(() => peekVisit<HorseDetail>(`community-horse:${profileId || routeId}`) ?? null);
   const [error, setError] = useState("");
   const [active, setActive] = useState(0);
   const [viewer, setViewer] = useState<string | null>(null);
@@ -125,7 +127,8 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
 
   useEffect(() => {
     let live = true;
-    setHorse(null);
+    const cached = peekVisit<HorseDetail>(`community-horse:${id}`);
+    setHorse(cached ?? null);
     setPosts(null);
     setPaperCount(null);
     setError("");
@@ -153,6 +156,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           navigate(followedHorsePath(nextHorse), { replace: true });
           return;
         }
+        rememberVisit(`community-horse:${id}`, nextHorse);
         setHorse(nextHorse);
         const images = Array.isArray(nextHorse.images) ? nextHorse.images : [];
         const cover = images.findIndex((i) => i.id === nextHorse.coverImageId);
@@ -161,6 +165,12 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
       })
       .catch((e) => {
         if (!live) return;
+        if (cached) {
+          window.setTimeout(() => {
+            if (live) setReload((n) => n + 1);
+          }, 1200);
+          return;
+        }
         const status = e && typeof e === "object" && "status" in e ? Number((e as { status?: number }).status) : 0;
         if (status === 404 && isVirtualHorseId(id)) {
           navigate(`/h/${encodeURIComponent(id)}`, { replace: true });
@@ -589,10 +599,16 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <SuggestedRaces horseId={horse.id} horseName={horse.name} foaledYear={horse.foaledYear} />
             </SectionBoundary>
           )}
-          {horse.description && (
+          {(horse.description || (careerOn && career.figures.peakFigure != null)) && (
             <section className="cm-card gx-glass">
               <h2>About {horse.name}</h2>
-              <p className="cm-prose">{horse.description}</p>
+              {horse.description ? <p className="cm-prose">{horse.description}</p> : null}
+              {careerOn && career.figures.peakFigure != null ? (
+                <p className="cm-prose">
+                  Peak figure {career.figures.peakFigure}
+                  {career.figures.peakFigureLabel ? ` ${career.figures.peakFigureLabel}` : ""}
+                </p>
+              ) : null}
             </section>
           )}
 
@@ -624,7 +640,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                           {r.fromRaceData && <em className="cm-race-data-tag">Race data</em>}
                           {cleanRaceNote(r.notes) && <small>{cleanRaceNote(r.notes)}</small>}
                         </th>
-                        <td>{r.track}</td>
+                        <td>{displayTrackSlug(r.track || "") || "—"}</td>
                         <td>{r.distance || "—"}</td>
                         <td>{SURFACE_LABELS[r.surface] ?? "—"}</td>
                         <td>

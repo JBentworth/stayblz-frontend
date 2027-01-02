@@ -193,7 +193,7 @@ export function RunnerCards({
   runners: unknown[];
   race: unknown;
   currency: string;
-  nameOf: (name: string | null) => ReactNode;
+  nameOf: (name: string | null, row?: unknown) => ReactNode;
   person: (kind: "jockey" | "trainer", name: string | null) => ReactNode;
 }) {
   if (!runners.length) return <p className="sd-muted">No runners listed yet.</p>;
@@ -226,7 +226,7 @@ export function RunnerCards({
             <SaddleTowel program={card.number} />
             <div className="sd-eq-horse" role="cell">
               <div className="sd-eq-name">
-                {nameOf(card.name)}
+                {nameOf(card.name, raw)}
                 {card.bred ? <span className="sd-bred">{bredMark(card.bred)}</span> : null}
               </div>
               {line ? <p className="sd-eq-sub">{line}</p> : null}

@@ -1,3 +1,9 @@
+# Jan 2 2 AM MT live-sweep QA (SB-130/131/132/133/121)
+
+Before merge, main was `1b6d7e17626efe57e5c706351dc53260739cf890`. After a squash-merge, git revert restores the previous race Form sheet, Past performances track preview, horse-page first paint, dark Preferences contrast, TV Coming up badge, Stayblz AI first-open wait, Messages badge on a failed poll, and dashboard racing freshness line. No schema or production data change.
+
+Rollback SHA: `1b6d7e17626efe57e5c706351dc53260739cf890`.
+
 # Barn Watch alert snapshots
 
 Before merge, main was `0d443deffea7f3f88333aa1eb8580dba87f3036f`. After a squash-merge, git revert restores alert history images that pointed at the snapshot URL and the previous No snapshot placeholder. No schema or production data change. The UI matches backend `#648` snapshot fields and stays backward compatible if those fields are missing. #671 phone polish stays.
