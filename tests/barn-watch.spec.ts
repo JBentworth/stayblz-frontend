@@ -836,7 +836,8 @@ test("a stalled live feed reuses its token, recovers, and hides LIVE while froze
     releaseHold = resolve;
   });
   await expect(badge).not.toHaveText("LIVE", { timeout: 20_000 });
-  await expect(page.getByText("Reconnecting…").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".bw-status-chip")).toHaveText("Buffering…", { timeout: 10_000 });
+  await expect(page.locator(".bw-overlay")).toHaveCount(0);
   await page.screenshot({ path: `${ART}/barn-watch-stalled-reconnecting.png` });
   expect(mock.tokens.length).toBe(tokensBeforeStall);
 
@@ -1216,4 +1217,39 @@ test("pause and action 400 codes show the backend wording", async ({ page }) => 
   await page.getByRole("button", { name: "1 alarm" }).click();
   await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
   await expect(page.getByText("Choose cleaning, normal, or real.")).toBeVisible();
+});
+
+test("a stalling stream at 390px shows Buffering and does not rebuild before 20s", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gate = { hold: null as Promise<void> | null };
+  const mock = await mockBarnWatch(page, {
+    camerasBody: [cameraRow(cameraId, "Foaling stall", true)],
+    hlsGate: gate,
+  });
+  await page.goto("/workspace/barn-watch");
+  const tile = page.locator(".bw-tile").first();
+  const player = tile.getByTestId("barn-watch-tile-player");
+  await expect(player).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  const masterHitsBefore = mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length;
+  expect(masterHitsBefore).toBeGreaterThan(0);
+
+  let releaseHold!: () => void;
+  gate.hold = new Promise<void>((resolve) => {
+    releaseHold = resolve;
+  });
+  const stalledAt = Date.now();
+  await expect(tile.locator(".bw-status-chip")).toHaveText("Buffering…", { timeout: 12_000 });
+  await expect(tile.locator(".bw-overlay")).toHaveCount(0);
+  await expect(tile.getByText("Reconnecting…")).toHaveCount(0);
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
+  while (Date.now() - stalledAt < 19_000) {
+    await page.waitForTimeout(500);
+    expect(mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length).toBe(masterHitsBefore);
+    await expect(tile.getByText("Reconnecting…")).toHaveCount(0);
+  }
+  await page.screenshot({ path: `${ART}/barn-watch-stall-buffering-390.png` });
+  releaseHold();
+  gate.hold = null;
 });

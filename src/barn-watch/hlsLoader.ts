@@ -39,20 +39,45 @@ export function hlsSessionRestart(details: string, status?: number): boolean {
   return status === 404 || status === 410 || status === 503;
 }
 
-export const BARN_WATCH_STALL_MS = 10_000;
+export const BARN_WATCH_STALL_MS = 20_000;
 
-/** Live Barn Watch playback. go2rtc is regular HLS, not LL-HLS, and Starlink needs a few seconds of cushion. */
-export const BARN_WATCH_STARTUP_BUFFER_S = 1.5;
+/** Live Barn Watch playback. go2rtc HLS holds about 1s (two 0.5s segments), not a 3s cushion. */
+export const BARN_WATCH_STARTUP_BUFFER_S = 0.5;
 export const BARN_WATCH_STARTUP_WAIT_MS = 2500;
 
 export function hlsLivePlaybackConfig() {
   return {
     enableWorker: false,
     lowLatencyMode: false,
-    liveSyncDuration: 3,
-    maxLiveSyncPlaybackRate: 1.1,
+    preferManagedMediaSource: true,
+    liveSyncDurationCount: 2,
+    maxLiveSyncPlaybackRate: 1.05,
     backBufferLength: 10,
-    maxBufferLength: 12,
+    maxBufferLength: 8,
+    fragLoadingTimeOut: 30_000,
+    manifestLoadingTimeOut: 20_000,
+    levelLoadingTimeOut: 20_000,
+    fragLoadingMaxRetry: 6,
+    manifestLoadingMaxRetry: 4,
+    levelLoadingMaxRetry: 6,
+    fragLoadingRetryDelay: 1_000,
+    manifestLoadingRetryDelay: 1_000,
+    levelLoadingRetryDelay: 1_000,
+    fragLoadingMaxRetryTimeout: 8_000,
+    manifestLoadingMaxRetryTimeout: 8_000,
+    levelLoadingMaxRetryTimeout: 8_000,
+  };
+}
+
+/** Load policies for a flaky cellular link. Timeouts are longer than desktop defaults. */
+export function hlsCellularLoadPolicy() {
+  return {
+    default: {
+      maxTimeToFirstByteMs: 12_000,
+      maxLoadTimeMs: 30_000,
+      timeoutRetry: { maxNumRetry: 6, retryDelayMs: 500, maxRetryDelayMs: 4_000 },
+      errorRetry: { maxNumRetry: 8, retryDelayMs: 500, maxRetryDelayMs: 4_000 },
+    },
   };
 }
 

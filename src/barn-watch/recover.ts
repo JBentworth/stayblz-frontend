@@ -1,18 +1,21 @@
 import { cameraBadge } from "./parse";
 import type { BarnCamera } from "./types";
 
-/** No advancing frames for this long counts as a stall. */
-export const BARN_WATCH_PROGRESS_STALL_MS = 10_000;
-/** Repeated hls.js buffer stalls before a full reload. */
-export const BARN_WATCH_STALL_REPEAT = 3;
+/** No advancing frames for this long starts recovery. */
+export const BARN_WATCH_PROGRESS_STALL_MS = 20_000;
+/** After this long without advancing frames, the chip must say the picture is frozen. */
+export const BARN_WATCH_FROZEN_CHIP_MS = 5_000;
 /** After this long without frames, show Feed interrupted. Recovery keeps going. */
 export const BARN_WATCH_INTERRUPT_MS = 60_000;
 
-export type PlaybackHealth = "idle" | "live" | "reconnecting" | "interrupted";
+export type PlaybackHealth = "idle" | "live" | "buffering" | "reconnecting" | "interrupted";
+
+export type RecoveryAction = "wait" | "soft-recover" | "rebuild";
 
 export function httpStatusNeedsRecovery(status?: number): boolean {
   if (!status) return false;
-  return status === 401 || status === 403 || status === 404 || status === 429 || status >= 500;
+  if (status === 429) return false;
+  return status === 401 || status === 403 || status === 404 || status >= 500;
 }
 
 export function retryAfterSecondsFromHls(data: {
@@ -39,17 +42,72 @@ export function hlsErrorNeedsRecovery(input: {
   status?: number;
   stallCount: number;
 }): boolean {
+  if (input.details === "bufferStalledError") return false;
+  if (input.status === 429) return false;
   if (httpStatusNeedsRecovery(input.status)) return true;
   if (input.fatal) return true;
-  return input.details === "bufferStalledError" && input.stallCount >= BARN_WATCH_STALL_REPEAT;
+  return false;
 }
 
 export function playbackHasStalled(lastAdvanceAt: number, now: number, stallMs = BARN_WATCH_PROGRESS_STALL_MS): boolean {
   return now - lastAdvanceAt >= stallMs;
 }
 
+export function framesAreFrozen(lastAdvanceAt: number, now: number, frozenMs = BARN_WATCH_FROZEN_CHIP_MS): boolean {
+  return lastAdvanceAt > 0 && now - lastAdvanceAt >= frozenMs;
+}
+
 export function feedInterrupted(downSince: number, now: number, limitMs = BARN_WATCH_INTERRUPT_MS): boolean {
   return downSince > 0 && now - downSince >= limitMs;
+}
+
+/** Restart after online or a tab return only when playback is actually stalled. */
+export function shouldRestartAfterResume(input: {
+  lastAdvanceAt: number;
+  now: number;
+  advancing: boolean;
+  stalled?: boolean;
+}): boolean {
+  if (input.advancing) return false;
+  if (input.stalled) return true;
+  return framesAreFrozen(input.lastAdvanceAt, input.now);
+}
+
+/**
+ * After no progress, try recoverMediaError and a live-edge jump before destroying the player.
+ * A rebuild happens only after that soft recovery has already been tried.
+ */
+export function nextRecoveryAction(input: {
+  stalledMs: number;
+  stallMs?: number;
+  softRecoverTried: boolean;
+  rebuilding: boolean;
+}): RecoveryAction {
+  if (input.rebuilding) return "wait";
+  if (input.stalledMs < (input.stallMs ?? BARN_WATCH_PROGRESS_STALL_MS)) return "wait";
+  if (!input.softRecoverTried) return "soft-recover";
+  return "rebuild";
+}
+
+export function liveEdgeSeekTarget(liveSyncPosition: number | null | undefined): number | null {
+  if (typeof liveSyncPosition !== "number" || !Number.isFinite(liveSyncPosition) || liveSyncPosition < 0) return null;
+  return liveSyncPosition;
+}
+
+/** Status chip: last frame stays visible; Reconnecting only while the player is being rebuilt. */
+export function playerStatusChip(input: {
+  health: PlaybackHealth;
+  rebuilding: boolean;
+  frozenMs: number;
+  interrupted: boolean;
+  connecting: boolean;
+}): string | null {
+  if (input.interrupted || input.health === "interrupted") return "Feed interrupted";
+  if (input.rebuilding) return "Reconnecting…";
+  if (input.frozenMs >= BARN_WATCH_FROZEN_CHIP_MS || input.health === "buffering") return "Buffering…";
+  if (input.connecting) return "Connecting to the camera…";
+  if (input.health === "reconnecting") return "Reconnecting…";
+  return null;
 }
 
 /** LIVE is honest only while this camera is marked live and frames are advancing. */
@@ -61,6 +119,7 @@ export function playbackBadge(
   if (source !== "LIVE") return source;
   if (health === "live") return "LIVE";
   if (health === "interrupted") return "Feed interrupted";
+  if (health === "buffering") return "Buffering…";
   if (health === "reconnecting") return "Reconnecting…";
   return "Reconnecting…";
 }
