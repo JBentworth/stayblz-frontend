@@ -75,7 +75,7 @@ export default function CameraPlayer({
   const [frozenMs, setFrozenMs] = useState(0);
   const [muted, setMuted] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
+  const pageHiddenRef = useRef(typeof document !== "undefined" && document.visibilityState === "hidden");
   const displayHealth = stallDisplayHealth({
     frozenMs,
     rebuilding,
@@ -100,11 +100,39 @@ export default function CameraPlayer({
     onHealthRef.current?.(next);
   }, []);
 
+  const resumeFromBackground = useCallback(() => {
+    pageHiddenRef.current = false;
+    const element = video.current;
+    const now = Date.now();
+    lastAdvanceAtRef.current = now;
+    downSinceRef.current = 0;
+    keepFrameRef.current = true;
+    setFrozenMs(0);
+    setRebuilding(false);
+    if (element && element.readyState >= 2) {
+      setHasFrame(true);
+      setPhase("playing");
+      reportHealth("live");
+      void element.play().catch(() => undefined);
+    }
+  }, [reportHealth]);
+
   useEffect(() => {
-    const onVisibility = () => setPageVisible(document.visibilityState !== "hidden");
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        pageHiddenRef.current = true;
+        return;
+      }
+      resumeFromBackground();
+    };
+    const onPageShow = () => resumeFromBackground();
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [resumeFromBackground]);
 
   const retry = useCallback(() => {
     downSinceRef.current = Date.now();
@@ -119,12 +147,15 @@ export default function CameraPlayer({
     const element = video.current;
     const now = Date.now();
     const advancing = Boolean(element && element.currentTime > 0 && now - lastAdvanceAtRef.current < 1_500);
+    if (element && element.readyState >= 2 && !element.error) {
+      void element.play().catch(() => undefined);
+    }
     if (
       !shouldRestartAfterResume({
         lastAdvanceAt: lastAdvanceAtRef.current,
         now,
         advancing,
-        stalled: Boolean(element?.error) || element?.readyState === 0,
+        stalled: Boolean(element?.error),
       })
     ) {
       return;
@@ -137,12 +168,6 @@ export default function CameraPlayer({
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, [resumeIfStalled]);
-
-  const wasVisible = useRef(pageVisible);
-  useEffect(() => {
-    if (pageVisible && !wasVisible.current && camera.status !== "offline") resumeIfStalled();
-    wasVisible.current = pageVisible;
-  }, [camera.status, pageVisible, resumeIfStalled]);
 
   useEffect(() => {
     if (camera.status === "offline") {
@@ -372,6 +397,7 @@ export default function CameraPlayer({
 
     watchdogTimer = window.setInterval(() => {
       if (stopped) return;
+      if (pageHiddenRef.current || document.visibilityState === "hidden") return;
       const now = Date.now();
       if (noteAdvance()) return;
       advancingSince = 0;

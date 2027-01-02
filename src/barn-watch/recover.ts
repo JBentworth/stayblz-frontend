@@ -90,7 +90,12 @@ export function shouldRestartAfterResume(input: {
 }): boolean {
   if (input.advancing) return false;
   if (input.stalled) return true;
-  return framesAreFrozen(input.lastAdvanceAt, input.now);
+  return playbackHasStalled(input.lastAdvanceAt, input.now);
+}
+
+/** Time spent in a hidden tab does not count as a playback stall. */
+export function resumeClockAfterHidden(now: number): number {
+  return now;
 }
 
 /**
