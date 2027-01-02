@@ -55,6 +55,7 @@ const CARD_FORMS = new Set([
   "aqha_genetic_testing_order",
   "aqha_color_testing_order",
   "aqha_unknown_horse_research",
+  "aqha_stallion_breeding_report",
 ]);
 
 export function isJockeyClub(registry: unknown) {
@@ -69,11 +70,12 @@ export function needsIdentity(doc: RegistryForm) {
 
 export function hasCardFields(doc: RegistryForm, registry: string) {
   if (isJockeyClub(registry)) return false;
-  return CARD_FORMS.has(doc.key) || !!doc.cardSurcharge;
+  return CARD_FORMS.has(doc.key) || !!doc.cardSurcharge || doc.paymentRequired === true;
 }
 
 export function filingEmail(doc: RegistryForm, registry: string) {
   if (isJockeyClub(registry)) return null;
+  if (doc.mailOnly) return null;
   return doc.submission?.email || AQHA_FILING_EMAIL[doc.key] || null;
 }
 
