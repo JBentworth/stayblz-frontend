@@ -23,6 +23,7 @@ type Spot = {
 };
 
 const MEMORY_KEY = "stayblz.signature";
+const NO_LISTED_SPOTS: NonNullable<RegistryForm["signatureSpots"]> = [];
 
 /**
  * Highlights every signature box on the owner's PDF copy.
@@ -35,7 +36,7 @@ export default function SignHere({
   prepError = "",
   onRetryPrep,
   signaturesRequired = 1,
-  signatureSpots = [],
+  signatureSpots = NO_LISTED_SPOTS,
   pdfFinal = false,
   onInk,
   onUploaded,
@@ -321,7 +322,7 @@ export default function SignHere({
   );
 }
 
-function SignSheet({ bytes, formKey, signatureSpots = [], placed, focusId, onSpots, onError }: { bytes: Uint8Array; formKey: string; signatureSpots?: RegistryForm["signatureSpots"]; placed: string[]; focusId: string; onSpots: (spots: Spot[]) => void; onError: (message: string) => void }) {
+function SignSheet({ bytes, formKey, signatureSpots = NO_LISTED_SPOTS, placed, focusId, onSpots, onError }: { bytes: Uint8Array; formKey: string; signatureSpots?: RegistryForm["signatureSpots"]; placed: string[]; focusId: string; onSpots: (spots: Spot[]) => void; onError: (message: string) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const spotsRef = useRef<Spot[]>([]);
   const onSpotsRef = useRef(onSpots);
