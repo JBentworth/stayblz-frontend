@@ -1,3 +1,9 @@
+# Claim Game filtered cache, saved picks on 503, and card dedupe
+
+Before merge, main was `390010a414fa8349c78e06ec7210c1a9a30bc864` after #684. After a squash-merge, git revert restores filtered Race Entries reloads that wait with no cached cards, a hard picks error when a refresh 503s, and repeated dam and auction-sale lines. Claim Game stays free. No schema or production data change.
+
+Rollback SHA: `390010a414fa8349c78e06ec7210c1a9a30bc864`.
+
 # Claim Game Jan 1 QA (crash, cache-first paint, comps copy, sale dicts, picks URL)
 
 Before merge, main was `7a6017f13f89f4a09fd2871129addb36cb11f97a` after #687. After a squash-merge, git revert restores the previous Claim Game first paint, **Comps pending** copy, raw catalog-sale dicts, unsynced Top Picks optional filter, and blank My Targets wait. The push-prompt hook order from #680 stays. Claim Game stays free. No schema or production data change.

@@ -394,6 +394,8 @@ export type ClaimBoard = {
   dates: string[] | null;
   /** Horses in payload order, before price-tier regrouping. */
   orderedEntries: ClaimEntry[];
+  /** Backend is still refreshing this board. Show Updating… and keep the rows. */
+  stale: boolean;
 };
 
 export type BoardPage = {
@@ -1836,6 +1838,7 @@ export function parseBoard(value: unknown): ClaimBoard | null {
     availableSires: readNameList(obj.availableSires ?? obj.available_sires),
     dates: readDates(obj.dates),
     orderedEntries: loose.length ? loose : (valueTiers.length ? valueTiers : tiers).flatMap((tier) => tier.entries),
+    stale: obj.stale === true,
   };
 }
 
@@ -1873,6 +1876,7 @@ export function mergeBoards(current: ClaimBoard | null, next: ClaimBoard): Claim
     tierCounts: next.tierCounts.length ? next.tierCounts : current.tierCounts,
     availableSires: next.availableSires.length ? next.availableSires : current.availableSires,
     dates: next.dates ?? current.dates,
+    stale: current.stale || next.stale,
     orderedEntries: (() => {
       const seen = new Set<string>();
       return [...current.orderedEntries, ...next.orderedEntries].filter((entry) => {
