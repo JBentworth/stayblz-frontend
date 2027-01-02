@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
 import { API_BASE, ApiError } from "../api";
+import { useAuth } from "../auth";
 import AlertActionButtons from "./AlertActionButtons";
 import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
-import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
+import { actionFeedback, alertControlErrorMessage, alertNoteErrorAlias, clearAllCopy, eventHeading, falseAlarmToast, historyFeedbackCopy, isCriticalAlert, rollupCopy, suppressedReasonLabel } from "./alertCopy";
+import FeedbackNoteSheet from "./FeedbackNoteSheet";
 import { formatBarnTime, severityLabel } from "./parse";
 import WatchSheet from "./WatchSheet";
 import type { BarnCamera, FalseAlarmReason, PauseMinutes, WatchEvent, WatchFeedback } from "./types";
+import type { User } from "../types";
+
+function feedbackWho(value: string, user: User | null): string {
+  if (!value) return "";
+  if (user && (value === user.id || value === user.displayName)) return user.displayName;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return "";
+  return value;
+}
 
 const FALSE_ALARM_REASONS: { id: Exclude<FalseAlarmReason, "">; label: string }[] = [
   { id: "chores", label: "Barn chores / turnout / walker" },
@@ -32,11 +42,14 @@ export default function AlertHistory({
   onClose: () => void;
   onCameraPause?: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
 }) {
+  const { user } = useAuth();
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const [learned, setLearned] = useState("");
   const [reasonFor, setReasonFor] = useState("");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [noteFor, setNoteFor] = useState<{ eventId: string; action: "cleaning" | "normal" | "real"; pauseMinutes?: PauseMinutes } | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [busy, setBusy] = useState("");
   const [resetting, setResetting] = useState(false);
 
@@ -76,22 +89,48 @@ export default function AlertHistory({
     }
   };
 
-  const act = async (event: WatchEvent, action: "cleaning" | "normal" | "real", pauseMinutes?: PauseMinutes) => {
+  const act = async (
+    event: WatchEvent,
+    action: "cleaning" | "normal" | "real" | "false_alarm",
+    pauseMinutes?: PauseMinutes,
+    falseAlarm?: { reason: string; note?: string },
+    note?: string,
+  ): Promise<boolean> => {
     setBusy(event.id);
     setError("");
     try {
-      const saved = await sendAlertAction(barnId, event.id, action, pauseMinutes);
+      const saved = await sendAlertAction(barnId, event.id, action, pauseMinutes, falseAlarm, note);
+      const savedNote = saved.note || falseAlarm?.note || note || "";
       setEvents((rows) =>
         rows.map((row) =>
           row.id === event.id
-            ? { ...row, acknowledged: saved.acknowledged !== false, action, actionBy: saved.actionBy, actionAt: saved.actionAt }
+            ? {
+                ...row,
+                acknowledged: saved.acknowledged !== false,
+                action,
+                actionBy: saved.actionBy,
+                actionAt: saved.actionAt,
+                feedback: action === "false_alarm" ? "false_alarm" : row.feedback,
+                feedbackReason: (saved.feedbackReason || falseAlarm?.reason || row.feedbackReason) as WatchEvent["feedbackReason"],
+                feedbackNote: saved.feedbackNote || savedNote || row.feedbackNote,
+                feedbackAction: (saved.feedbackAction || action) as WatchEvent["feedbackAction"],
+                feedbackBy: saved.feedbackBy || row.feedbackBy,
+                feedbackAt: saved.feedbackAt || row.feedbackAt,
+              }
             : row,
         ),
       );
-      setFeedback(actionFeedback(action, event, saved));
+      setFeedback(action === "false_alarm" ? falseAlarmToast(isCriticalAlert(event)) : actionFeedback(action, event, saved));
+      if (action === "cleaning" || action === "normal" || action === "real") {
+        setNoteFor({ eventId: event.id, action, pauseMinutes });
+      } else {
+        setNoteFor(null);
+      }
       if (action === "cleaning") onCameraPause?.(camera.id, saved.pausedUntil, saved.pausedBy);
+      return true;
     } catch (caught) {
-      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message, alertNoteErrorAlias(caught.details)) : "The alert could not be updated.");
+      return false;
     } finally {
       setBusy("");
     }
@@ -153,7 +192,30 @@ export default function AlertHistory({
       {feedback ? (
         <p className="bw-alert-feedback" role="status">
           {feedback}
+          {noteFor ? (
+            <button type="button" className="bw-toast-note" onClick={() => setNoteOpen(true)}>
+              Add note
+            </button>
+          ) : null}
         </p>
+      ) : null}
+      {noteOpen && noteFor ? (
+        <FeedbackNoteSheet
+          busy={!!busy}
+          onClose={() => setNoteOpen(false)}
+          onSend={(note) => void act(
+            events.find((row) => row.id === noteFor.eventId) ?? ({ id: noteFor.eventId } as WatchEvent),
+            noteFor.action,
+            noteFor.pauseMinutes,
+            undefined,
+            note,
+          ).then((saved) => {
+            if (!saved) return;
+            setNoteOpen(false);
+            setNoteFor(null);
+            setFeedback("Note saved");
+          })}
+        />
       ) : null}
       {error ? (
         <p className="bw-error-text" role="alert">
@@ -184,14 +246,16 @@ export default function AlertHistory({
                     Open clip
                   </a>
                 ) : null}
-                {event.feedback ? (
+                {historyFeedbackCopy(event) ? (
                   <span className="bw-muted">
-                    {event.feedback === "real" ? "Marked real" : event.feedback === "missed" ? "Marked missed" : "Marked false alarm"}
-                    {event.feedbackReason ? ` · ${FALSE_ALARM_REASONS.find((row) => row.id === event.feedbackReason)?.label ?? event.feedbackReason}` : ""}
+                    {historyFeedbackCopy(event)}
+                    {feedbackWho(event.feedbackBy, user) || event.feedbackAt
+                      ? ` · ${[feedbackWho(event.feedbackBy, user), event.feedbackAt ? formatBarnTime(event.feedbackAt, event.timezone) : ""].filter(Boolean).join(" · ")}`
+                      : ""}
                   </span>
                 ) : null}
                 {alertControls && !event.acknowledged ? (
-                  <AlertActionButtons event={event} busy={busy === event.id} onAction={(action, minutes) => void act(event, action, minutes)} />
+                  <AlertActionButtons event={event} busy={busy === event.id} onAction={(action, minutes, falseAlarm) => void act(event, action, minutes, falseAlarm)} />
                 ) : null}
                 {canTrain && !event.feedback ? (
                   <div className="bw-actions">

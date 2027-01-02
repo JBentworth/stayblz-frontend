@@ -62,8 +62,18 @@ export type WatchOnCall = {
 };
 
 export type WatchFeedback = "" | "real" | "false_alarm" | "missed";
-export type FalseAlarmReason = "" | "chores" | "person" | "animal" | "lighting" | "other";
-export type WatchAlertAction = "" | "cleaning" | "normal" | "real" | "clear_all";
+export type FalseAlarmReason =
+  | ""
+  | "chores"
+  | "person"
+  | "animal"
+  | "lighting"
+  | "other"
+  | "horse_standing"
+  | "no_horse"
+  | "people_in_stall"
+  | "lighting_or_shadow";
+export type WatchAlertAction = "" | "cleaning" | "normal" | "real" | "false_alarm" | "clear_all";
 export type WatchSuppressedReason = "" | "paused" | "quieted" | "rolled_up" | "watch_mode";
 export type PauseMinutes = 15 | 30 | 60;
 
@@ -86,6 +96,10 @@ export type WatchEvent = {
   hasSnapshot: boolean;
   feedback: WatchFeedback;
   feedbackReason: FalseAlarmReason;
+  feedbackNote: string;
+  feedbackAction: WatchAlertAction;
+  feedbackBy: string;
+  feedbackAt: string;
   action: WatchAlertAction;
   actionBy: string;
   actionAt: string;
@@ -108,6 +122,13 @@ export type AlertActionResult = {
   pausedBy: string | null;
   quietUntil: string | null;
   quietTapCount: number;
+  reason: string | null;
+  note: string | null;
+  feedbackReason: string | null;
+  feedbackNote: string | null;
+  feedbackAction: string | null;
+  feedbackBy: string | null;
+  feedbackAt: string | null;
 };
 
 export type ClearAllResult = {

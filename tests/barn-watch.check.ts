@@ -43,6 +43,9 @@ import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import {
   actionFeedback,
+  historyFeedbackCopy,
+  markedFalseCopy,
+  trimFeedbackNote,
   clearAllCopy,
   eventHeading,
   eventTypeLabel,
@@ -370,6 +373,40 @@ test("alert control client matches backend #628 paths, bodies, and 400 codes", a
   const quiet = watchEventsFrom([{ id: "e10", type: "restless", suppressedReason: "quieted", rollupCount: 2, rollupSince: "2027-01-01T20:05:00.000Z", rollupParentId: "e9", rollupLabel: "x 2 since 1:05 PM" }])[0];
   assert.equal(quiet?.suppressedReason, "quieted");
   assert.equal(quiet?.rollupParentId, "e9");
+  assert.equal(parsed?.feedbackNote, "");
+  const noted = watchEventsFrom([{
+    id: "e11",
+    type: "restless",
+    feedback: "false_alarm",
+    feedbackReason: "horse_standing",
+    feedbackNote: "  mare is up  ",
+    feedbackAction: "false_alarm",
+    feedbackBy: "Ada Owner",
+    feedbackAt: "2027-01-01T20:10:00.000Z",
+  }])[0];
+  assert.equal(noted?.feedbackNote, "mare is up");
+  assert.equal(noted?.feedbackBy, "Ada Owner");
+  assert.equal(markedFalseCopy("horse_standing", "mare is up"), 'Marked false: horse standing — "mare is up"');
+  assert.equal(markedFalseCopy("horse_standing"), "Marked false: horse standing");
+  assert.equal(historyFeedbackCopy({ feedback: "false_alarm", feedbackReason: "horse_standing" }), "Marked false: horse standing");
+  assert.equal(trimFeedbackNote("  hi  "), "hi");
+  assert.equal(trimFeedbackNote("   "), "");
+  assert.equal(alertControlErrorMessage("barn_watch_alert_note_invalid", "x"), "Keep the note to 500 characters.");
+  assert.equal(alertControlErrorMessage("barn_watch_false_alarm_note_invalid", "x"), "Keep the note to 500 characters.");
+  assert.equal(alertControlErrorMessage("other", "x", "barn_watch_false_alarm_note_invalid"), "Keep the note to 500 characters.");
+  const actionSaved = alertActionFrom({
+    eventId: "e1",
+    action: "real",
+    acknowledged: true,
+    note: "stall check",
+    feedbackNote: "stall check",
+    feedbackAction: "real",
+    feedbackBy: "11111111-1111-4111-8111-111111111111",
+    feedbackAt: "2027-01-02T00:00:00.000Z",
+  });
+  assert.equal(actionSaved?.feedbackNote, "stall check");
+  assert.equal(actionSaved?.feedbackBy, "11111111-1111-4111-8111-111111111111");
+  assert.equal(watchEventsFrom([{ id: "e12", type: "restless", actionBy: "user-1", actionAt: "2027-01-01T20:10:00.000Z" }])[0]?.feedbackBy, "");
 });
 
 test("alert control UI hides new buttons on a 404 and keeps I've got it", async () => {
