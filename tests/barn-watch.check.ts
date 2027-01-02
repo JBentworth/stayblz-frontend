@@ -627,6 +627,7 @@ test("16 tiles facing a 503 token endpoint stay at or under 20 fetches in any 60
 });
 
 test("a failed scheduled refresh with a valid token keeps the player from recovering", async () => {
+  mock.timers.reset();
   resetTokenFetchGate(0);
   const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
   assert.equal(tokenStillValid(expiresAt), true);

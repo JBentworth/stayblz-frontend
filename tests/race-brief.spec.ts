@@ -199,7 +199,7 @@ test("a race already on the page briefs itself, with no fields to fill in", asyn
   await expect(dialog.getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.locator("input, textarea")).toHaveCount(0);
   await expect(dialog.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
-  await expect(page).not.toHaveURL(/briefing=1/);
+  await expect(page).toHaveURL(/briefing=1/);
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0].body).toMatchObject({
     track: "Remington Park",
@@ -458,8 +458,9 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
   expect(runs[1].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20" });
 });
 
-test("a slow briefing keeps a waiting state, then Try again after a timeout sends one more request", async ({ page }) => {
+test("a slow briefing keeps a waiting state, then Retry after a timeout sends one more request", async ({ page }) => {
   let posts = 0;
+  const kinds: string[] = [];
   let release: (() => void) | null = null;
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -504,11 +505,16 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
     }
     if (path === "/api/ai/race-briefing" && method === "POST") {
       posts += 1;
+      const body = (route.request().postDataJSON() ?? {}) as { factsOnly?: boolean };
+      kinds.push(body.factsOnly === true ? "factsOnly" : "full");
       if (posts === 1) {
         await new Promise<void>((resolve) => {
           release = resolve;
         });
         return route.fulfill({ status: 504, json: { error: "Stayblz is taking too long to answer. Please try again in a moment." } });
+      }
+      if (body.factsOnly === true) {
+        return route.fulfill({ json: { ...structuredBrief, factsOnly: true, summary: "Stored Los Alamitos facts." } });
       }
       return route.fulfill({ json: structuredBrief });
     }
@@ -519,11 +525,12 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   const dialog = page.getByRole("dialog", { name: "Los Alamitos race 8" });
   await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
   release?.();
-  await expect(dialog.getByRole("alert")).toContainText("taking too long");
-  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "taking too long" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Retry" }).click();
   await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
-  expect(posts).toBe(2);
+  expect(posts).toBe(3);
+  expect(kinds).toEqual(["full", "factsOnly", "full"]);
 });
 
 test("the briefing heading stays put when the full briefing replaces the stored facts", async ({ page }) => {
@@ -783,13 +790,15 @@ test("a member who has not agreed does not get a briefing", async ({ page }) => 
   expect(runs).toEqual([]);
 });
 
-test("briefing=1 is consumed so the next race the member opens stays on form", async ({ page }) => {
+test("briefing=1 stays on the address until Close, then the next race opens on Form", async ({ page }) => {
   const runs = await install(page, true);
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
   await expect(page.getByRole("dialog", { name: "Remington Park race 1" }).getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page).not.toHaveURL(/briefing=1/);
+  await expect(page).toHaveURL(/briefing=1/);
   await expect.poll(() => runs.length).toBe(1);
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Remington Park race 1" })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/briefing=1/);
   await page.goto("/stayblz-data?from=2026-12-18&to=2026-12-20");
   await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
   await page.getByRole("button", { name: /Maiden Claiming/ }).click();

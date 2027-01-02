@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { dateLabel } from "../racing/format";
 import { formatRaceMargin } from "./resultsFormat";
 import { hasMarginValue, hasStartingPrice, resultColumnFlags } from "./resultColumns";
+import { ApiError } from "../../api";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode, type PersonRow, type RaceCode, type RaceWhere, type Zone } from "./formfavApi";
 import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
@@ -30,7 +31,13 @@ import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 // ── Race ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-type RaceView = "form" | "predictions" | "result" | "briefing";
+export type RaceView = "form" | "predictions" | "result" | "briefing";
+
+export const BRIEFING_TIMEOUT_NOTICE = "Briefing is taking too long — showing Stayblz data";
+
+function briefingTimedOut(reason: unknown) {
+  return reason instanceof ApiError && (reason.status === 504 || reason.code === "timeout" || reason.status === 0 && reason.code === "timeout");
+}
 
 const briefLoads = new Map<string, Promise<AiResult | null>>();
 
@@ -155,6 +162,8 @@ export function RaceDialog({
   onRaceChange,
   startBriefing = false,
   briefingHorse = "",
+  view: viewProp,
+  onViewChange,
 }: {
   where: RaceWhere;
   onClose: () => void;
@@ -162,6 +171,9 @@ export function RaceDialog({
   /** Open on the Briefing tab. Used by old `/ai?tool=race-briefing` links. */
   startBriefing?: boolean;
   briefingHorse?: string;
+  /** When set, the race tab comes from the caller (Stayblz Data URL). */
+  view?: RaceView;
+  onViewChange?: (view: RaceView) => void;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
   /**
@@ -185,7 +197,16 @@ export function RaceDialog({
   }, [openedKey]);
   const card = useCardRaceNumbers(current, cardRaces);
   const nav = raceNavState(card, current.race);
-  const [view, setView] = useState<RaceView>(startBriefing ? "briefing" : "form");
+  const [innerView, setInnerView] = useState<RaceView>(startBriefing ? "briefing" : "form");
+  const view = viewProp ?? innerView;
+  const setView = (next: RaceView) => {
+    onViewChange?.(next);
+    if (viewProp == null) setInnerView(next);
+  };
+  useEffect(() => {
+    if (viewProp != null) return;
+    setInnerView(startBriefing ? "briefing" : "form");
+  }, [startBriefing, viewProp]);
   const barRef = useRef<HTMLDivElement>(null!);
   const goTo = (race: number | null) => {
     if (race == null || race === current.race) return;
@@ -290,20 +311,28 @@ function RaceDialogBody({
   const [brief, setBrief] = useState<AiResult | null>(null);
   const [briefError, setBriefError] = useState("");
   const [briefBusy, setBriefBusy] = useState(false);
+  const [briefTimedOut, setBriefTimedOut] = useState(false);
+  const briefAttempt = useRef(0);
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
   const hidePrize = form != null && prizeAmount !== null && readRaceMoney(form).purse === prizeAmount;
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
-  const loadBrief = () => {
-    if (!form || brief || briefBusy) return;
+  const loadBrief = (retry = false) => {
+    if (!form || briefBusy) return;
+    if (!retry && brief) return;
     if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
     if (!hasSuite(ai.status)) {
       setBriefError("Unlock Stayblz AI to brief this race. Nothing was generated.");
       return;
     }
+    const attempt = ++briefAttempt.current;
     setBriefBusy(true);
     setBriefError("");
+    if (retry) {
+      setBrief(null);
+      setBriefTimedOut(false);
+    }
     const body = {
       ...(briefingHorse ? { horse: briefingHorse } : {}),
       race: form.raceName ?? "",
@@ -317,17 +346,34 @@ function RaceDialogBody({
       source: "entries-results",
     };
     const key = JSON.stringify(body);
+    if (retry) briefLoads.delete(key);
     const pending = briefLoads.get(key) ?? aiApi.run("race-briefing", body);
     briefLoads.set(key, pending);
     void pending
       .then((result) => {
+        if (attempt !== briefAttempt.current) return;
         if (!result || !briefingHasVisibleContent(result)) setBriefError("Stayblz AI returned no briefing. Nothing was added.");
         else setBrief(result);
       })
-      .catch((reason) => setBriefError(reason instanceof Error && reason.message.trim() ? reason.message : "The briefing could not be loaded."))
+      .catch(async (reason) => {
+        if (attempt !== briefAttempt.current) return;
+        if (briefingTimedOut(reason)) {
+          setBriefTimedOut(true);
+          setBriefBusy(false);
+          try {
+            const facts = await aiApi.run("race-briefing", { ...body, factsOnly: true });
+            if (attempt !== briefAttempt.current) return;
+            if (facts && briefingHasVisibleContent(facts)) setBrief(facts);
+          } catch {
+            /* Stayblz data is optional when the full briefing times out. */
+          }
+          return;
+        }
+        setBriefError(reason instanceof Error && reason.message.trim() ? reason.message : "The briefing could not be loaded.");
+      })
       .finally(() => {
         if (briefLoads.get(key) === pending) briefLoads.delete(key);
-        setBriefBusy(false);
+        if (attempt === briefAttempt.current) setBriefBusy(false);
       });
   };
   useEffect(() => {
@@ -498,11 +544,24 @@ function RaceDialogBody({
           {view === "briefing" && (
             <div className="sd-brief">
               {briefBusy && <p className="sd-muted" role="status">Loading the race briefing…</p>}
+              {briefTimedOut && (
+                <p className="sd-muted" role="status">
+                  {BRIEFING_TIMEOUT_NOTICE}{" "}
+                  <button type="button" className="cm-link" onClick={() => loadBrief(true)}>
+                    Retry
+                  </button>
+                </p>
+              )}
+              {brief?.notice ? (
+                <p className="sd-muted" role="status">
+                  {brief.notice}
+                </p>
+              ) : null}
               {briefError && (
                 <p className="sd-muted" role="alert">
                   {briefError}{" "}
                   {briefError.startsWith("Unlock Stayblz AI") ? <a href={AI_UNLOCK}>Open billing</a> : (
-                    <button type="button" className="cm-link" onClick={() => { setBriefError(""); loadBrief(); }}>Try again</button>
+                    <button type="button" className="cm-link" onClick={() => { setBriefError(""); loadBrief(true); }}>Try again</button>
                   )}
                 </p>
               )}

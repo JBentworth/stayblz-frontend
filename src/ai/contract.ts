@@ -130,6 +130,8 @@ export type AiResult = {
   briefing: StructuredRaceBriefing | null;
   usage: AiUsage | null;
   factsOnly: boolean;
+  degraded?: boolean;
+  notice?: string;
 };
 
 export const HUB_TOOLS = ["note-to-invoice", "barn-copilot", "sale-hip", "stallion-match"] as const;
@@ -492,14 +494,29 @@ export function parseResult(value: unknown): AiResult | null {
   const race = parseRace(obj) ?? parseRace(root);
   const briefing = parseStructuredBriefing(root);
   const usage = parseUsage(root.usage ?? obj.usage);
-  if (!title && !summary && !sections.length && !bullets.length && !highlights.length && !facts.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race && !briefing?.structured) return null;
+  const degraded =
+    root.degraded === true ||
+    obj.degraded === true ||
+    root.degraded === 1 ||
+    obj.degraded === 1 ||
+    /^(?:true|1|yes|degraded)$/i.test(String(root.degraded ?? obj.degraded ?? "").trim());
+  const notice =
+    text(root.notice) ||
+    text(obj.notice) ||
+    text(root.degradedNotice) ||
+    text(obj.degradedNotice) ||
+    text(root.degradedMessage) ||
+    text(obj.degradedMessage) ||
+    "";
+  if (!title && !summary && !sections.length && !bullets.length && !highlights.length && !facts.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race && !briefing?.structured && !degraded) return null;
   const factsOnly = root.factsOnly === true || obj.factsOnly === true || root.facts_only === true || obj.facts_only === true || briefing?.factsOnly === true;
-  return { title, summary, sections, bullets, highlights, facts, sources, lines, warnings, matches, actions, race, briefing, usage, factsOnly };
+  return { title, summary, sections, bullets, highlights, facts, sources, lines, warnings, matches, actions, race, briefing, usage, factsOnly, degraded, notice };
 }
 
 /** A race briefing must show a draft, not an empty card with only the disclosure. */
 export function briefingHasVisibleContent(result: AiResult): boolean {
   if (result.briefing?.structured) return true;
+  if (result.degraded && (result.notice || result.summary || result.title)) return true;
   if (result.title || result.summary || result.sections.length || result.bullets.length || result.warnings.length) return true;
   const race = result.race;
   return Boolean(race && (race.pending || race.paceScenario || race.keyContenders.length || race.valueAngles.length || race.watchouts.length));

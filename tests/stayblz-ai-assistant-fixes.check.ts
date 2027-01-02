@@ -35,6 +35,17 @@ test("degraded stakes replies keep a notice whether or not the field is present"
   assert.match(split?.card ?? "", /Stayblz card/);
 });
 
+test("degraded stallion comparison table replies keep the notice", () => {
+  const turn = parseAssistantTurn({
+    degraded: true,
+    notice: "Live search unavailable — showing Stayblz data",
+    table: "| Stallion | Stud Fee |\n| --- | --- |\n| Curlin | $250,000 |",
+  });
+  assert.equal(turn?.degraded, true);
+  assert.equal(turn?.notice, "Live search unavailable — showing Stayblz data");
+  assert.match(turn?.reply ?? "", /Curlin/);
+});
+
 test("note draft 503 and ai_unavailable prefer a clear backend message or the manual fallback", () => {
   const vague = draftFailure(new ApiError(503, "Stayblz AI couldn't finish that. Try again.", "ai_unavailable", 0, { error: "Stayblz AI couldn't finish that. Try again.", code: "ai_unavailable" }));
   assert.equal(vague.manual, true);
