@@ -70,7 +70,16 @@ async function fulfillHls(route: Route, path: string) {
 
 async function mockTvApis(
   page: Page,
-  opts: { signedIn?: boolean; approve?: boolean; alarm?: boolean; claimAfter?: number; partial?: string[]; failApprove?: boolean } = {},
+  opts: {
+    signedIn?: boolean;
+    approve?: boolean;
+    alarm?: boolean;
+    claimAfter?: number;
+    partial?: string[];
+    failApprove?: boolean;
+    role?: "owner" | "manager" | "member";
+    snapshotFail?: { current: boolean };
+  } = {},
 ) {
   const state = {
     claims: 0,
@@ -91,7 +100,7 @@ async function mockTvApis(
     if (path === "/api/features") {
       return json({ barnWatch: true, barnWatchTv: true, barnWatchCalls: true, reproduction: true });
     }
-    if (path === "/api/workspaces") return json({ stables: [{ id: barnId, name: "Supreme Q Racing", role: "owner" }] });
+    if (path === "/api/workspaces") return json({ stables: [{ id: barnId, name: "Supreme Q Racing", role: opts.role ?? "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/feed") return json({ posts: [] });
     if (path === "/api/team-messages") return json({ conversations: [] });
@@ -142,6 +151,7 @@ async function mockTvApis(
       });
     }
     if (path === "/api/tv/barn-watch/snapshot") {
+      if (opts.snapshotFail?.current) return json({ error: "The barn cameras could not be loaded." }, 503);
       if (!state.approved && !opts.signedIn) return json({ error: "This TV session is no longer valid.", code: "tv_session_invalid" }, 401);
       return json(snapshotBody(opts.alarm === true, opts.partial ?? []));
     }
@@ -265,6 +275,96 @@ test("TV dashboard hides the mare panel when mare data is partial", async ({ pag
   await expect(page.getByRole("heading", { name: /Stall 1 · Foaling/ })).toBeVisible();
   await expect(page.getByTestId("barn-watch-tv-mare")).toHaveCount(0);
   await expect(page.getByText("Mare details unavailable")).toHaveCount(0);
+});
+
+test("managers and invited viewers do not see Pair a TV", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const role of ["manager", "member"] as const) {
+    await mockTvApis(page, { signedIn: true, role });
+    await page.goto("/workspace/barn-watch");
+    await expect(page.getByRole("heading", { name: "Barn Watch" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("barn-watch-pair-tv-entry")).toHaveCount(0);
+    await expect(page.getByTestId("barn-watch-pair-tv")).toHaveCount(0);
+  }
+});
+
+test("TV dashboard shows Connection lost, retrying and keeps the alarm banner", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "stayblz.barnWatchTv.session",
+      JSON.stringify({ paired: true, barnId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", displayName: "House TV", expiresAt: "2027-03-02T20:00:00.000Z" }),
+    );
+  });
+  const snapshotFail = { current: false };
+  const mock = await mockTvApis(page, { alarm: true, claimAfter: 1, snapshotFail });
+  mock.approved = true;
+  await page.goto("/tv/barn-watch");
+  await expect(page.getByTestId("barn-watch-tv-dashboard")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("barn-watch-tv-alarm")).toBeVisible();
+  snapshotFail.current = true;
+  await expect(page.getByTestId("barn-watch-tv-offline")).toHaveText("Connection lost, retrying", { timeout: 15_000 });
+  await expect(page.getByTestId("barn-watch-tv-alarm")).toBeVisible();
+  snapshotFail.current = false;
+  await expect(page.getByTestId("barn-watch-tv-offline")).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("TV kiosk requests a screen wake lock", async ({ page }) => {
+  await page.addInitScript(() => {
+    const state = { requests: 0 };
+    (window as Window & { __wakeLockRequests?: number }).__wakeLockRequests = 0;
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async () => {
+          state.requests += 1;
+          (window as Window & { __wakeLockRequests?: number }).__wakeLockRequests = state.requests;
+          return {
+            released: false,
+            release: async () => undefined,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+          };
+        },
+      },
+    });
+  });
+  await mockTvApis(page);
+  await page.goto("/tv/barn-watch");
+  await expect(page.getByTestId("barn-watch-tv-code")).toHaveText("K7M-4QX", { timeout: 15_000 });
+  await expect.poll(async () => page.evaluate(() => (window as Window & { __wakeLockRequests?: number }).__wakeLockRequests ?? 0)).toBeGreaterThan(0);
+});
+
+test("TV camera keeps the last frame after a hidden tab and shows no reconnect cover", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "stayblz.barnWatchTv.session",
+      JSON.stringify({ paired: true, barnId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", displayName: "House TV", expiresAt: "2027-03-02T20:00:00.000Z" }),
+    );
+  });
+  const mock = await mockTvApis(page, { claimAfter: 1 });
+  mock.approved = true;
+  await page.goto("/tv/barn-watch");
+  await expect(page.getByTestId("barn-watch-tv-dashboard")).toBeVisible({ timeout: 15_000 });
+  const player = page.getByTestId("barn-watch-tile-player").first();
+  await expect(player).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(6_000);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+  });
+  await expect(page.locator(".bw-overlay")).toHaveCount(0);
+  await expect(player).toBeVisible();
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
 });
 
 test("existing Stayblz TV route is unchanged", async ({ page }) => {

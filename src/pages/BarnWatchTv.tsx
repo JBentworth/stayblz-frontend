@@ -12,7 +12,7 @@ import {
   warningAlarms,
   writeMutedPreference,
 } from "../barn-watch/tv/alarms";
-import { claimTvPairing, createTvPairing, fetchTvSnapshot, requestTvCameraToken, TV_POLL_MS } from "../barn-watch/tv/api";
+import { claimTvPairing, createTvPairing, fetchTvSnapshot, requestTvCameraToken, TV_POLL_MS, TV_RETRY_MS } from "../barn-watch/tv/api";
 import { dueCountdownLabel, formatDueDate, healthChip, modeLabel, tvClockParts } from "../barn-watch/tv/clock";
 import { activateTvControl, moveTvFocus } from "../barn-watch/tv/focus";
 import { emptyPairingState, PAIRING_INSTRUCTION, reducePairing, shouldPollClaim } from "../barn-watch/tv/pairing";
@@ -25,6 +25,7 @@ import {
   writeStoredSession,
 } from "../barn-watch/tv/storage";
 import type { TvCamera, TvSnapshot } from "../barn-watch/tv/types";
+import { requestScreenWakeLock, wakeLockIsHeld } from "../barn-watch/tv/wakeLock";
 import type { BarnCamera } from "../barn-watch/types";
 import "../barn-watch/tv/barn-watch-tv.css";
 
@@ -39,17 +40,9 @@ function asBarnCamera(camera: TvCamera, barnId: string): BarnCamera {
     playbackPath: barnId ? `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(camera.id)}/hls/index.m3u8` : "",
     mainPlaybackPath: barnId ? `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(camera.id)}/hls/main/index.m3u8` : "",
     snapshotPath: "",
+    pausedUntil: null,
+    pausedBy: null,
   };
-}
-
-async function requestWakeLock() {
-  try {
-    const wakeLock = navigator.wakeLock;
-    if (!wakeLock?.request) return null;
-    return await wakeLock.request("screen");
-  } catch {
-    return null;
-  }
 }
 
 export default function BarnWatchTv() {
@@ -62,6 +55,7 @@ export default function BarnWatchTv() {
   const [fullscreen, setFullscreen] = useState(false);
   const snapshotRef = useRef<TvSnapshot | null>(null);
   const barnIdRef = useRef(readStoredSession()?.barnId ?? "");
+  const connectionLostRef = useRef(false);
   const pollTimer = useRef(0);
   const claimTimer = useRef(0);
   const wakeLock = useRef<WakeLockSentinel | null>(null);
@@ -118,17 +112,34 @@ export default function BarnWatchTv() {
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
 
+  const wakeLockWanted = useRef(true);
   const holdWakeLock = useCallback(async () => {
-    wakeLock.current = await requestWakeLock();
+    if (!wakeLockWanted.current || wakeLockIsHeld(wakeLock.current)) return;
+    const sentinel = await requestScreenWakeLock();
+    if (!wakeLockWanted.current) {
+      void sentinel?.release().catch(() => undefined);
+      return;
+    }
+    wakeLock.current = sentinel;
+    sentinel?.addEventListener("release", () => {
+      if (wakeLock.current === sentinel) wakeLock.current = null;
+      if (wakeLockWanted.current && document.visibilityState === "visible") void holdWakeLock();
+    });
   }, []);
 
   useEffect(() => {
+    wakeLockWanted.current = true;
     void holdWakeLock();
     const onVisible = () => {
       if (document.visibilityState === "visible") void holdWakeLock();
     };
+    const keepAwake = window.setInterval(() => {
+      if (document.visibilityState === "visible") void holdWakeLock();
+    }, 15_000);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      wakeLockWanted.current = false;
+      window.clearInterval(keepAwake);
       document.removeEventListener("visibilitychange", onVisible);
       void wakeLock.current?.release().catch(() => undefined);
     };
@@ -154,6 +165,7 @@ export default function BarnWatchTv() {
       const next = await fetchTvSnapshot();
       snapshotRef.current = next;
       setSnapshot(next);
+      connectionLostRef.current = false;
       setConnectionLost(false);
       if (!barnIdRef.current && next.cameras[0]) {
         try {
@@ -181,8 +193,8 @@ export default function BarnWatchTv() {
         dispatch({ type: "session_invalid" });
         return false;
       }
-      if (snapshotRef.current) setConnectionLost(true);
-      else setConnectionLost(true);
+      connectionLostRef.current = true;
+      setConnectionLost(true);
       return false;
     }
   }, []);
@@ -273,7 +285,7 @@ export default function BarnWatchTv() {
     const tick = async () => {
       if (stopped) return;
       await loadSnapshot();
-      if (!stopped) pollTimer.current = window.setTimeout(() => void tick(), TV_POLL_MS);
+      if (!stopped) pollTimer.current = window.setTimeout(() => void tick(), connectionLostRef.current ? TV_RETRY_MS : TV_POLL_MS);
     };
     pollTimer.current = window.setTimeout(() => void tick(), TV_POLL_MS);
     const onOnline = () => void loadSnapshot();

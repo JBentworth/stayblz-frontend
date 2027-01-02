@@ -6,6 +6,7 @@ import type { TvClaimApproved, TvOwnerPairing, TvOwnerSession, TvPairingCreated,
 
 export const TV_SNAPSHOT_TIMEOUT_MS = 8_000;
 export const TV_POLL_MS = 7_000;
+export const TV_RETRY_MS = 2_000;
 
 type TvFetchResult = { status: number; body: unknown; retryAfterSeconds: number };
 

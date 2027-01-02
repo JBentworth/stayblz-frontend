@@ -23,6 +23,7 @@ import {
   tvCameraTokenPath,
 } from "../src/barn-watch/tv/parse.ts";
 import { emptyPairingState, PAIRING_INSTRUCTION, reducePairing, shouldPollClaim } from "../src/barn-watch/tv/pairing.ts";
+import { requestScreenWakeLock, wakeLockIsHeld } from "../src/barn-watch/tv/wakeLock.ts";
 import type { TvAlert } from "../src/barn-watch/tv/types.ts";
 
 const pairing = {
@@ -30,7 +31,7 @@ const pairing = {
   code: "K7M4QX",
   displayCode: "K7M-4QX",
   claimSecret: "claim-secret",
-  expiresAt: "2027-01-01T21:00:00.000Z",
+  expiresAt: "2028-01-01T21:00:00.000Z",
   interval: 3,
 };
 
@@ -162,15 +163,15 @@ test("pairing state machine waits, expires, regenerates, and stores approval", (
   state = reducePairing(state, { type: "created", pairing });
   assert.equal(state.phase, "waiting");
   assert.equal(state.displayCode, "K7M-4QX");
-  assert.equal(shouldPollClaim(state, Date.parse("2027-01-01T20:50:00.000Z")), true);
+  assert.equal(shouldPollClaim(state, Date.parse("2028-01-01T20:50:00.000Z")), true);
   state = reducePairing(state, { type: "pending" });
   assert.equal(state.phase, "waiting");
-  state = reducePairing(state, { type: "tick", now: Date.parse("2027-01-01T21:00:00.000Z") });
+  state = reducePairing(state, { type: "tick", now: Date.parse("2028-01-01T21:00:00.000Z") });
   assert.equal(state.phase, "expired");
   assert.equal(shouldPollClaim(state), false);
   state = reducePairing(state, { type: "retry" });
   assert.equal(state.phase, "requesting");
-  state = reducePairing(state, { type: "created", pairing: { ...pairing, expiresAt: "2027-01-01T22:00:00.000Z" } });
+  state = reducePairing(state, { type: "created", pairing: { ...pairing, expiresAt: "2028-01-01T22:00:00.000Z" } });
   state = reducePairing(state, {
     type: "approved",
     barnId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -222,6 +223,20 @@ test("pairing claim secrets are not written to localStorage helpers", async () =
   const storage = await import("../src/barn-watch/tv/storage.ts");
   assert.equal("writeStoredPairing" in storage, false);
   assert.equal("readStoredPairing" in storage, false);
+});
+
+test("wake lock helper holds the screen when the browser supports it", async () => {
+  const sentinel = { released: false } as WakeLockSentinel;
+  const held = await requestScreenWakeLock({
+    request: async (type) => {
+      assert.equal(type, "screen");
+      return sentinel;
+    },
+  });
+  assert.equal(held, sentinel);
+  assert.equal(wakeLockIsHeld(held), true);
+  assert.equal(wakeLockIsHeld({ released: true } as WakeLockSentinel), false);
+  assert.equal(await requestScreenWakeLock(undefined), null);
 });
 
 test("TV dashboard is read-only and has no acknowledge controls", () => {

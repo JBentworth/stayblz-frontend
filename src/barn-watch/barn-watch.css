@@ -29,14 +29,6 @@
   gap: 12px;
 }
 
-.bw-pair-tv-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.bw-pair-tv-head h2,
 .bw-pair-tv h3 {
   margin: 0;
   color: var(--gx-text);
