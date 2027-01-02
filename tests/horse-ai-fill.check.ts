@@ -175,6 +175,21 @@ test("a close sire spelling updates to the canonical published sire", () => {
   assert.equal(kept.some((write) => write.field === "sire"), false);
 });
 
+test("AI Fill reads a root or facts registration number", () => {
+  const rooted = parseHorseAiFill({
+    matched: true,
+    registration_number: 4847210,
+    profile: { name: "Bundle Doe", breed: "Quarter Horse", sire: "Hennessy" },
+  });
+  assert.equal(rooted.profile.registrationNumber, "4847210");
+  const facts = parseHorseAiFill({
+    matched: true,
+    profile: { name: "Bundle Doe", breed: "Quarter Horse" },
+    facts: [{ label: "Registration Number", value: "4847210" }],
+  });
+  assert.equal(facts.profile.registrationNumber, "4847210");
+});
+
 test("missing labels name the two fields AI Fill still needs", () => {
   assert.deepEqual(aiFillMissingLabels({ name: "", sire: "", dam: "" }, false), ["Horse name", "Sire"]);
   assert.deepEqual(aiFillMissingLabels({ name: "Perfect Practice", sire: "", dam: "" }, false), ["Sire"]);

@@ -100,16 +100,17 @@ const bundleFill = {
   billing: { billed: true, priceCents: 10, cached: false, complimentary: false },
 };
 
-type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail" | "bundle" | "transient";
+type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail" | "bundle" | "transient" | "regRoot";
 
-async function install(page: Page, mode: FillMode) {
+async function install(page: Page, mode: FillMode, lookup?: Record<string, unknown>) {
   const fills: unknown[] = [];
   const consents: unknown[] = [];
   const saves: unknown[] = [];
   let fillCalls = 0;
+  let lookupCalls = 0;
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
-  await page.route("**/api/**", (route) => fulfill(route, mode, fills, consents, saves, () => fillCalls, (n) => { fillCalls = n; }));
-  return { fills, consents, saves, fillCalls: () => fillCalls };
+  await page.route("**/api/**", (route) => fulfill(route, mode, fills, consents, saves, () => fillCalls, (n) => { fillCalls = n; }, () => lookupCalls, (n) => { lookupCalls = n; }, lookup));
+  return { fills, consents, saves, fillCalls: () => fillCalls, lookupCalls: () => lookupCalls };
 }
 
 async function fulfill(
@@ -120,6 +121,9 @@ async function fulfill(
   saves: unknown[],
   getCalls: () => number,
   setCalls: (n: number) => void,
+  getLookups: () => number,
+  setLookups: (n: number) => void,
+  lookup?: Record<string, unknown>,
 ) {
   const url = new URL(route.request().url());
   const path = url.pathname;
@@ -129,7 +133,8 @@ async function fulfill(
   if (path === "/api/features") return json(mode === "off" ? { catalogLookup: true, catalogAnyHorse: true } : { horseAiFill: true });
   if (path === "/api/workspaces") return json({ stables: [{ id: STABLE, name: "North Barn", role: "owner" }] });
   if (path === "/api/horses/lookup-public" && method === "POST") {
-    return json({ matched: false, horseName: "", suggestions: [], profileFields: {}, facts: [], raceHistory: [], suggestedBio: "", referenceLinks: [], sources: [] });
+    setLookups(getLookups() + 1);
+    return json(lookup ?? { matched: false, horseName: "", suggestions: [], profileFields: {}, facts: [], raceHistory: [], suggestedBio: "", referenceLinks: [], sources: [] });
   }
   if (path === "/api/horses/ai-fill" && method === "POST") {
     fills.push(route.request().postDataJSON());
@@ -156,6 +161,13 @@ async function fulfill(
       return json({ matched: false, partial: false, transient: true, profile: {}, filledFields: [], missingFields: [], sources: [], note: "AI Fill could not finish. Try again.", billing: { billed: false, priceCents: 10, cached: false, complimentary: true } });
     }
     if (mode === "bundle") return json(bundleFill);
+    if (mode === "regRoot") {
+      return json({
+        ...bundleFill,
+        profile: { ...bundleFill.profile, registrationNumber: null },
+        registration_number: 4847210,
+      });
+    }
     return json(mode === "unregistered" ? unregisteredFill : registeredFill);
   }
   if (path === "/api/workspace/billing/feature-consents" && method === "GET") {
@@ -705,4 +717,97 @@ test("/account/horses renders without React error #310", async ({ page }) => {
   await page.waitForTimeout(800);
   expect(errors.filter((line) => /#310|Rendered more hooks/i.test(line)), errors.join("\n")).toEqual([]);
   await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
+});
+
+async function fieldClearOfFooter(page: Page, fieldId: string) {
+  return page.evaluate((id) => {
+    const field = document.getElementById(id);
+    const foot = document.querySelector(".cm-editor .cm-sheet-foot");
+    const body = document.querySelector(".cm-editor .cm-sheet-body");
+    if (!(field instanceof HTMLElement) || !(foot instanceof HTMLElement) || !(body instanceof HTMLElement)) return false;
+    field.scrollIntoView({ block: "center", inline: "nearest" });
+    const fieldBox = field.getBoundingClientRect();
+    const footBox = foot.getBoundingClientRect();
+    return fieldBox.bottom <= footBox.top + 1 && fieldBox.top >= body.getBoundingClientRect().top - 1;
+  }, fieldId);
+}
+
+for (const viewport of [
+  { name: "desktop", width: 1280, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`Save footer does not hide Add Horse fields on ${viewport.name}`, async ({ page }) => {
+    await install(page, "on");
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await openAddHorse(page);
+    const dialog = page.getByRole("dialog", { name: "Add a horse" });
+    await expect(dialog.getByRole("button", { name: /Save & add photos/ })).toBeVisible();
+    expect(await fieldClearOfFooter(page, "horse-field-name"), `${viewport.name} registered name`).toBe(true);
+    expect(await fieldClearOfFooter(page, "horse-field-registrationNumber"), `${viewport.name} registration`).toBe(true);
+    expect(await fieldClearOfFooter(page, "horse-field-sex"), `${viewport.name} sex`).toBe(true);
+    await dialog.locator(".cm-sheet-body").evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    expect(await fieldClearOfFooter(page, "horse-field-name"), `${viewport.name} registered name after scroll`).toBe(true);
+    expect(await fieldClearOfFooter(page, "horse-field-description"), `${viewport.name} about after scroll`).toBe(true);
+    await dialog.locator(".cm-sheet-body").evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    const lastClear = await page.evaluate(() => {
+      const foot = document.querySelector(".cm-editor .cm-sheet-foot");
+      const last = document.querySelector(".cm-editor .cm-ed-share") ?? document.querySelector(".cm-editor .cm-vis");
+      if (!(foot instanceof HTMLElement) || !(last instanceof HTMLElement)) return false;
+      return last.getBoundingClientRect().bottom <= foot.getBoundingClientRect().top + 1;
+    });
+    expect(lastClear, `${viewport.name} last details sit above the save footer`).toBe(true);
+    await mkdir(ART, { recursive: true });
+    await page.screenshot({ path: `${ART}/horse-add-footer-${viewport.width}.png` });
+  });
+}
+
+test("phone Add Horse waits for AI Fill before public lookup", async ({ page }) => {
+  const api = await install(page, "on");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Perfect Practice");
+  await dialog.locator("#horse-field-sire").fill("One Famous Eagle");
+  await dialog.getByLabel("Registered name").blur();
+  await page.waitForTimeout(800);
+  expect(api.lookupCalls()).toBe(0);
+  await expect(dialog.getByText("No public records found yet")).toHaveCount(0);
+  await expect(dialog.getByText("Looking up public records…")).toHaveCount(0);
+  await headerFill(page).click();
+  await expect(dialog.locator("#horse-field-breed")).toHaveValue("Quarter Horse");
+  await expect.poll(() => api.lookupCalls()).toBeGreaterThan(0);
+});
+
+test("AI Fill fills Registration Number from a root registration_number", async ({ page }) => {
+  await install(page, "regRoot");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Bundle Doe");
+  await dialog.locator("#horse-field-sire").fill("Hennesey");
+  await headerFill(page).click();
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("4847210");
+});
+
+test("public lookup fills Registration Number when the lookup returns one", async ({ page }) => {
+  await install(page, "miss", {
+    matched: true,
+    horseName: "Bundle Doe",
+    registrationNumber: "4847210",
+    profileFields: { breed: "Quarter Horse", sire: "Hennessy" },
+    facts: [],
+    raceHistory: [],
+    suggestedBio: "",
+    referenceLinks: [],
+    sources: [],
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Bundle Doe");
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("4847210");
 });
