@@ -1,8 +1,8 @@
 # Barn Watch member invites
 
-Before merge, main was `7a6017f13f89f4a09fd2871129addb36cb11f97a`. After a squash-merge, git revert restores the previous People tab email/phone invite form, public profiles without Invite to Barn Watch, and the token invite landing. #674 badge fit and tab-return stay. #669 Pair a TV stays. Needs backend `#637`. No schema or production data change on the frontend.
+Before merge, main was `0d443deffea7f3f88333aa1eb8580dba87f3036f`. After a squash-merge, git revert restores the previous People tab email/phone invite form, public profiles without Invite to Barn Watch, and the token invite landing. #674 badge fit and tab-return stay. #669 Pair a TV stays. #671 phone polish, layout memory, and the 1-up stack stay. Needs backend `#637`. No schema or production data change on the frontend.
 
-Rollback SHA: `7a6017f13f89f4a09fd2871129addb36cb11f97a`.
+Rollback SHA: `0d443deffea7f3f88333aa1eb8580dba87f3036f`.
 
 # Barn Watch alert snapshots
 
