@@ -38,6 +38,8 @@ async function mockApp(
     targets?: unknown;
     blocked?: boolean;
     theme?: "light" | "dark";
+    notifiedEventId?: string;
+    alarm?: boolean;
   } = {},
 ) {
   const user = opts.user ?? owner;
@@ -141,7 +143,16 @@ async function mockApp(
     }
     if (path === `/api/barns/${stable}/watch-oncall`) return json({ userIds: [] });
     if (path === `/api/barns/${stable}/watch-alerts/me`) return json({ inApp: true, sms: false, email: false, call: false });
-    if (path === `/api/barns/${stable}/watch-events`) return json([]);
+    if (path === `/api/barns/${stable}/watch-events`) {
+      return json(
+        opts.alarm
+          ? [{ id: "event-viewer-1", cameraId, cameraName: "Foaling stall", type: "foaling", severity: "high", createdAt: "2027-01-02T08:05:00.000Z", acknowledged: false }]
+          : [],
+      );
+    }
+    if (path === `/api/barn-watch/${stable}/cameras/${cameraId}/pause`) {
+      return json({ cameraId, pausedUntil: null, pausedBy: null });
+    }
     if (path.startsWith(`/api/barns/${stable}/cameras/`) && path.endsWith("/monitoring")) {
       return json({ mode: "watch", sensitivity: "med", threshold: 0.65, timezone: "America/Denver", schedule: "always", zones: [], recipients: null });
     }
@@ -217,7 +228,16 @@ async function mockApp(
       state.declined = true;
       return json({ declined: true, id: inviteId });
     }
-    if (path.startsWith("/api/notifications")) return json({ items: [], unread: 0, settings: {}, categories: [] });
+    if (path.startsWith("/api/notifications")) {
+      return json({
+        items: opts.notifiedEventId
+          ? [{ id: "n1", kind: "reproduction", link: `/barn-watch/${stable}?camera=${cameraId}&event=${opts.notifiedEventId}`, title: "Foaling", body: "Open the live view.", at: "2027-01-02T08:05:00.000Z", read: false }]
+          : [],
+        unread: 0,
+        settings: {},
+        categories: [],
+      });
+    }
     return json({});
   });
   return state;
@@ -269,13 +289,16 @@ test("search chips cover invited, viewer, and member at 390px", async ({ page })
   await expect(results.getByText("Member", { exact: true })).toBeVisible();
 });
 
-test("a manager can search and invite from People at 390px", async ({ page }) => {
+test("a manager cannot search or invite from People or a profile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockApp(page, { role: "manager" });
   await page.goto("/workspace/barn-watch");
-  await page.getByRole("tab", { name: "People" }).click();
-  await expect(page.getByLabel("Find someone on Stayblz")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Not on Stayblz? Invite by email or phone" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Cameras" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("tab", { name: "People" })).toHaveCount(0);
+  await expect(page.getByLabel("Find someone on Stayblz")).toHaveCount(0);
+  await page.goto(`/community/people/${groom.id}`);
+  await expect(page.getByRole("heading", { name: "Eduardo Araujo" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Invite to Barn Watch" })).toHaveCount(0);
 });
 
 test("profile Invite to Barn Watch confirms one barn at 390px", async ({ page }) => {
@@ -342,8 +365,29 @@ test("invitee opens the notification link, accepts, and sees that barn's cameras
   await expect(page.getByRole("button", { name: /Foaling stall live view/ })).toBeVisible();
   await expect(page.getByText("Live cameras for Supreme Q Racing.")).toBeVisible();
   await expect(page.getByRole("tab", { name: "People" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Settings for/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Pause alerts/ })).toHaveCount(0);
   expect(state.accepted).toBe(true);
   await noHorizontalOverflow(page);
+});
+
+test("an invited viewer cannot clear, pause, or act on alerts unless notified on call", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApp(page, { user: groom, stables: [], alarm: true });
+  await page.goto(`/workspace/barn-watch?barn=${stable}`);
+  await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "I've got it" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Pause alerts/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Settings for/ })).toHaveCount(0);
+
+  await mockApp(page, { user: groom, stables: [], alarm: true, notifiedEventId: "event-viewer-1" });
+  await page.goto(`/workspace/barn-watch?barn=${stable}`);
+  await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
 });
 
 test("invitee can decline without opening cameras", async ({ page }) => {

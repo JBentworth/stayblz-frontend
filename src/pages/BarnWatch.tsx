@@ -12,12 +12,13 @@ import SetupBarnWatch from "../barn-watch/SetupBarnWatch";
 import WatchAlertsPanel from "../barn-watch/WatchAlertsPanel";
 import WhoCanWatch from "../barn-watch/WhoCanWatch";
 import { barnWatchAlertControlsAvailable, getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
+import { notifyApi } from "../notifications/notifyApi";
 import { alarmCameraIds, camerasForGrid } from "../barn-watch/grid";
 import type { BarnCamera, CameraModeState, WatchEvent } from "../barn-watch/types";
 import { StayblzLoading } from "../components/StartupLoader";
 import { useFeatureGate } from "../features/flags";
 import { useWorkspace } from "../workspace";
-import { readViewerBarn } from "../barn-watch/viewerBarn";
+import { notifiedWatchEventIds, readViewerBarn } from "../barn-watch/viewerBarn";
 import "../barn-watch/barn-watch.css";
 import "../components/stable-glass.css";
 
@@ -42,6 +43,8 @@ export default function BarnWatch() {
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const owner = barn?.role === "owner";
   const canManage = barn?.role === "owner" || barn?.role === "manager";
+  const staff = !!barn?.role;
+  const watchOnly = !!barnId && !staff;
   const onEvents = useCallback((rows: WatchEvent[]) => setEvents(rows), []);
   const [modeStates, setModeStates] = useState<Record<string, CameraModeState>>({});
   const [modeReload, setModeReload] = useState(0);
@@ -52,6 +55,8 @@ export default function BarnWatch() {
   const [setupOffered, setSetupOffered] = useState(false);
   const [tab, setTab] = useState<WatchTab>("cameras");
   const [alertControls, setAlertControls] = useState(false);
+  const [notifiedIds, setNotifiedIds] = useState<Set<string>>(() => new Set());
+  const canHandleAlerts = staff && alertControls;
   const onCameraPause = useCallback((cameraId: string, pausedUntil: string | null, pausedBy: string | null) => {
     setCameras((rows) => (rows ? rows.map((camera) => (camera.id === cameraId ? { ...camera, pausedUntil, pausedBy } : camera)) : rows));
   }, []);
@@ -90,8 +95,25 @@ export default function BarnWatch() {
   }, [barnId, barnWatchOn, features.ready, reload]);
 
   useEffect(() => {
+    if (!watchOnly) {
+      setNotifiedIds(new Set());
+      return;
+    }
+    const controller = new AbortController();
+    void notifyApi
+      .alerts(controller.signal)
+      .then((body) => {
+        if (!controller.signal.aborted) setNotifiedIds(notifiedWatchEventIds((body.items ?? []) as { link?: string | null; ref?: string | null }[]));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setNotifiedIds(new Set());
+      });
+    return () => controller.abort();
+  }, [watchOnly, barnId]);
+
+  useEffect(() => {
     const probeId = cameras?.[0]?.id;
-    if (!barnId || !probeId) {
+    if (!barnId || !probeId || watchOnly) {
       setAlertControls(false);
       return;
     }
@@ -104,7 +126,7 @@ export default function BarnWatch() {
         if (!controller.signal.aborted) setAlertControls(false);
       });
     return () => controller.abort();
-  }, [barnId, cameras?.[0]?.id]);
+  }, [barnId, cameras?.[0]?.id, watchOnly]);
 
   useEffect(() => {
     if (!barnId || !cameras?.length) {
@@ -205,7 +227,14 @@ export default function BarnWatch() {
       </header>
 
       {!unavailable && barnId ? (
-        <ActiveAlertBanner barnId={barnId} alertControls={alertControls} onEvents={onEvents} onCameraPause={onCameraPause} />
+        <ActiveAlertBanner
+          barnId={barnId}
+          alertControls={canHandleAlerts}
+          canAck={!watchOnly || notifiedIds.size > 0}
+          notifiedEventIds={watchOnly ? notifiedIds : null}
+          onEvents={onEvents}
+          onCameraPause={onCameraPause}
+        />
       ) : null}
 
       {pairTvOpen && owner && barnWatchTvOn && barnId ? <PairTvPanel barnId={barnId} onClose={() => setPairTvOpen(false)} /> : null}
@@ -275,7 +304,7 @@ export default function BarnWatch() {
             alarmIds={alarmIds}
             modeStates={modeStates}
             canManage={!!canManage}
-            alertControls={alertControls}
+            alertControls={canHandleAlerts}
             paused={!!cameraId}
             onCameraPause={onCameraPause}
             onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
@@ -336,7 +365,9 @@ export default function BarnWatch() {
           camera={historyCamera}
           canTrain={!!canManage}
           isOwner={!!owner}
-          alertControls={alertControls}
+          alertControls={canHandleAlerts}
+          canAck={!watchOnly || notifiedIds.size > 0}
+          notifiedEventIds={watchOnly ? notifiedIds : null}
           onClose={() => setHistoryId("")}
           onCameraPause={onCameraPause}
         />

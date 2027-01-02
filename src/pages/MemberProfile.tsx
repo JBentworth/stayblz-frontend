@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { useWorkspace } from "../workspace";
 import { community, errorText, money, type Horse, type Person, type PersonLite, type Post } from "../components/community/api";
 import { Avatar, Composer, Empty, FollowButton, HorseCard, Icon, PostCard, Skeletons, type ComposerHorse } from "../components/community/ui";
 import { canUse } from "../components/account/roles";
@@ -16,6 +17,8 @@ export default function MemberProfile() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { stables } = useWorkspace();
+  const ownsBarn = stables.some((row) => row.role === "owner");
   const [params, setParams] = useSearchParams();
   const tab = (["horses", "posts", "followers", "following"].includes(params.get("tab") ?? "") ? params.get("tab") : "horses") as Tab;
   const [person, setPerson] = useState<Person | null>(null);
@@ -122,7 +125,7 @@ export default function MemberProfile() {
                 >
                   Block
                 </button>
-                <ProfileBarnWatchInvite userId={person.id} displayName={person.name} hidden={person.me || blocked} />
+                <ProfileBarnWatchInvite userId={person.id} displayName={person.name} hidden={person.me || blocked || !ownsBarn} />
               </>
             )}
           </div>
