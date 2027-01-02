@@ -1,4 +1,5 @@
 import { api, ApiError } from "../api";
+import { FEEDBACK_NOTE_MAX } from "./alertCopy";
 import {
   camerasFrom,
   tokenFrom,
@@ -214,7 +215,7 @@ export function alertActionFrom(body: unknown): AlertActionResult | null {
   if (!bag) return null;
   const eventId = textField(bag.eventId);
   const action = textField(bag.action);
-  if (!eventId || (action !== "cleaning" && action !== "normal" && action !== "real")) return null;
+  if (!eventId || (action !== "cleaning" && action !== "normal" && action !== "real" && action !== "false_alarm")) return null;
   return {
     eventId,
     cameraId: textField(bag.cameraId),
@@ -227,6 +228,13 @@ export function alertActionFrom(body: unknown): AlertActionResult | null {
     pausedBy: textField(bag.pausedBy) || null,
     quietUntil: textField(bag.quietUntil) || null,
     quietTapCount: Number.isFinite(Number(bag.quietTapCount)) ? Number(bag.quietTapCount) : 0,
+    reason: textField(bag.reason) || null,
+    note: textField(bag.note) || null,
+    feedbackReason: textField(bag.feedbackReason) || textField(bag.reason) || null,
+    feedbackNote: textField(bag.feedbackNote) || textField(bag.note) || null,
+    feedbackAction: textField(bag.feedbackAction) || null,
+    feedbackBy: textField(bag.feedbackBy) || null,
+    feedbackAt: textField(bag.feedbackAt) || null,
   };
 }
 
@@ -301,10 +309,20 @@ export async function sendAlertAction(
   eventId: string,
   action: Exclude<WatchAlertAction, "" | "clear_all">,
   pauseMinutes?: PauseMinutes,
+  falseAlarm?: { reason: string; note?: string },
+  note?: string,
 ): Promise<AlertActionResult> {
+  const trimmed = (note ?? falseAlarm?.note ?? "").trim();
+  if (trimmed.length > FEEDBACK_NOTE_MAX) {
+    throw new ApiError(400, "Keep the note to 500 characters.", "barn_watch_alert_note_invalid");
+  }
   const body = await api.post<unknown>(
     `/api/barn-watch/${encodeURIComponent(barnId)}/alerts/${encodeURIComponent(eventId)}/action`,
-    action === "cleaning" ? { action, pauseMinutes: pauseMinutes ?? 30 } : { action },
+    action === "cleaning"
+      ? { action, pauseMinutes: pauseMinutes ?? 30, ...(trimmed ? { note: trimmed } : {}) }
+      : action === "false_alarm"
+        ? { action, reason: falseAlarm?.reason, ...(trimmed ? { note: trimmed } : {}) }
+        : { action, ...(trimmed ? { note: trimmed } : {}) },
     { headers: barnHeaders(barnId) },
   );
   const saved = alertActionFrom(body);
