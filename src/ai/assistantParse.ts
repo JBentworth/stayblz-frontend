@@ -241,15 +241,40 @@ export function chipsForRoute(chips: AssistantChip[], pathname: string): Assista
   });
 }
 
+function tableReply(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  const row = record(value);
+  if (row) return text(row.markdown) || text(row.text) || text(row.reply) || text(row.table);
+  if (!Array.isArray(value) || value.length === 0) return "";
+  const lines = value.flatMap((item) => {
+    if (typeof item === "string" && item.trim()) return [item.trim()];
+    const rec = record(item);
+    if (!rec) return [];
+    const cells = Object.values(rec).flatMap((cell) => (typeof cell === "string" || typeof cell === "number" ? [String(cell)] : []));
+    return cells.length ? [`| ${cells.join(" | ")} |`] : [];
+  });
+  return lines.join("\n");
+}
+
 export function parseAssistantTurn(value: unknown, source: AssistantPendingAction["source"] = "assistant"): AssistantTurn | null {
   const root = record(value);
   if (!root) return null;
-  const reply = text(root.reply) || text(root.message) || text(root.text) || text(root.summary);
+  const facts = record(root.facts);
+  const reply =
+    text(root.reply) ||
+    text(root.message) ||
+    text(root.text) ||
+    text(root.summary) ||
+    text(root.markdown) ||
+    tableReply(root.table) ||
+    tableReply(root.comparison) ||
+    tableReply(root.stallionComparison) ||
+    tableReply(facts?.table) ||
+    tableReply(facts?.comparison);
   if (!reply && !root.pendingAction) return null;
   const prompts = Array.isArray(root.suggestedPrompts)
     ? root.suggestedPrompts.flatMap((item) => (typeof item === "string" && item.trim() ? [item.trim()] : []))
     : [];
-  const facts = record(root.facts);
   const choices = parseAssistantChoices(root.choices ?? root.quickChoices ?? facts?.choices);
   const degraded = parseAssistantDegraded(root);
   return {

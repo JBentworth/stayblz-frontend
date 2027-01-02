@@ -149,6 +149,18 @@ test("a structured handicapping briefing keeps overview, order, runners, bets, a
   assert.equal(result?.briefing?.trackRecord?.gradedRaces, 12);
 });
 
+test("a degraded briefing keeps the backend notice", () => {
+  const result = parseResult({
+    title: "Stored briefing",
+    summary: "Gulfstream fillies from the stored card.",
+    degraded: true,
+    notice: "Briefing is taking too long — showing Stayblz data",
+  });
+  assert.equal(result?.degraded, true);
+  assert.equal(result?.notice, "Briefing is taking too long — showing Stayblz data");
+  assert.equal(briefingHasVisibleContent(result!), true);
+});
+
 test("an empty briefing payload is not treated as a visible result", () => {
   assert.equal(parseResult({}), null);
   const titled = parseResult({ headline: "Los Alamitos, race 8" });

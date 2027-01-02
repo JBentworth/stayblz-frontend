@@ -62,9 +62,34 @@ import {
 
 export type View = "meetings" | "horses" | "stats";
 
+/** Browser Back can change the address before React Router's search params catch up. */
+function useLiveSearchParams() {
+  const [routerParams, setParams] = useSearchParams();
+  const [popTick, setPopTick] = useState(0);
+  useEffect(() => {
+    const sync = () => setPopTick((n) => n + 1);
+    window.addEventListener("popstate", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, []);
+  const search = typeof window === "undefined" ? routerParams.toString() : window.location.search.replace(/^\?/, "");
+  const params = useMemo(() => new URLSearchParams(search), [search, routerParams, popTick]);
+  return [params, setParams] as const;
+}
+
+function raceTabFromSearch(params: URLSearchParams): "form" | "predictions" | "result" | "briefing" {
+  if (params.get("briefing") === "1") return "briefing";
+  const tab = params.get("raceTab");
+  if (tab === "predictions" || tab === "result" || tab === "briefing") return tab;
+  return "form";
+}
+
 export default function FormFav({ view }: { view: View }) {
   const { restoring } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [statusError, setStatusError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -232,7 +257,6 @@ function MeetingsView({
   const navigate = useNavigate();
   const { restoring, retryRestore } = useAuth();
   const features = useFeatureGate();
-  const [briefOnOpen, setBriefOnOpen] = useState(false);
   const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
   useEffect(() => {
     if (features.ready || features.settled || restoring) return;
@@ -269,23 +293,17 @@ function MeetingsView({
   const countries = listParam(params.get("country"), COUNTRIES);
   const narrowed = codes.length < CODES.length || zones.length < ZONES.length || countries.length < COUNTRIES.length;
   const [filter, setFilter] = useState("");
-  // A race card, or a horse opened from one (its own races open the race again).
-  const [race, setRace] = useState<RaceWhere | null>(null);
-  // SB-089: race numbers on the card the open race came from, for prev/next inside the race dialog.
-  const [raceCard, setRaceCard] = useState<number[] | undefined>(undefined);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const urlMeetingKey = params.get("meeting") || params.get("meetingId");
   const urlRace = params.get("race");
   const urlRaceId = (params.get("raceId") ?? "").trim();
-  const urlBriefing = params.get("briefing") === "1";
+  const urlBriefing = params.get("briefing") === "1" || params.get("raceTab") === "briefing";
+  const raceView = raceTabFromSearch(params);
   const [autoMeetingKey, setAutoMeetingKey] = useState<string | null>(null);
   const listScrollRef = useRef<number | null>(null);
   const wasMeetingOpenRef = useRef(false);
   const pushedMeetingRef = useRef(false);
   const pushedRaceRef = useRef(false);
-  const prevUrlRaceRef = useRef<string | null>(urlRace);
-  const openedUrlRaceRef = useRef(false);
-  const holdUrlRaceRef = useRef(false);
   const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
     if (!meeting.slug || r.number === null) return null;
     return {
@@ -305,7 +323,7 @@ function MeetingsView({
     listScrollRef.current = window.scrollY;
     pushedMeetingRef.current = true;
     setAutoMeetingKey(null);
-    set({ meeting: meetingPanelKey(meeting), race: "" }, { replace: false });
+    set({ meeting: meetingPanelKey(meeting), race: "", raceId: "", briefing: "", raceTab: "" }, { replace: false });
   };
   const closeMeetingPanel = () => {
     setAutoMeetingKey(null);
@@ -314,36 +332,40 @@ function MeetingsView({
       navigate(-1);
       return;
     }
-    if (urlMeetingKey || linkTrack || urlRaceId) {
-      set({ meeting: "", race: "", track: "", date: "", raceId: "", briefing: "" }, { replace: true });
-    }
+    set({ meeting: "", meetingId: "", race: "", raceId: "", track: "", date: "", briefing: "", raceTab: "", horse: "" }, { replace: true });
   };
   const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true, briefing = false) => {
     const where = raceWhere(meeting, r);
     if (!where) return;
     formFav.prefetchRace(where);
     setHorse(null);
-    setBriefOnOpen(briefing);
-    setRaceCard((Array.isArray(meeting.races) ? meeting.races : []).map((item) => item.number).filter((n): n is number => n !== null));
-    setRace(where);
-    if (pushHistory) {
-      pushedRaceRef.current = true;
-      set({ race: String(where.race) }, { replace: false });
-    }
+    const next: Record<string, string> = {
+      meeting: meetingPanelKey(meeting),
+      race: String(where.race),
+      briefing: briefing ? "1" : "",
+      raceTab: "",
+    };
+    if (pushHistory) pushedRaceRef.current = true;
+    set(next, { replace: !pushHistory });
   };
   const closeRace = () => {
     if (pushedRaceRef.current) {
       pushedRaceRef.current = false;
-      setBriefOnOpen(false);
       navigate(-1);
       return;
     }
-    holdUrlRaceRef.current = true;
-    setRace(null);
-    setBriefOnOpen(false);
-    if (params.get("race") || params.get("track")) {
-      set({ race: "", track: "", date: "" }, { replace: true });
-    }
+    const deepLinked = Boolean((params.get("track") ?? "").trim() || (params.get("raceId") ?? "").trim() || ((params.get("date") ?? "").trim() && !params.get("meeting")));
+    set(
+      {
+        race: "",
+        raceId: "",
+        briefing: "",
+        raceTab: "",
+        horse: "",
+        ...(deepLinked ? { track: "", date: "", meeting: "", meetingId: "" } : {}),
+      },
+      { replace: true },
+    );
   };
   const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
   const loadKey = meetingsLoadKey(query, restoring, featuresUsable, featuresFallbackReady);
@@ -357,7 +379,7 @@ function MeetingsView({
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
-  const briefingNeedsPick = urlBriefing && !race && !linkTrack && !urlMeetingKey && !urlRaceId && !(Number.isInteger(linkRace) && linkRace > 0);
+  const briefingNeedsPick = urlBriefing && !urlRace && !linkTrack && !urlMeetingKey && !urlRaceId && !(Number.isInteger(linkRace) && linkRace > 0);
   const linkedMeeting = data
     ? meetingFromSearch(Array.isArray(data.meetings) ? data.meetings : [], urlMeetingKey, urlRaceId, linkTrack, linkDate)
     : null;
@@ -366,26 +388,6 @@ function MeetingsView({
       ? meetingPanelKey(linkedMeeting)
       : null;
   const openMeetingKey = urlMeetingKey || linkedMeetingKey || autoMeetingKey;
-  useEffect(() => {
-    if (!data || !linkedMeeting) return;
-    if (linkDate && linkedMeeting.date !== linkDate && !urlMeetingKey && !urlRaceId) return;
-    const races = Array.isArray(linkedMeeting.races) ? linkedMeeting.races : [];
-    const byId = urlRaceId
-      ? races.find((item) => String((item as { id?: string; raceId?: string }).id ?? (item as { raceId?: string }).raceId ?? "") === urlRaceId)
-      : undefined;
-    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : urlBriefing && linkTrack ? races.find((item) => item.number != null)?.number : undefined;
-    const chosen = byId ?? (raceNumber != null ? races.find((item) => item.number === raceNumber) : undefined);
-    if (chosen && (urlRaceId || (Number.isInteger(linkRace) && linkRace > 0) || (urlBriefing && !!linkTrack))) {
-      openRace(linkedMeeting, chosen, false, urlBriefing);
-    }
-  }, [data, linkedMeeting, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
-  useEffect(() => {
-    if (!urlBriefing) return;
-    if (race) {
-      setBriefOnOpen(true);
-      set({ briefing: "" }, { replace: true });
-    }
-  }, [race, urlBriefing]);
   const error = meetings.error;
 
   const countryMeetings = useMemo(
@@ -427,7 +429,24 @@ function MeetingsView({
     );
   }, [countryMeetings, filter, raceCards, displayFrom, displayTo]);
   const groups = useMemo(() => groupByDate(shown), [shown]);
-  const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? null;
+  const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? linkedMeeting;
+  const race = (() => {
+    if (!openMeeting) return null;
+    const races = Array.isArray(openMeeting.races) ? openMeeting.races : [];
+    const byId = urlRaceId
+      ? races.find((item) => String((item as { id?: string; raceId?: string }).id ?? (item as { raceId?: string }).raceId ?? "") === urlRaceId)
+      : undefined;
+    const raceNumber = Number(urlRace);
+    const byNumber = Number.isInteger(raceNumber) && raceNumber > 0 ? races.find((item) => item.number === raceNumber) : undefined;
+    const chosen =
+      byId ??
+      byNumber ??
+      (urlBriefing && linkTrack && !(Number.isInteger(raceNumber) && raceNumber > 0) ? races.find((item) => item.number != null) : undefined);
+    return chosen ? raceWhere(openMeeting, chosen) : null;
+  })();
+  const raceCard = openMeeting
+    ? (Array.isArray(openMeeting.races) ? openMeeting.races : []).map((item) => item.number).filter((n): n is number => n !== null)
+    : undefined;
   useEffect(() => {
     if (!data || meetings.loading) return;
     if (urlMeetingKey && !openMeeting) {
@@ -454,6 +473,7 @@ function MeetingsView({
     if (!openMeetingKey && wasMeetingOpenRef.current) {
       wasMeetingOpenRef.current = false;
       pushedMeetingRef.current = false;
+      pushedRaceRef.current = false;
       const saved = listScrollRef.current;
       if (saved != null) {
         listScrollRef.current = null;
@@ -461,26 +481,6 @@ function MeetingsView({
       }
     }
   }, [openMeetingKey]);
-  useEffect(() => {
-    const prev = prevUrlRaceRef.current;
-    prevUrlRaceRef.current = urlRace;
-    if (!urlRace) {
-      openedUrlRaceRef.current = false;
-      holdUrlRaceRef.current = false;
-    }
-    if (prev && !urlRace) {
-      pushedRaceRef.current = false;
-      setRace(null);
-    } else if (urlRace && openMeeting && !race && !openedUrlRaceRef.current && !holdUrlRaceRef.current) {
-      const num = Number(urlRace);
-      const chosen = Number.isInteger(num) ? (Array.isArray(openMeeting.races) ? openMeeting.races : []).find((item) => item.number === num) : null;
-      if (chosen) {
-        openedUrlRaceRef.current = true;
-        openRace(openMeeting, chosen, false);
-      }
-    }
-  }, [urlRace, openMeeting, race]);
-
   const showAll = () => set({ from: "", to: "" });
   const setFrom = (value: string) => {
     if (!inWindow(value)) return;
@@ -714,26 +714,23 @@ function MeetingsView({
         <RaceDialog
           where={race}
           cardRaces={raceCard}
-          startBriefing={briefOnOpen}
+          startBriefing={raceView === "briefing"}
+          view={raceView}
+          onViewChange={(next) => {
+            if (next === "briefing") set({ briefing: "1", raceTab: "" }, { replace: true });
+            else set({ briefing: "", raceTab: next === "form" ? "" : next }, { replace: true });
+          }}
           briefingHorse={(params.get("horse") ?? "").trim()}
           onClose={closeRace}
           onRaceChange={(next) => {
-            setBriefOnOpen(false);
-            setRace(next);
-            if (params.get("race")) set({ race: String(next.race) }, { replace: true });
+            set({ race: String(next.race), briefing: "", raceTab: "" }, { replace: true });
           }}
           onStats={(t) => {
-            pushedRaceRef.current = false;
-            holdUrlRaceRef.current = true;
-            setRace(null);
-            if (params.get("race")) set({ race: "" }, { replace: true });
+            closeRace();
             onStats(t);
           }}
           onHorse={(h) => {
-            pushedRaceRef.current = false;
-            holdUrlRaceRef.current = true;
-            setRace(null);
-            if (params.get("race")) set({ race: "" }, { replace: true });
+            set({ race: "", raceId: "", briefing: "", raceTab: "" }, { replace: true });
             setHorse(h);
           }}
         />
@@ -746,8 +743,7 @@ function MeetingsView({
           onClose={() => setHorse(null)}
           onRace={(where) => {
             setHorse(null);
-            setRaceCard(undefined);
-            setRace(where);
+            set({ race: String(where.race), date: where.date, track: where.track, briefing: "", raceTab: "" }, { replace: true });
           }}
           extra={<AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code } }} name={horse.name} />}
         />

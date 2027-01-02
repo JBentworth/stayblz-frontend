@@ -18,6 +18,7 @@ const UNIT = [
 
 const BROWSER = [
   "tests/race-sex-restriction.spec.ts",
+  "tests/stayblz-data-meeting-url.spec.ts",
   "tests/horse-subtitle.spec.ts",
   "tests/race-payload.spec.ts",
   "tests/startup-budget.spec.ts",
