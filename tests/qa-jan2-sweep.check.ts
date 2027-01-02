@@ -37,8 +37,9 @@ test("SB-122 nominations shop loads one upcoming page and shows the skeleton fir
 
 test("SB-127 marketplace calls one listings endpoint after auth settles", () => {
   const page = readFileSync("src/pages/Marketplace.tsx", "utf8");
-  assert.match(page, /auth\.signedIn \? `\/api\/marketplace\/listings/);
+  assert.match(page, /signedIn \? `\/api\/marketplace\/listings/);
   assert.match(page, /\/api\/public\/marketplace/);
+  assert.match(page, /auth\.loading/);
   assert.match(page, /placeholder="Horse, sire, or dam"/);
   assert.doesNotMatch(page, /mkm-card-blur/);
 });

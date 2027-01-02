@@ -150,29 +150,27 @@ function useListings(query: string | null, version: number, auth: { loading: boo
       setState({ loading: false, error: "", listings: [], more: false });
       return;
     }
-    if (auth.loading) {
-      setState({ loading: true, error: "", listings: [], more: false });
-      return;
-    }
     // A newer filter choice aborts the older request, so late answers never show.
     const c = new AbortController();
     setState({ loading: true, error: "", listings: [], more: false });
     const suffix = query ? `?${query}` : "";
-    const path = auth.signedIn ? `/api/marketplace/listings${suffix}` : `/api/public/marketplace${suffix}`;
+    // While the session check is still open, paint the public list. After it settles, call one endpoint.
+    const signedIn = !auth.loading && auth.signedIn;
+    const path = signedIn ? `/api/marketplace/listings${suffix}` : `/api/public/marketplace${suffix}`;
     api
       .get<{ listings: unknown[]; more: boolean }>(path, { signal: c.signal })
       .then((d) => {
         if (c.signal.aborted) return;
         const rows = Array.isArray(d?.listings) ? d.listings : [];
-        const listings = auth.signedIn
+        const listings = signedIn
           ? (rows as Listing[])
           : rows.map(listingFromPublic).filter((row): row is Listing => !!row);
-        if (auth.signedIn && !Array.isArray(d?.listings)) throw new Error("The marketplace could not be loaded.");
+        if (signedIn && !Array.isArray(d?.listings)) throw new Error("The marketplace could not be loaded.");
         setState({ loading: false, error: "", listings, more: !!d?.more });
       })
       .catch((e) => {
         if (c.signal.aborted) return;
-        if (auth.signedIn && e instanceof ApiError && e.status === 401) {
+        if (signedIn && e instanceof ApiError && e.status === 401) {
           void api
             .get<{ listings: unknown[]; more: boolean }>(`/api/public/marketplace${suffix}`, { signal: c.signal })
             .then((d) => {
