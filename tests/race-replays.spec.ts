@@ -100,7 +100,7 @@ async function mockPublic(page: Page) {
     if (path === `/api/public/racing-horses/races/${RACE_ID}` || path === `/api/public/racing-horses/races/${encodeURIComponent(RACE_ID)}`) {
       return route.fulfill({ json: raceWatch });
     }
-    if (path.startsWith("/api/public/racing-horses/races/")) return route.fulfill({ json: raceWatch });
+    if (path.startsWith("/api/public/racing-horses/races/")) return route.fulfill({ status: 404, json: { error: "That race isn't on file." } });
     if (path === "/api/search/past-races") return route.fulfill({ json: searchPage });
     if (path.includes("/share") || path.includes("/history")) {
       return route.fulfill({
@@ -127,7 +127,10 @@ async function mockSignedIn(page: Page) {
     }
     if (path === "/api/features") return route.fulfill({ json: { horsePageHistory1223: true } });
     if (path === "/api/public/racing-horses/past-races") return route.fulfill({ json: pastRaces });
-    if (path.startsWith("/api/public/racing-horses/races/")) return route.fulfill({ json: raceWatch });
+    if (path === `/api/public/racing-horses/races/${RACE_ID}` || path === `/api/public/racing-horses/races/${encodeURIComponent(RACE_ID)}` || decodeURIComponent(path).endsWith(RACE_ID)) {
+      return route.fulfill({ json: raceWatch });
+    }
+    if (path.startsWith("/api/public/racing-horses/races/")) return route.fulfill({ status: 404, json: { error: "That race isn't on file." } });
     if (path === "/api/search/past-races") return route.fulfill({ json: searchPage });
     if (path === "/api/community/search") return route.fulfill({ json: { people: [], horses: [] } });
     if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
@@ -217,6 +220,29 @@ test("Stayblz TV search finds the past race and has no paywall", async ({ page }
   await page.screenshot({ path: "/opt/cursor/artifacts/sneak-preview-tv-search-390.png", fullPage: true });
   await page.locator(".rx-search-races a").first().click();
   await expect(page).toHaveURL(new RegExp("/races/"));
+});
+
+test("an older past race with no detail still opens a fallback watch page", async ({ page }) => {
+  await mockPublic(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(HORSE_PATH);
+  await expect(page.locator(".rx-past")).toContainText("Race 8");
+  await page.locator(".rx-past-row").filter({ hasText: "Race 8" }).click();
+  await expect(page).toHaveURL(new RegExp("/races/"));
+  await expect(page.getByRole("heading", { name: /Gulfstream Park/ })).toBeVisible();
+  await expect(page.getByText("Allowance Optional Claiming")).toBeVisible();
+  await expect(page.getByText("6th of 8")).toBeVisible();
+  await expect(page.getByText("Full field not available for this race")).toBeVisible();
+  await expect(page.getByText("isn't on file")).toHaveCount(0);
+  await expect(page.getByText("Replay not available yet")).toBeVisible();
+});
+
+test("a bare older race URL still renders from the race id", async ({ page }) => {
+  await mockPublic(page);
+  await page.goto("/races/gallops%3A2026-11-26%3Agulfstream%3A8");
+  await expect(page.getByRole("heading", { name: /Gulfstream/ })).toBeVisible();
+  await expect(page.getByText("Full field not available for this race")).toBeVisible();
+  await expect(page.getByText("isn't on file")).toHaveCount(0);
 });
 
 test("a race with no video still shows the field", async ({ page }) => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtDay } from "../appTime";
 import StayblzBriefLoader from "../ai/StayblzBriefLoader";
-import { fetchPastRaces, finishLabel, raceWatchPath, type PastRaceRow } from "./raceVideoApi";
+import { canOpenRaceWatch, fetchPastRaces, finishLabel, raceWatchHref, type PastRaceRow } from "./raceVideoApi";
 import "./race-replays.css";
 
 const PAGE = 20;
@@ -84,20 +84,31 @@ export default function HorsePastRaces({
       {races.length > 0 ? (
         <ol className="rx-past-list">
           {races.map((race) => {
-            const to = raceWatchPath(race.raceId);
+            const to = canOpenRaceWatch(race)
+              ? raceWatchHref(race.raceId, { ...race, horseName: name, code: code === "harness" || code === "gallops" ? code : undefined })
+              : "";
+            const body = (
+              <>
+                <span className="rx-past-track">{race.track}</span>
+                <span className="rx-past-meta">
+                  <span>{fmtDay(race.date) || race.date}</span>
+                  {race.raceNumber != null ? <span>Race {race.raceNumber}</span> : null}
+                  {race.race ? <span>{race.race}</span> : null}
+                </span>
+                <span className="rx-past-finish">{finishLabel(race.finish, race.fieldSize)}</span>
+              </>
+            );
             return (
               <li key={race.raceId}>
-                <Link className="rx-past-row" to={to}>
-                  <span className="rx-past-track">{race.track}</span>
-                  <span className="rx-past-meta">
-                    <span>{fmtDay(race.date) || race.date}</span>
-                    {race.raceNumber != null ? <span>Race {race.raceNumber}</span> : null}
-                    {race.race ? <span>{race.race}</span> : null}
-                  </span>
-                  <span className="rx-past-finish">{finishLabel(race.finish, race.fieldSize)}</span>
-                </Link>
-                {race.video ? (
-                  <Link className="rx-video" to={to} aria-label={`Watch ${race.track} race ${race.raceNumber ?? ""} replay`.trim()}>
+                {to ? (
+                  <Link className="rx-past-row" to={to} state={{ pastRace: race, horseName: name }}>
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="rx-past-row">{body}</div>
+                )}
+                {race.video && to ? (
+                  <Link className="rx-video" to={to} state={{ pastRace: race, horseName: name }} aria-label={`Watch ${race.track} race ${race.raceNumber ?? ""} replay`.trim()}>
                     Video
                   </Link>
                 ) : null}

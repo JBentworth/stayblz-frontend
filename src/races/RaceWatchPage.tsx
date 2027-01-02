@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { fmtDay, fmtTime } from "../appTime";
 import PublicHeader from "../components/PublicHeader";
@@ -10,8 +10,8 @@ import StayblzBriefLoader from "../ai/StayblzBriefLoader";
 import usePublicMotion from "../components/usePublicMotion";
 import {
   decodeRaceId,
-  fetchRaceWatch,
   finishLabel,
+  loadRaceWatch,
   profileHref,
   purseLabel,
   youtubeRaceEmbedUrl,
@@ -25,6 +25,7 @@ import "./race-replays.css";
 export default function RaceWatchPage() {
   const { user } = useAuth();
   const { raceId: rawId = "" } = useParams();
+  const location = useLocation();
   const raceId = decodeRaceId(rawId);
   const [race, setRace] = useState<RaceWatch | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "missing" | "error">("loading");
@@ -34,7 +35,7 @@ export default function RaceWatchPage() {
     const controller = new AbortController();
     setPhase("loading");
     setRace(null);
-    fetchRaceWatch(raceId, controller.signal)
+    loadRaceWatch(raceId, { search: location.search, state: location.state, signal: controller.signal })
       .then((body) => {
         if (controller.signal.aborted) return;
         setRace(body);
@@ -45,7 +46,7 @@ export default function RaceWatchPage() {
         setPhase("error");
       });
     return () => controller.abort();
-  }, [raceId, attempt]);
+  }, [raceId, location.search, location.state, attempt]);
 
   const title = race
     ? `${race.track} · Race ${race.raceNumber ?? ""}`.trim()
@@ -86,7 +87,9 @@ function RaceWatchBody({ race, title }: { race: RaceWatch; title: string }) {
     race.distance,
     race.surface,
     purseLabel(race.purse),
+    race.horseFinish != null ? finishLabel(race.horseFinish, race.fieldSize) : "",
   ].filter(Boolean);
+  const fieldMissing = race.runners.length === 0;
 
   return (
     <>
@@ -117,9 +120,9 @@ function RaceWatchBody({ race, title }: { race: RaceWatch; title: string }) {
         <header className="rx-past-head">
           <p className="rx-kicker">Field</p>
           <h2 id="rx-field-title">Full field</h2>
-          {race.fieldSize ? <p className="rx-count">{race.fieldSize} {race.fieldSize === 1 ? "runner" : "runners"}</p> : null}
+          {!fieldMissing && race.fieldSize ? <p className="rx-count">{race.fieldSize} {race.fieldSize === 1 ? "runner" : "runners"}</p> : null}
         </header>
-        {race.runners.length === 0 ? <p className="rx-note">The field for this race isn't on file yet.</p> : null}
+        {fieldMissing ? <p className="rx-note">Full field not available for this race</p> : null}
         {race.runners.length > 0 ? (
           <ol className="rx-field-list">
             {race.runners.map((runner) => {

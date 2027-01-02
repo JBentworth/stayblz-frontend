@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  canOpenRaceWatch,
   finishLabel,
   isRaceId,
   parsePastRaceSearch,
   parsePastRacesPage,
+  parseRaceIdParts,
   parseRaceVideo,
   parseRaceWatch,
   pastRacesQuery,
+  raceWatchFromSeed,
+  raceWatchHref,
   raceWatchPath,
   youtubeRaceEmbedUrl,
 } from "../src/races/raceVideoApi.ts";
@@ -84,4 +88,23 @@ test("search parser and race paths stay on Stayblz pages", () => {
   assert.equal(isRaceId("gallops:2027-01-01:gulfstream:6"), true);
   assert.equal(parseRaceVideo(null), null);
   assert.equal(pastRacesQuery({ id: "gallops|Sneak Preview" })?.get("name"), "Sneak Preview");
+});
+
+test("a past-races row can open the watch page even when detail is missing", () => {
+  assert.equal(parseRaceIdParts("gallops:2026-10-11:gulfstream:4")?.raceNumber, 4);
+  assert.equal(canOpenRaceWatch({ raceId: "gallops:2026-10-11:gulfstream:4", track: "Gulfstream", date: "2026-10-11", raceNumber: 4 }), true);
+  assert.equal(canOpenRaceWatch({ raceId: "not-a-race", track: "Gulfstream", date: "2026-10-11", raceNumber: 4 }), false);
+  const fallback = raceWatchFromSeed("gallops:2026-10-11:gulfstream:4", {
+    raceId: "gallops:2026-10-11:gulfstream:4",
+    track: "Gulfstream",
+    date: "2026-10-11",
+    raceNumber: 4,
+    race: "Starter Optional Claiming",
+    finish: 1,
+    fieldSize: 5,
+  });
+  assert.equal(fallback?.partial, true);
+  assert.equal(fallback?.runners.length, 0);
+  assert.equal(fallback?.horseFinish, 1);
+  assert.match(raceWatchHref("gallops:2026-10-11:gulfstream:4", { raceId: "gallops:2026-10-11:gulfstream:4", track: "Gulfstream", date: "2026-10-11", raceNumber: 4, horseName: "Sneak Preview" }), /horse=Sneak/);
 });

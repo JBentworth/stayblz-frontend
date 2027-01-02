@@ -34,10 +34,11 @@ import {
 import SearchMiss from "./SearchMiss";
 import { Avatar, Icon } from "./ui";
 import {
+  canOpenRaceWatch,
   fetchPastRaceSearch,
   finishLabel,
   profileHref,
-  raceWatchPath,
+  raceWatchHref,
   type PastRaceSearchHorse,
   type PastRaceSearchResult,
 } from "../../races/raceVideoApi";
@@ -233,7 +234,8 @@ export function useQuickSearch(query: string, enabled: boolean) {
       if (to) items.push({ kind: "past-race-horse", id: h.horseKey || h.name, to, label: h.name });
     }
     for (const row of results?.pastRaces ?? []) {
-      const to = raceWatchPath(row.raceId);
+      if (!canOpenRaceWatch(row)) continue;
+      const to = raceWatchHref(row.raceId, row);
       if (to) items.push({ kind: "past-race", id: `${row.raceId}|${row.horseKey}`, to, label: `${row.horseName} · ${row.track}` });
     }
     if (entriesOn && entries.length > 0) {

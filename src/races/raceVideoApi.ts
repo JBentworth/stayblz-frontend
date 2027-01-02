@@ -38,6 +38,8 @@ export type PastRaceRow = {
   purse: number | null;
   raceId: string;
   video: RaceVideo | null;
+  /** Present only if the backend later says whether a watch-detail record exists. */
+  hasDetail: boolean | null;
 };
 
 export type PastRacesPage = {
@@ -78,6 +80,24 @@ export type RaceWatch = {
   fieldSize: number | null;
   video: RaceVideo | null;
   runners: RaceRunner[];
+  /** True when the watch page is built from a past-races row because detail was missing. */
+  partial: boolean;
+  horseFinish: number | null;
+};
+
+export type RaceWatchSeed = {
+  raceId: string;
+  track?: string;
+  date?: string;
+  raceNumber?: number | null;
+  race?: string;
+  finish?: number | null;
+  fieldSize?: number | null;
+  purse?: number | null;
+  video?: RaceVideo | null;
+  horseName?: string;
+  code?: RaceCode | "";
+  hasDetail?: boolean | null;
 };
 
 export type PastRaceSearchHorse = {
@@ -156,6 +176,54 @@ export function codeFromBreed(breed: string | null | undefined): RaceCode | "" {
 export function raceWatchPath(raceId: string): string {
   const id = raceId.trim();
   return id ? `/races/${encodeURIComponent(id)}` : "";
+}
+
+export function parseRaceIdParts(raw: string): { code: RaceCode; date: string; trackKey: string; raceNumber: number } | null {
+  const id = decodeRaceId(raw);
+  const match = /^(gallops|harness):(\d{4}-\d{2}-\d{2}):([a-z0-9-]+):(\d{1,2})$/.exec(id);
+  if (!match) return null;
+  return {
+    code: match[1] === "harness" ? "harness" : "gallops",
+    date: match[2],
+    trackKey: match[3],
+    raceNumber: Number(match[4]),
+  };
+}
+
+export function trackNameFromKey(trackKey: string): string {
+  return trackKey
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+/** A watch page can render from a detail record, a stored video, or a past-races row with track, date, and race number. */
+export function canOpenRaceWatch(row: { raceId?: string | null; track?: string | null; date?: string | null; raceNumber?: number | null; video?: RaceVideo | null; hasDetail?: boolean | null }): boolean {
+  if (!isRaceId(row.raceId ?? "")) return false;
+  if (row.hasDetail === true) return true;
+  if (row.video?.videoId) return true;
+  return Boolean((row.track ?? "").trim() && (row.date ?? "").trim() && row.raceNumber != null);
+}
+
+export function raceWatchHref(raceId: string, seed?: RaceWatchSeed | null): string {
+  const path = raceWatchPath(raceId);
+  if (!path || !seed) return path;
+  const params = new URLSearchParams();
+  if (seed.track) params.set("track", seed.track);
+  if (seed.date) params.set("date", seed.date);
+  if (seed.raceNumber != null) params.set("race", String(seed.raceNumber));
+  if (seed.race) params.set("type", seed.race);
+  if (seed.finish != null) params.set("finish", String(seed.finish));
+  if (seed.fieldSize != null) params.set("field", String(seed.fieldSize));
+  if (seed.purse != null) params.set("purse", String(seed.purse));
+  if (seed.video?.videoId) params.set("video", seed.video.videoId);
+  if (seed.video?.startSec != null) params.set("start", String(seed.video.startSec));
+  if (seed.video?.endSec != null) params.set("end", String(seed.video.endSec));
+  if (seed.horseName) params.set("horse", seed.horseName);
+  if (seed.code) params.set("code", seed.code);
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export function decodeRaceId(raw: string): string {
@@ -247,6 +315,7 @@ function parsePastRace(value: unknown): PastRaceRow | null {
     purse: num(row.purse),
     raceId,
     video: parseRaceVideo(row.video),
+    hasDetail: row.hasDetail === true || row.has_detail === true ? true : row.hasDetail === false || row.has_detail === false ? false : null,
   };
 }
 
@@ -318,7 +387,57 @@ export function parseRaceWatch(value: unknown): RaceWatch | null {
     fieldSize: int(row.fieldSize ?? row.field_size) ?? runners.filter((runner) => !runner.scratched).length,
     video: parseRaceVideo(row.video),
     runners,
+    partial: false,
+    horseFinish: null,
   };
+}
+
+export function raceWatchFromSeed(raceId: string, seed: RaceWatchSeed | null): RaceWatch | null {
+  const parts = parseRaceIdParts(raceId);
+  const track = (seed?.track ?? "").trim() || (parts ? trackNameFromKey(parts.trackKey) : "");
+  const date = (seed?.date ?? "").trim() || parts?.date || "";
+  const raceNumber = seed?.raceNumber ?? parts?.raceNumber ?? null;
+  if (!track || !date) return null;
+  return {
+    raceId: decodeRaceId(raceId),
+    code: seed?.code || parts?.code || "",
+    track,
+    date,
+    raceNumber,
+    postTime: "",
+    raceType: seed?.race ?? "",
+    raceName: seed?.race ?? "",
+    distance: "",
+    surface: "",
+    purse: seed?.purse ?? null,
+    fieldSize: seed?.fieldSize ?? null,
+    video: seed?.video ?? null,
+    runners: [],
+    partial: true,
+    horseFinish: seed?.finish ?? null,
+  };
+}
+
+export function seedFromSearch(raceId: string, search: string, state?: unknown): RaceWatchSeed | null {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const fromState = rec(state);
+  const stateRace = rec(fromState?.pastRace) ?? fromState;
+  const videoId = text(params.get("video")) || text(stateRace?.video && rec(stateRace.video)?.videoId);
+  const seed: RaceWatchSeed = {
+    raceId: decodeRaceId(raceId),
+    track: text(params.get("track")) || text(stateRace?.track),
+    date: text(params.get("date")) || text(stateRace?.date),
+    raceNumber: int(params.get("race") ?? stateRace?.raceNumber),
+    race: text(params.get("type")) || text(stateRace?.race) || text(stateRace?.raceType),
+    finish: int(params.get("finish") ?? stateRace?.finish),
+    fieldSize: int(params.get("field") ?? stateRace?.fieldSize),
+    purse: num(params.get("purse") ?? stateRace?.purse),
+    video: videoId ? parseRaceVideo({ videoId, startSec: params.get("start") ?? rec(stateRace?.video)?.startSec, endSec: params.get("end") ?? rec(stateRace?.video)?.endSec }) : parseRaceVideo(stateRace?.video),
+    horseName: text(params.get("horse")) || text(stateRace?.horseName) || text(fromState?.horseName),
+    code: codeOf(params.get("code") ?? stateRace?.code),
+  };
+  if (!seed.track && !seed.date && !seed.horseName && !seed.video && !parseRaceIdParts(raceId)) return null;
+  return seed;
 }
 
 function parseSearchHorse(value: unknown): PastRaceSearchHorse | null {
@@ -432,6 +551,77 @@ export async function fetchRaceWatch(raceId: string, signal?: AbortSignal): Prom
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
+}
+
+async function lookupPastRaceSeed(raceId: string, seed: RaceWatchSeed | null, signal?: AbortSignal): Promise<RaceWatchSeed | null> {
+  const id = decodeRaceId(raceId);
+  const horse = (seed?.horseName ?? "").trim();
+  const code = seed?.code || parseRaceIdParts(id)?.code || "";
+  if (horse && code) {
+    const page = await fetchPastRaces({ code, name: horse, limit: 50, offset: 0 }, signal);
+    const row = page?.races.find((race) => race.raceId === id);
+    if (row) {
+      return {
+        raceId: row.raceId,
+        track: row.track,
+        date: row.date,
+        raceNumber: row.raceNumber,
+        race: row.race,
+        finish: row.finish,
+        fieldSize: row.fieldSize,
+        purse: row.purse,
+        video: row.video,
+        horseName: horse,
+        code,
+        hasDetail: row.hasDetail,
+      };
+    }
+  }
+  const parts = parseRaceIdParts(id);
+  const query = horse || seed?.track || parts?.trackKey || "";
+  if (!query) return seed;
+  const params = new URLSearchParams({ limit: "20", offset: "0" });
+  if (horse) params.set("horse", horse);
+  else if (seed?.track) params.set("track", seed.track);
+  else if (parts?.trackKey) params.set("track", trackNameFromKey(parts.trackKey));
+  if (seed?.date || parts?.date) params.set("date", seed?.date || parts?.date || "");
+  if (seed?.raceNumber != null || parts?.raceNumber != null) params.set("race", String(seed?.raceNumber ?? parts?.raceNumber));
+  try {
+    const body = await api.get<unknown>(`/api/search/past-races?${params.toString()}`, { signal, timeoutMs: 15_000, cache: "no-store" });
+    const page = parsePastRaceSearch(body);
+    const row = page?.results.find((race) => race.raceId === id);
+    if (!row) return seed;
+    return {
+      raceId: row.raceId,
+      track: row.track || seed?.track,
+      date: row.date || seed?.date,
+      raceNumber: row.raceNumber ?? seed?.raceNumber,
+      race: row.race || seed?.race,
+      finish: row.finish ?? seed?.finish,
+      fieldSize: row.fieldSize ?? seed?.fieldSize,
+      purse: row.purse ?? seed?.purse,
+      video: row.video ?? seed?.video ?? null,
+      horseName: row.horseName || horse,
+      code: row.code || code,
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return seed;
+  }
+}
+
+/** Load the watch view, then fall back to the past-races row when detail is missing or 404. */
+export async function loadRaceWatch(
+  raceId: string,
+  options?: { search?: string; state?: unknown; signal?: AbortSignal },
+): Promise<RaceWatch | null> {
+  const id = decodeRaceId(raceId);
+  if (!id) return null;
+  const detail = await fetchRaceWatch(id, options?.signal);
+  if (detail) return detail;
+  let seed = seedFromSearch(id, options?.search ?? "", options?.state);
+  seed = (await lookupPastRaceSeed(id, seed, options?.signal)) ?? seed;
+  return raceWatchFromSeed(id, seed);
 }
 
 export function pastRaceSearchReady(query: string): boolean {

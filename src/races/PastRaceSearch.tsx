@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtDay } from "../appTime";
 import {
+  canOpenRaceWatch,
   fetchPastRaceSearch,
   finishLabel,
   pastRaceSearchReady,
   profileHref,
-  raceWatchPath,
+  raceWatchHref,
   type PastRaceSearchPage,
 } from "./raceVideoApi";
 import "./race-replays.css";
@@ -69,19 +70,25 @@ export default function PastRaceSearch({ query }: { query: string }) {
       ) : null}
       {results.length > 0 ? (
         <ul className="rx-search-races">
-          {results.map((row) => (
-            <li key={`${row.raceId}-${row.horseKey}`}>
-              <Link to={raceWatchPath(row.raceId)}>
+          {results.map((row) => {
+            const to = canOpenRaceWatch(row) ? raceWatchHref(row.raceId, row) : "";
+            const body = (
+              <>
                 <strong>{row.horseName}</strong>
                 <small>
                   {[row.track, row.date ? fmtDay(row.date) : "", row.raceNumber != null ? `Race ${row.raceNumber}` : "", finishLabel(row.finish, row.fieldSize)]
                     .filter(Boolean)
                     .join(" · ")}
                 </small>
-              </Link>
-              {row.video ? <span className="rx-video-flag">Video</span> : null}
-            </li>
-          ))}
+              </>
+            );
+            return (
+              <li key={`${row.raceId}-${row.horseKey}`}>
+                {to ? <Link to={to} state={{ pastRace: row, horseName: row.horseName }}>{body}</Link> : <div className="rx-past-row">{body}</div>}
+                {row.video ? <span className="rx-video-flag">Video</span> : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </section>

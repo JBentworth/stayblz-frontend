@@ -97,6 +97,7 @@
 
 .rx-past-row,
 .rx-search-races a,
+.rx-search-races .rx-past-row,
 .rx-search-horses a {
   display: grid;
   gap: 2px;
