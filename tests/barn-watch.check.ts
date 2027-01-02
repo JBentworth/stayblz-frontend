@@ -411,6 +411,8 @@ test("alert control client matches backend #628 paths, bodies, and 400 codes", a
   assert.match(api, /pauseMinutes: pauseMinutes \?\? 30/);
   assert.match(api, /\/api\/barn-watch\/\$\{encodeURIComponent\(barnId\)\}\/alerts\/clear-all/);
   assert.match(api, /cameraId \? \{ cameraId \} : \{\}/);
+  assert.match(api, /watch-events\/\$\{encodeURIComponent\(eventId\)\}\/ack`,\s*\{\}/);
+  assert.match(api, /trimmed\.length > FEEDBACK_NOTE_MAX/);
   assert.match(api, /\/cameras\/\$\{encodeURIComponent\(cameraId\)\}\/pause/);
   assert.match(api, /\{ minutes \}/);
   const parsed = watchEventsFrom([{
@@ -453,6 +455,7 @@ test("alert control client matches backend #628 paths, bodies, and 400 codes", a
   assert.equal(historyFeedbackCopy({ feedback: "false_alarm", feedbackReason: "horse_standing" }), "Marked false: horse standing");
   assert.equal(trimFeedbackNote("  hi  "), "hi");
   assert.equal(trimFeedbackNote("   "), "");
+  assert.equal(alertControlErrorMessage("barn_watch_staff_only", "x"), "Only this barn's owner, managers, and members can do that.");
   assert.equal(alertControlErrorMessage("barn_watch_alert_note_invalid", "x"), "Keep the note to 500 characters.");
   assert.equal(alertControlErrorMessage("barn_watch_false_alarm_note_invalid", "x"), "Keep the note to 500 characters.");
   assert.equal(alertControlErrorMessage("other", "x", "barn_watch_false_alarm_note_invalid"), "Keep the note to 500 characters.");

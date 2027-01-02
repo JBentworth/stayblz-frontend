@@ -1,4 +1,5 @@
 import { api, ApiError } from "../api";
+import { FEEDBACK_NOTE_MAX } from "./alertCopy";
 import {
   camerasFrom,
   tokenFrom,
@@ -312,6 +313,9 @@ export async function sendAlertAction(
   note?: string,
 ): Promise<AlertActionResult> {
   const trimmed = (note ?? falseAlarm?.note ?? "").trim();
+  if (trimmed.length > FEEDBACK_NOTE_MAX) {
+    throw new ApiError(400, "Keep the note to 500 characters.", "barn_watch_alert_note_invalid");
+  }
   const body = await api.post<unknown>(
     `/api/barn-watch/${encodeURIComponent(barnId)}/alerts/${encodeURIComponent(eventId)}/action`,
     action === "cleaning"

@@ -47,6 +47,7 @@ type MockOpts = {
   hlsGate?: { hold: Promise<void> | null };
   hlsLiveLoop?: boolean;
   alertControls?: boolean;
+  viewerDenied?: boolean;
   alertEvents?: Record<string, unknown>[];
   camerasPausedUntil?: string | null;
   foalingIds?: string[];
@@ -64,6 +65,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
   const pauseState = new Map<string, { pausedUntil: string | null; pausedBy: string | null }>();
   const liveEvents = (opts.alertEvents ?? []).map((row) => ({ ...row }));
   const actionPosts: { path: string; body: unknown }[] = [];
+  const ackPosts: { path: string; body: unknown }[] = [];
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
     sessionStorage.setItem("stayblz.screenshot", "1");
@@ -269,8 +271,17 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
         recipients: null,
       });
     }
-    if (path === `/api/barns/${stable}/watch-events/event-1/ack` && route.request().method() === "POST") {
-      return json({ acknowledged: true, eventId: "event-1", via: "app", already: false });
+    const ackMatch = path.match(new RegExp(`^/api/barns/${stable}/watch-events/([^/]+)/ack$`));
+    if (ackMatch && route.request().method() === "POST") {
+      const raw = route.request().postData();
+      ackPosts.push({ path, body: raw ? route.request().postDataJSON() : {} });
+      const eventId = ackMatch[1] ?? "";
+      const event = liveEvents.find((row) => row.id === eventId);
+      if (event) {
+        event.acknowledged = true;
+        event.acknowledgedBy = member.displayName;
+      }
+      return json({ acknowledged: true, eventId, via: "app", already: false });
     }
     if (path.startsWith("/api/public/barn-watch/invites/")) {
       return json({ barnName: "Supreme Q Racing", inviterName: "Ada Owner", status: "pending" });
@@ -321,6 +332,9 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       return route.fulfill({ status: 200, contentType: "image/jpeg", body: readFileSync(join(fixtureDir, "snapshot.jpg")) });
     }
     if (path.startsWith("/api/barn-watch/")) {
+      if (opts.viewerDenied) {
+        return json({ error: "Only this barn's owner, managers, and members can do that.", code: "barn_watch_staff_only" }, 403);
+      }
       if (!opts.alertControls) return json({ error: "Route not found.", code: "route_not_found" }, 404);
       const pauseMatch = path.match(new RegExp(`^/api/barn-watch/${stable}/cameras/([^/]+)/pause$`));
       if (pauseMatch) {
@@ -437,7 +451,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     return json({});
   });
-  return { tokens, hlsHits, snapshots, eventSnapshots, monitoringPuts, actionPosts, liveEvents, pauseState };
+  return { tokens, hlsHits, snapshots, eventSnapshots, monitoringPuts, actionPosts, ackPosts, liveEvents, pauseState };
 }
 
 async function noHorizontalOverflow(page: Page) {
@@ -1119,6 +1133,38 @@ for (const width of [360, 390] as const) {
     await noHorizontalOverflow(page);
   });
 }
+
+test("a read-only viewer cannot clear, act, or add an alert note", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mock = await mockBarnWatch(page, {
+    camerasBody: controlCameras(),
+    alertControls: true,
+    viewerDenied: true,
+    alertEvents: [{
+      id: restlessId,
+      cameraId,
+      cameraName: "Stall 1",
+      type: "restless",
+      severity: "warning",
+      createdAt: "2027-01-01T20:05:00.000Z",
+    }],
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await expect(page.getByRole("heading", { name: "Stall 1 · Restless" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "False alarm" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "It's real" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cleaning for Stall 1" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add note" })).toHaveCount(0);
+  await page.getByRole("button", { name: "I've got it" }).click();
+  await expect(page.getByRole("button", { name: "1 alarm" })).toHaveCount(0);
+  expect(mock.actionPosts).toEqual([]);
+  expect(mock.ackPosts).toHaveLength(1);
+  expect(mock.ackPosts[0]?.body ?? {}).toEqual({});
+});
 
 test("alert controls stay hidden and I've got it remains when the new endpoints 404", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

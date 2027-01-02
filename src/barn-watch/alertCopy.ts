@@ -91,6 +91,7 @@ export function alertControlErrorMessage(code: string | undefined, fallback: str
   if (code === "barn_watch_pause_invalid") return "Pause minutes must be 15, 30, or 60.";
   if (code === "barn_watch_alert_action_invalid") return "Choose cleaning, normal, or real.";
   if (code === "barn_watch_false_alarm_reason_invalid") return "Choose why this alarm was false.";
+  if (code === "barn_watch_staff_only") return "Only this barn's owner, managers, and members can do that.";
   if (
     code === "barn_watch_alert_note_invalid" ||
     code === "barn_watch_false_alarm_note_invalid" ||
