@@ -34,10 +34,14 @@ function shiftIsoDate(iso: string, days: number): string {
  * Cache key for MeetingsView's useTimedLoad. Returns "" while auth session restore is in flight
  * or while /api/features is still inside its short bounded wait window.
  */
-export function meetingsLoadKey(query: string, restoring: boolean, _featuresReady?: boolean, _featuresFallbackReady?: boolean): string {
-  void _featuresReady;
-  void _featuresFallbackReady;
+export function meetingsLoadKey(
+  query: string,
+  restoring: boolean,
+  featuresReady: boolean,
+  featuresFallbackReady: boolean,
+): string {
   if (restoring) return "";
+  if (!featuresReady && !featuresFallbackReady) return "";
   return `meetings:${query}`;
 }
 

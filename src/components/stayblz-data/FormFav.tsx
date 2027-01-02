@@ -317,14 +317,14 @@ function MeetingsView({
     }
   };
   const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
-  const loadKey = meetingsLoadKey(query, restoring, true, true);
+  const loadKey = meetingsLoadKey(query, restoring, featuresUsable, featuresFallbackReady);
   const meetings = useTimedLoad(
     loadKey,
     (signal, meta) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal, meta.retry),
     [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
-  const data = meetings.data ? normalizeMeetingsPayload(meetings.data) : null;
+  const data = useMemo(() => (meetings.data ? normalizeMeetingsPayload(meetings.data) : null), [meetings.data]);
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
@@ -355,7 +355,9 @@ function MeetingsView({
     if (chosen && (urlRaceId || (Number.isInteger(linkRace) && linkRace > 0) || (urlBriefing && !!linkTrack))) {
       openRace(meeting, chosen, false, urlBriefing);
     } else if (urlMeetingKey || (urlBriefing && meeting)) {
-      set({ meeting: meetingPanelKey(meeting) }, { replace: true });
+      const key = meetingPanelKey(meeting);
+      // Keep the current query when this meeting is already open, so a race param stays put.
+      if (urlMeetingKey !== key) set({ meeting: key }, { replace: true });
     }
   }, [data, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
   useEffect(() => {

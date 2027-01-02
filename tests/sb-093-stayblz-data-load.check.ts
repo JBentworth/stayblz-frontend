@@ -23,10 +23,10 @@ test("SB-093: Stayblz Data timeouts are unified and strictly bounded below 40s",
   assert.ok(STAYBLZ_DATA_MEETINGS_TIMEOUT_MS < 40_000);
 });
 
-test("SB-093: meetingsLoadKey defers during startup restore, then unlocks without waiting on features", () => {
+test("SB-093: meetingsLoadKey defers during startup restore and bounded feature wait, then unlocks", () => {
   assert.equal(meetingsLoadKey("q1", true, true, false), "");
   assert.equal(meetingsLoadKey("q1", true, true, true), "");
-  assert.equal(meetingsLoadKey("q1", false, false, false), "meetings:q1");
+  assert.equal(meetingsLoadKey("q1", false, false, false), "");
   assert.equal(meetingsLoadKey("q1", false, true, false), "meetings:q1");
   assert.equal(meetingsLoadKey("q1", false, false, true), "meetings:q1");
 });

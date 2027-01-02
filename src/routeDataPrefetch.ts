@@ -175,7 +175,13 @@ export function prefetchRouteData(href: string) {
         void api.get(meetingsPath, { timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, background: true }).catch(() => undefined);
       });
     };
-    startMeetings(Boolean(lastKnownFeatures()?.entriesAhead));
+    const known = lastKnownFeatures();
+    if (known) startMeetings(Boolean(known.entriesAhead));
+    else {
+      void loadFeatures()
+        .then((flags) => startMeetings(Boolean(flags.entriesAhead)))
+        .catch(() => startMeetings(false));
+    }
     return;
   }
 

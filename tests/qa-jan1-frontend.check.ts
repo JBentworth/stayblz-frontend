@@ -6,8 +6,9 @@ import { meetingsLoadKey, showMeetingsLoading } from "../src/components/stayblz-
 import { savedRacingNote } from "../src/components/stayblz-data/formfavUi.tsx";
 import { shellPromptDismissed, rememberShellPromptDismissed } from "../src/notifications/promptSlot.ts";
 
-test("SB-113: meetings start after restore without waiting for features", () => {
-  assert.equal(meetingsLoadKey("today", false), "meetings:today");
+test("SB-113: meetings wait for features or the short fallback, then start once", () => {
+  assert.equal(meetingsLoadKey("today", false, false, false), "");
+  assert.equal(meetingsLoadKey("today", false, true, false), "meetings:today");
   assert.equal(showMeetingsLoading(false, false, false, true, false, false), true);
 });
 
