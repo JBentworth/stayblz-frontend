@@ -13,6 +13,36 @@ function first(params: URLSearchParams, keys: string[]): string {
   return "";
 }
 
+/** Keep race, meeting, and horse ids on the Stayblz Data briefing redirect. */
+export function raceBriefingHome(input: {
+  track?: string;
+  race?: string;
+  raceNumber?: string;
+  date?: string;
+  horse?: string;
+  raceId?: string;
+  meeting?: string;
+  meetingId?: string;
+}): string {
+  const next = new URLSearchParams();
+  const track = (input.track ?? "").trim();
+  const raceNumber = (input.raceNumber ?? "").trim();
+  const race = (input.race ?? "").trim();
+  const date = (input.date ?? "").trim();
+  const horse = (input.horse ?? "").trim();
+  const raceId = (input.raceId ?? "").trim();
+  const meeting = (input.meeting || input.meetingId || "").trim();
+  if (track) next.set("track", track);
+  if (raceNumber && /^\d+$/.test(raceNumber)) next.set("race", raceNumber);
+  else if (race && /^\d+$/.test(race)) next.set("race", race);
+  if (date) next.set("date", date);
+  if (horse) next.set("horse", horse);
+  if (raceId) next.set("raceId", raceId);
+  if (meeting) next.set("meeting", meeting);
+  next.set("briefing", "1");
+  return `/stayblz-data?${next.toString()}`;
+}
+
 /** Old `/ai` links, including `?tool=` deep links, land on the page where that work already happens. */
 export function aiHomeFromSearch(search: string): string {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
@@ -29,17 +59,16 @@ export function aiHomeFromSearch(search: string): string {
     return "/auctions";
   }
   if (tool === "race-briefing") {
-    const track = first(params, ["track"]);
-    const race = first(params, ["raceNumber", "race"]);
-    const date = first(params, ["date"]);
-    const horse = first(params, ["horse"]);
-    const next = new URLSearchParams();
-    if (track) next.set("track", track);
-    if (race && /^\d+$/.test(race)) next.set("race", race);
-    if (date) next.set("date", date);
-    if (horse) next.set("horse", horse);
-    next.set("briefing", "1");
-    return `/stayblz-data?${next.toString()}`;
+    return raceBriefingHome({
+      track: first(params, ["track"]),
+      race: first(params, ["race"]),
+      raceNumber: first(params, ["raceNumber"]),
+      date: first(params, ["date"]),
+      horse: first(params, ["horse"]),
+      raceId: first(params, ["raceId"]),
+      meeting: first(params, ["meeting"]),
+      meetingId: first(params, ["meetingId"]),
+    });
   }
   if (params.get("stayblzAi") === "1") return AI_UNLOCK;
   return "/dashboard?ask=1";
@@ -67,14 +96,7 @@ export function toolHome(tool: ToolId, prefill: Record<string, string> = {}): st
     return "/auctions";
   }
   if (tool === "race-briefing") {
-    const params = new URLSearchParams();
-    if (next.track) params.set("track", next.track);
-    const race = next.raceNumber || next.race;
-    if (race && /^\d+$/.test(race)) params.set("race", race);
-    if (next.date) params.set("date", next.date);
-    if (next.horse) params.set("horse", next.horse);
-    params.set("briefing", "1");
-    return `/stayblz-data?${params.toString()}`;
+    return raceBriefingHome(next);
   }
   return AI_UNLOCK;
 }

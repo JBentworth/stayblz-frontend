@@ -7,7 +7,7 @@ import { CHARGE_CATEGORIES, categoryLabel, centsToInput, money, parseDollars, pe
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
 import SearchPicker from "./SearchPicker";
-import { paymentsReady, useStableBilling, type Client, type HorseOwners, type LineDraft } from "./stableBillingApi";
+import { billingList, paymentsReady, useStableBilling, type Client, type HorseOwners, type LineDraft } from "./stableBillingApi";
 import { invoiceDraftIsEmpty } from "./invoiceDraft";
 import { clientOwesNote, horsePickerGroup, horsesForPicker, usualDueHint } from "./invoiceClient";
 import { useFeatures } from "../../../features/flags";
@@ -49,9 +49,15 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   const navigate = useNavigate();
   const { user } = useAuth();
   const [params] = useSearchParams();
-  const clients = useLoad(() => billing.clients().then((r) => r.clients), [billing]);
-  const horses = useLoad(() => billing.horses().then((r) => r.horses), [billing]);
-  const overview = useLoad(() => billing.overview(), [billing]);
+  const clients = useLoad(async () => {
+    if (!billing.stableId) return null;
+    return billingList<Client>(await billing.clients(), "clients");
+  }, [billing, billing.stableId]);
+  const horses = useLoad(async () => {
+    if (!billing.stableId) return null;
+    return billingList<HorseOwners>(await billing.horses(), "horses");
+  }, [billing, billing.stableId]);
+  const overview = useLoad(() => billing.overview(), [billing, billing.stableId]);
   const [clientHorses, setClientHorses] = useState<{ horseId: string; name: string }[]>([]);
   const [clientOwed, setClientOwed] = useState<number | null>(null);
   const [addingClient, setAddingClient] = useState(false);
@@ -263,7 +269,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 label="Bill to"
                 value={form.clientId}
                 disabled={busy}
-                placeholder={clients.loading && !clients.data ? "Loading clients…" : clientList.length ? "Search clients" : "No clients yet"}
+                placeholder={clients.loading || !billing.stableId || clients.data == null ? "Loading clients…" : clientList.length ? "Search clients" : "No clients yet"}
                 emptyLabel="No clients match"
                 options={clientList.map((c) => ({ id: c.id, label: c.name, hint: c.email || c.phone || undefined }))}
                 onChange={(clientId) => set({ clientId })}
@@ -335,7 +341,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                     disabled={busy}
                     allowEmpty
                     emptyOption="No horse"
-                    placeholder={horses.data && horseList.length === 0 ? "No horses yet" : "Search horses"}
+                    placeholder={horses.loading || !billing.stableId || horses.data == null ? "Loading horses…" : horseList.length === 0 ? "No horses yet" : "Search horses"}
                     emptyLabel="No horses match"
                     options={pickerHorses.map((h) => ({
                       id: h.id,
@@ -379,9 +385,9 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           <button type="button" className="btn btn-quiet" onClick={() => setForm((f) => ({ ...f, rows: [...f.rows, blankRow()] }))} disabled={form.rows.length >= 100}>
             Add line
           </button>
-          {horses.data && horseList.length === 0 && (
+          {horses.data && horseList.length === 0 && billing.stableId && (
             <p className="bl-hint">
-              No horses in this barn yet. Horse is optional on a line.{" "}
+              No horses in this stable yet. Horse is optional on a line.{" "}
               <Link to="/inventory?new=1">Add a horse</Link>
             </p>
           )}

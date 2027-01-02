@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parseAssistantMarkdown, stripAssistantReplyFences } from "../src/ai/assistantMarkdown.tsx";
+import { bufferStreamingMarkdown, parseAssistantInline, parseAssistantMarkdown, replyAsksRetry, stripAssistantReplyFences } from "../src/ai/assistantMarkdown.tsx";
 import { chipsForRoute, parseAssistantChoices, parseAssistantTurn, parseCreatedReminder, parseProactive, parseReminderList, reminderKindLabel } from "../src/ai/assistantParse.ts";
 import { ASSISTANT_IMAGE_MAX_SIDE, ASSISTANT_IMAGE_QUALITY } from "../src/ai/assistantAttach.ts";
 import { threadTitleFromLines } from "../src/ai/assistantThreads.ts";
@@ -166,13 +166,34 @@ test("assistant markdown reads --- *** and ___ as horizontal rules", () => {
   assert.equal(table[0]?.type, "table");
 });
 
-test("assistant table CSS keeps a horizontal scroll wrapper and readable column min-width", () => {
+test("assistant table CSS fits the panel with wrapping and keeps scroll for very wide tables", () => {
   const css = readFileSync(new URL("../src/ai/orb.css", import.meta.url), "utf8");
-  assert.match(css, /\.ai-orb-md-table \{[^}]*overflow-x:\s*auto/);
+  assert.match(css, /\.ai-orb-md-table \{[^}]*overflow-x:\s*hidden/);
   assert.match(css, /\.ai-orb-md-table \{[^}]*max-width:\s*100%/);
-  assert.match(css, /\.ai-orb-md-table \{[^}]*-webkit-overflow-scrolling:\s*touch/);
-  assert.match(css, /\.ai-orb-md table \{[^}]*width:\s*max-content/);
-  assert.match(css, /\.ai-orb-md th,\s*\.ai-orb-md td \{[^}]*min-width:\s*9rem/);
+  assert.match(css, /\.ai-orb-md-table\.is-wide \{[^}]*overflow-x:\s*auto/);
+  assert.match(css, /\.ai-orb-md table \{[^}]*table-layout:\s*fixed/);
+  assert.match(css, /\.ai-orb-md table \{[^}]*width:\s*100%/);
+  assert.match(css, /\.ai-orb-md th,\s*\.ai-orb-md td \{[^}]*overflow-wrap:\s*anywhere/);
+});
+
+test("streaming markdown hides incomplete tokens, table rows, and heading marks", () => {
+  assert.equal(bufferStreamingMarkdown("Watch the mare *over"), "Watch the mare ");
+  assert.equal(bufferStreamingMarkdown("Watch the mare *overnight*"), "Watch the mare *overnight*");
+  assert.equal(bufferStreamingMarkdown("###"), "");
+  assert.equal(bufferStreamingMarkdown("### Claim"), "");
+  assert.equal(bufferStreamingMarkdown("### Claim\n"), "### Claim");
+  assert.equal(bufferStreamingMarkdown("| Option | Pros |"), "");
+  assert.equal(bufferStreamingMarkdown("| Option | Pros |\n| --- | --- |\n| Claim | Income"), "| Option | Pros |\n| --- | --- |");
+  assert.match(bufferStreamingMarkdown("Compare both.\n| Option | Pros |\n| --- | --- |\n| Claim | Income |"), /Claim/);
+  const italic = parseAssistantInline("*(Note: bring the foaling kit.)*");
+  assert.equal(italic[0]?.type, "italic");
+});
+
+test("retry copy on a finished reply asks for a visible Retry", () => {
+  assert.equal(replyAsksRetry("I couldn't reach the AI service just now. Tap Retry."), true);
+  assert.equal(replyAsksRetry("Stayblz AI took too long. Please tap Retry."), true);
+  assert.equal(replyAsksRetry("Stayblz AI couldn't finish that. Please tap Retry."), true);
+  assert.equal(replyAsksRetry("The farrier comes Friday."), false);
 });
 
 test("route chips stay specific to Barn Office and nominations", () => {

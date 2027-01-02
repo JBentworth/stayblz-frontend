@@ -177,6 +177,7 @@ test("complimentary access skips the paywall and shows usage only near the limit
   await page.goto("/billing");
   await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /12 \/ 100 runs used this cycle/ })).toBeVisible();
+  await expect(page.locator(".ai-usage-detail").getByText("88 included runs left")).toBeVisible();
   await expect(page.getByText("3 overage runs")).toBeVisible();
   await expect(page.getByRole("button", { name: /Barn Copilot/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Sale Hip Scout/ })).toHaveCount(0);
@@ -390,6 +391,31 @@ test("a workspace name change while the invoice loads does not reset the form", 
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Keep this note");
   await expect(page.getByLabel(/Note to the client/)).toHaveValue("Keep this memo");
   await expect(page.getByRole("combobox", { name: "Bill to" })).toHaveValue("Sample Client");
+});
+
+test("Draft from a note loads clients and horses for the active stable", async ({ page }) => {
+  const seen: { path: string; stable: string }[] = [];
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => {
+    seen.push({ path: "clients", stable: route.request().headers()["x-stayblz-stable"] ?? "" });
+    return route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } });
+  });
+  await page.route("**/api/workspace/billing/horses", (route) => {
+    seen.push({ path: "horses", stable: route.request().headers()["x-stayblz-stable"] ?? "" });
+    return route.fulfill({ json: { horses: [{ id: "horse-1", name: "Night Wire", owners: [], billedBps: 0 }] } });
+  });
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await expect(page.getByRole("heading", { name: "Draft from a note" })).toBeVisible();
+  await expect(page.getByText("No clients yet")).toHaveCount(0);
+  await expect(page.getByText("No horses in this stable yet")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await expect(page.getByRole("option", { name: "Sample Client" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Horse", exact: true }).click();
+  await expect(page.getByRole("option", { name: "Night Wire" })).toBeVisible();
+  expect(seen.some((row) => row.path === "clients" && row.stable === "stable-1")).toBe(true);
+  expect(seen.some((row) => row.path === "horses" && row.stable === "stable-1")).toBe(true);
 });
 
 test("a plain new invoice stays collapsed, and ?from=note still opens the draft after that visit", async ({ page }) => {
