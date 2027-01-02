@@ -255,6 +255,7 @@ function MeetingsView({
   const listScrollRef = useRef<number | null>(null);
   const wasMeetingOpenRef = useRef(false);
   const pushedMeetingRef = useRef(false);
+  const closingMeetingRef = useRef(false);
   const pushedRaceRef = useRef(false);
   const prevUrlRaceRef = useRef<string | null>(urlRace);
   const openedUrlRaceRef = useRef(false);
@@ -281,6 +282,7 @@ function MeetingsView({
     set({ meeting: meetingPanelKey(meeting), race: "" }, { replace: false });
   };
   const closeMeetingPanel = () => {
+    closingMeetingRef.current = true;
     if (pushedMeetingRef.current) {
       pushedMeetingRef.current = false;
       navigate(-1);
@@ -324,7 +326,12 @@ function MeetingsView({
     [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
-  const data = meetings.data ? normalizeMeetingsPayload(meetings.data) : null;
+  // Keep one normalized payload per load result. A fresh object every render re-ran the
+  // meeting URL sync, and that replace could land after Back and leave the race list open.
+  const data = useMemo(
+    () => (meetings.data ? normalizeMeetingsPayload(meetings.data) : null),
+    [meetings.data],
+  );
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
@@ -344,6 +351,8 @@ function MeetingsView({
       const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
       return trackMatch && (!linkDate || item.date === linkDate);
     });
+    if (!urlMeetingKey) closingMeetingRef.current = false;
+    if (closingMeetingRef.current) return;
     if (!meeting) return;
     if (linkDate && meeting.date !== linkDate && !urlMeetingKey && !urlRaceId) return;
     const races = Array.isArray(meeting.races) ? meeting.races : [];
@@ -355,7 +364,10 @@ function MeetingsView({
     if (chosen && (urlRaceId || (Number.isInteger(linkRace) && linkRace > 0) || (urlBriefing && !!linkTrack))) {
       openRace(meeting, chosen, false, urlBriefing);
     } else if (urlMeetingKey || (urlBriefing && meeting)) {
-      set({ meeting: meetingPanelKey(meeting) }, { replace: true });
+      const key = meetingPanelKey(meeting);
+      // Rewriting the same meeting key races Back: navigate(-1) can finish, then this
+      // replace puts ?meeting= back and the race list never returns.
+      if (urlMeetingKey !== key) set({ meeting: key }, { replace: true });
     }
   }, [data, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
   useEffect(() => {
