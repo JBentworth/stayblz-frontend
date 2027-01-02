@@ -294,6 +294,11 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           <NoteDraft
             openByDefault={params.get("from") === "note"}
             memoryKey={draftKey ?? ""}
+            onManual={() => {
+              const field = document.querySelector<HTMLInputElement>("#invoice-lines input[placeholder], #invoice-lines .bl-line-desc-field input");
+              field?.focus();
+              document.getElementById("invoice-lines")?.scrollIntoView({ block: "center", behavior: "smooth" });
+            }}
             onLines={(lines) => {
               setForm((current) => ({
                 ...current,
@@ -311,7 +316,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             }}
           />
         ) : null}
-        <fieldset className="bl-lines-edit" disabled={busy}>
+        <fieldset id="invoice-lines" className="bl-lines-edit" disabled={busy}>
           <legend>Lines</legend>
           {form.rows.map((r, i) => {
             const p = parsed[i];

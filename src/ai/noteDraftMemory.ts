@@ -3,6 +3,7 @@ export type NoteDraftMemory = {
   note: string;
   error: string;
   payLink: boolean;
+  manualLink?: boolean;
 };
 
 const drafts = new Map<string, NoteDraftMemory>();

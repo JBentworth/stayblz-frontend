@@ -89,11 +89,14 @@ export default function FormFav({ view }: { view: View }) {
   }, [attempt, restoring]);
 
   const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
-    const next = new URLSearchParams(params);
+    // React Router's functional updater still receives the params from this render, not the live address.
+    const current = new URLSearchParams(window.location.search);
+    const next = new URLSearchParams(current);
     for (const [k, v] of Object.entries(values)) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
+    if (next.toString() === current.toString()) return;
     setParams(next, { replace: options?.replace ?? true });
   };
 
@@ -163,6 +166,31 @@ function meetingInCountries(meeting: Meeting, countries: string[]) {
 
 function meetingPanelKey(meeting: Meeting) {
   return `${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
+}
+
+/** Meeting named by the current address: `meeting`, `raceId`, or a track/date deep link. */
+function meetingFromSearch(
+  meetings: Meeting[],
+  urlMeetingKey: string | null,
+  urlRaceId: string,
+  linkTrack: string,
+  linkDate: string | null,
+) {
+  return (
+    meetings.find((item) => {
+      if (urlMeetingKey && meetingPanelKey(item) === urlMeetingKey) return true;
+      if (urlRaceId) {
+        const races = Array.isArray(item.races) ? item.races : [];
+        if (races.some((row) => String((row as { id?: string; raceId?: string }).id ?? (row as { raceId?: string }).raceId ?? "") === urlRaceId))
+          return true;
+      }
+      if (!linkTrack) return false;
+      const slug = (item.slug ?? "").toLowerCase();
+      const name = (item.track ?? "").toLowerCase();
+      const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
+      return trackMatch && (!linkDate || item.date === linkDate);
+    }) ?? null
+  );
 }
 
 /** Date prefix of `?meeting=2026-12-31-gallops-us-belmont-park`. */
@@ -251,7 +279,6 @@ function MeetingsView({
   const urlRaceId = (params.get("raceId") ?? "").trim();
   const urlBriefing = params.get("briefing") === "1";
   const [autoMeetingKey, setAutoMeetingKey] = useState<string | null>(null);
-  const openMeetingKey = urlMeetingKey || autoMeetingKey;
   const listScrollRef = useRef<number | null>(null);
   const wasMeetingOpenRef = useRef(false);
   const pushedMeetingRef = useRef(false);
@@ -281,13 +308,15 @@ function MeetingsView({
     set({ meeting: meetingPanelKey(meeting), race: "" }, { replace: false });
   };
   const closeMeetingPanel = () => {
+    setAutoMeetingKey(null);
     if (pushedMeetingRef.current) {
       pushedMeetingRef.current = false;
       navigate(-1);
       return;
     }
-    setAutoMeetingKey(null);
-    if (urlMeetingKey) set({ meeting: "", race: "" }, { replace: true });
+    if (urlMeetingKey || linkTrack || urlRaceId) {
+      set({ meeting: "", race: "", track: "", date: "", raceId: "", briefing: "" }, { replace: true });
+    }
   };
   const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true, briefing = false) => {
     const where = raceWhere(meeting, r);
@@ -329,35 +358,27 @@ function MeetingsView({
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
   const briefingNeedsPick = urlBriefing && !race && !linkTrack && !urlMeetingKey && !urlRaceId && !(Number.isInteger(linkRace) && linkRace > 0);
+  const linkedMeeting = data
+    ? meetingFromSearch(Array.isArray(data.meetings) ? data.meetings : [], urlMeetingKey, urlRaceId, linkTrack, linkDate)
+    : null;
+  const linkedMeetingKey =
+    linkedMeeting && (urlMeetingKey || urlRaceId || linkTrack) && !(linkDate && linkedMeeting.date !== linkDate && !urlMeetingKey && !urlRaceId)
+      ? meetingPanelKey(linkedMeeting)
+      : null;
+  const openMeetingKey = urlMeetingKey || linkedMeetingKey || autoMeetingKey;
   useEffect(() => {
-    if (!data) return;
-    const meetings = Array.isArray(data.meetings) ? data.meetings : [];
-    const meeting = meetings.find((item) => {
-      if (urlMeetingKey && meetingPanelKey(item) === urlMeetingKey) return true;
-      if (urlRaceId) {
-        const races = Array.isArray(item.races) ? item.races : [];
-        if (races.some((row) => String((row as { id?: string; raceId?: string }).id ?? (row as { raceId?: string }).raceId ?? "") === urlRaceId)) return true;
-      }
-      if (!linkTrack) return false;
-      const slug = (item.slug ?? "").toLowerCase();
-      const name = (item.track ?? "").toLowerCase();
-      const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
-      return trackMatch && (!linkDate || item.date === linkDate);
-    });
-    if (!meeting) return;
-    if (linkDate && meeting.date !== linkDate && !urlMeetingKey && !urlRaceId) return;
-    const races = Array.isArray(meeting.races) ? meeting.races : [];
+    if (!data || !linkedMeeting) return;
+    if (linkDate && linkedMeeting.date !== linkDate && !urlMeetingKey && !urlRaceId) return;
+    const races = Array.isArray(linkedMeeting.races) ? linkedMeeting.races : [];
     const byId = urlRaceId
       ? races.find((item) => String((item as { id?: string; raceId?: string }).id ?? (item as { raceId?: string }).raceId ?? "") === urlRaceId)
       : undefined;
     const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : urlBriefing && linkTrack ? races.find((item) => item.number != null)?.number : undefined;
     const chosen = byId ?? (raceNumber != null ? races.find((item) => item.number === raceNumber) : undefined);
     if (chosen && (urlRaceId || (Number.isInteger(linkRace) && linkRace > 0) || (urlBriefing && !!linkTrack))) {
-      openRace(meeting, chosen, false, urlBriefing);
-    } else if (urlMeetingKey || (urlBriefing && meeting)) {
-      set({ meeting: meetingPanelKey(meeting) }, { replace: true });
+      openRace(linkedMeeting, chosen, false, urlBriefing);
     }
-  }, [data, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
+  }, [data, linkedMeeting, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
   useEffect(() => {
     if (!urlBriefing) return;
     if (race) {

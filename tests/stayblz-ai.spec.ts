@@ -300,7 +300,8 @@ test("a failed note draft keeps the working note, shows an inline error, and lea
   await page.getByRole("textbox", { name: "Working note" }).fill("Board for two days");
   await page.getByRole("button", { name: "Add lines" }).click();
   const alert = page.locator(".ai-draft-go").getByRole("alert");
-  await expect(alert).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+  await expect(alert).toHaveText(/Stayblz AI is temporarily unavailable\. You can create the invoice manually\./);
+  await expect(page.getByRole("button", { name: "Create the invoice manually" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
   await expect(page.getByPlaceholder("Day rate, November")).toHaveValue("Already typed");
   await expect(page.getByText("The Stayblz AI model key isn't configured yet. Nothing was generated.")).toHaveCount(0);
@@ -338,7 +339,7 @@ test("a 503 ai_unavailable does not mark Stayblz unreachable or drop the note af
   await page.goto("/workspace/billing/invoices/new?from=note");
   await page.getByRole("textbox", { name: "Working note" }).fill("Board for two days");
   await page.getByRole("button", { name: "Add lines" }).click();
-  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI is temporarily unavailable\. You can create the invoice manually\./);
   await page.waitForTimeout(5000);
   await expect(page.getByText("Can't reach Stayblz")).toHaveCount(0);
   await page.getByRole("button", { name: /Current context, Sample Barn/ }).click();
@@ -347,7 +348,7 @@ test("a 503 ai_unavailable does not mark Stayblz unreachable or drop the note af
   await page.getByRole("button", { name: /Current context, Other Barn/ }).click();
   await page.getByRole("option", { name: "Sample Barn" }).click();
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
-  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI is temporarily unavailable\. You can create the invoice manually\./);
 });
 
 test("a generic 503 does not show the raw server error on the note draft", async ({ page }) => {
@@ -361,8 +362,9 @@ test("a generic 503 does not show the raw server error on the note draft", async
   await page.goto("/workspace/billing/invoices/new?from=note");
   await page.getByRole("textbox", { name: "Working note" }).fill("Board for two days");
   await page.getByRole("button", { name: "Add lines" }).click();
-  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/isn't answering right now/);
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI is temporarily unavailable\. You can create the invoice manually\./);
   await expect(page.getByText("database exploded")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Create the invoice manually" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
 });
 
@@ -463,7 +465,7 @@ test("a remount while the note draft request is in flight still shows the later 
   await page.getByRole("button", { name: /Current context, Other Barn/ }).click();
   await page.getByRole("option", { name: "Sample Barn" }).click();
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
-  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI is temporarily unavailable\. You can create the invoice manually\./);
 });
 
 test("a new invoice keeps the note draft collapsed and does not write the working note into the client memo", async ({ page }) => {

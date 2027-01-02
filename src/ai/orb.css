@@ -639,6 +639,20 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   font-size: 0.82rem;
   font-weight: 650;
 }
+.ai-orb-speech-notice,
+.ai-orb-degraded {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(13, 159, 116, 0.1);
+  color: #1f1f1f;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.ai-orb-stakes-card {
+  margin-top: 8px;
+}
 .ai-orb-thinking {
   grid-template-columns: 1fr auto;
   align-items: center;
