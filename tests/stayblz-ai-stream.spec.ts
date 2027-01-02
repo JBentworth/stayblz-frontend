@@ -633,28 +633,22 @@ async function assertAssistantTableFits(page: Page, width: number, height: numbe
       narrowestCell: widths.length ? Math.min(...widths) : 0,
     };
   });
-  expect(layout.overflowX).toBe("auto");
+  expect(["hidden", "auto"]).toContain(layout.overflowX);
   expect(layout.maxWidth === "100%" || layout.maxWidth.endsWith("px")).toBe(true);
   expect(layout.wrapperFitsDrawer).toBe(true);
-  expect(layout.minColWidth).toBeGreaterThanOrEqual(140);
-  expect(layout.narrowestCell).toBeGreaterThanOrEqual(140);
-  expect(layout.canScroll).toBe(true);
-  if (!layout.lastColVisible) {
-    expect(layout.canScroll).toBe(true);
-    await scroller.evaluate((node) => {
-      node.scrollLeft = node.scrollWidth;
-    });
-    const revealed = await scroller.evaluate((node) => {
-      const drawerEl = node.closest(".ai-orb-drawer");
-      const last = node.querySelector("th:last-child");
-      const drawerBox = drawerEl?.getBoundingClientRect();
-      const lastBox = last?.getBoundingClientRect();
-      return !!drawerBox && !!lastBox && lastBox.right <= drawerBox.right + 1 && lastBox.left >= drawerBox.left - 1;
-    });
-    expect(revealed).toBe(true);
-  } else {
-    expect(layout.lastColVisible).toBe(true);
-  }
+  expect(layout.lastColVisible).toBe(true);
+  expect(layout.canScroll).toBe(false);
+  const tableFit = await table.evaluate((node) => {
+    const wrap = node.parentElement;
+    return {
+      tableLayout: getComputedStyle(node).tableLayout,
+      wrapAnywhere: getComputedStyle(node.querySelector("td") ?? node).overflowWrap,
+      fits: !!wrap && node.getBoundingClientRect().width <= wrap.getBoundingClientRect().width + 1,
+    };
+  });
+  expect(tableFit.tableLayout).toBe("fixed");
+  expect(tableFit.wrapAnywhere === "anywhere" || tableFit.wrapAnywhere === "break-word").toBe(true);
+  expect(tableFit.fits).toBe(true);
 }
 
 test("GFM Markdown tables stay readable in a 390px assistant sheet", async ({ page }) => {
@@ -732,4 +726,123 @@ test("Markdown horizontal rules render as hr instead of literal dashes", async (
   await expect(drawer.locator(".ai-orb-md hr")).toBeVisible();
   await expect(drawer.locator(".ai-orb-md")).not.toContainText("---");
   await expect(drawer.getByText("A 2YO needs more time and training.")).toBeVisible();
+});
+
+test("a reply that asks to tap Retry shows a visible Retry button under the reply", async ({ page }) => {
+  const reply = "I couldn't reach the AI service just now. Tap Retry.";
+  let chats = 0;
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/chat/stream") {
+      chats += 1;
+      const text = chats === 1 ? reply : "The farrier comes Friday.";
+      return route.fulfill({
+        status: 200,
+        headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+        body: sseBody([
+          { event: "delta", data: { text } },
+          { event: "done", data: { threadId: "t-stream", messageId: `m-retry-${chats}`, reply: text, speaker: "Stayblz AI" } },
+        ]),
+      }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ai");
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await expect(drawer).toBeVisible();
+  const gotIt = drawer.getByRole("button", { name: "Got it" });
+  if (await gotIt.count()) await gotIt.click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Any update?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText(reply)).toBeVisible();
+  const retry = drawer.locator(".ai-orb-msg").filter({ hasText: reply }).getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(drawer.getByText("The farrier comes Friday.")).toBeVisible();
+});
+
+test("streaming replies hide raw Markdown until each token is complete", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: "###" } },
+        { event: "delta", data: { text: " Foaling notes\nWatch the mare *over" } },
+        { event: "delta", data: { text: "night*.\n| Option | Pros |" } },
+        { event: "delta", data: { text: "\n| --- | --- |\n| Claim | Income |" } },
+        {
+          event: "done",
+          data: {
+            threadId: "t-stream",
+            messageId: "m-md",
+            reply: "### Foaling notes\nWatch the mare *overnight*.\n| Option | Pros |\n| --- | --- |\n| Claim | Income |",
+            speaker: "Stayblz AI",
+          },
+        },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as Window & { __aiPaint?: string[] }).__aiPaint = seen;
+    const obs = new MutationObserver(() => {
+      seen.push(document.querySelector(".ai-orb-drawer")?.textContent ?? "");
+    });
+    obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await drawer.getByLabel("Ask Stayblz AI").fill("Foaling notes");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md h3")).toHaveText("Foaling notes");
+  await expect(drawer.locator(".ai-orb-md em")).toHaveText("overnight");
+  await expect(drawer.locator(".ai-orb-md table")).toBeVisible();
+  await expect(drawer.locator(".ai-orb-md")).not.toContainText("*overnight*");
+  await expect(drawer.locator(".ai-orb-md")).not.toContainText("| Option |");
+  const paints = await page.evaluate(() => (window as Window & { __aiPaint?: string[] }).__aiPaint ?? []);
+  expect(paints.some((text) => text.includes("*over") || text.includes("| Option |") || /(^|\s)###(\s|$)/.test(text))).toBe(false);
+});
+
+test("a 6-column Markdown table fits the 460px assistant panel", async ({ page }) => {
+  const reply = "| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n| Alpha value | Bravo value | Charlie value | Delta value | Echo value | Foxtrot value |";
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: reply } },
+        { event: "done", data: { threadId: "t-stream", messageId: "m-wide", reply, speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Show the table");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  const table = drawer.locator(".ai-orb-md table");
+  await expect(table).toBeVisible();
+  const fit = await table.evaluate((node) => {
+    const drawerEl = node.closest(".ai-orb-drawer");
+    const last = node.querySelector("th:last-child");
+    const drawerBox = drawerEl?.getBoundingClientRect();
+    const lastBox = last?.getBoundingClientRect();
+    const wrap = node.parentElement;
+    return {
+      lastVisible: !!drawerBox && !!lastBox && lastBox.right <= drawerBox.right + 1,
+      fits: !!wrap && node.getBoundingClientRect().width <= wrap.getBoundingClientRect().width + 1,
+      tableWidth: node.getBoundingClientRect().width,
+    };
+  });
+  expect(fit.lastVisible).toBe(true);
+  expect(fit.fits).toBe(true);
+  expect(fit.tableWidth).toBeLessThanOrEqual(430);
 });

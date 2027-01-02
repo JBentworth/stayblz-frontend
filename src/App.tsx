@@ -82,6 +82,7 @@ const PayLink = page(() => import("./pages/PayLink"));
 const StableBilling = page(() => import("./pages/StableBilling"));
 const BarnWatch = page(() => import("./pages/BarnWatch"));
 const BarnWatchInvite = page(() => import("./pages/BarnWatchInvite"));
+const BarnWatchTv = page(() => import("./pages/BarnWatchTv"));
 
 function BarnWatchLiveRedirect() {
   const { barnId = "" } = useParams();
@@ -170,7 +171,8 @@ registerRoutePrefetch((path) => path === "/community" || path.startsWith("/commu
 registerRoutePrefetch((path) => path.startsWith("/messages") || path.startsWith("/team-messages"), () => Messages.preload());
 registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.preload());
 registerRoutePrefetch((path) => path.startsWith("/auctions"), () => Auctions.preload());
-registerRoutePrefetch((path) => path === "/tv" || path.startsWith("/tv/"), () => StayblzTV.preload());
+registerRoutePrefetch((path) => path === "/tv" || (path.startsWith("/tv/") && path !== "/tv/barn-watch" && !path.startsWith("/tv/barn-watch/")), () => StayblzTV.preload());
+registerRoutePrefetch((path) => path === "/tv/barn-watch", () => BarnWatchTv.preload());
 registerRoutePrefetch((path) => path.startsWith("/paddock"), () => Paddock.preload());
 registerRoutePrefetch((path) => path === "/billing" || path.startsWith("/billing/"), () => {
   Billing.preload();
@@ -325,6 +327,15 @@ export default function App() {
     }
   }, [pathname]);
 
+  // Barn Watch TV is a public kiosk. It must open without a Stayblz login, including while the session check is in flight.
+  if (pathname === "/tv/barn-watch") {
+    return (
+      <Suspense fallback={<PageLoading standalone />}>
+        <BarnWatchTv />
+      </Suspense>
+    );
+  }
+
   // The status page must open even while sign-in is still waiting for a server that doesn't answer.
   if (loading && pathname === "/status")
     return (
@@ -340,7 +351,8 @@ export default function App() {
     pathname.startsWith("/stallions") ||
     pathname === "/marketplace" ||
     pathname.startsWith("/auction/catalog") ||
-    pathname === "/sale-catalogs";
+    pathname === "/sale-catalogs" ||
+    pathname === "/tv/barn-watch";
   // Claim Game is signed-in, but a cached session snapshot can open the board
   // while /api/auth/session is still in flight. Direct /claim-game loads must
   // not sit on "Opening Stayblz…" for a slow session check.

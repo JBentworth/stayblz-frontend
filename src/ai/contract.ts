@@ -559,6 +559,9 @@ export function aiHref(tool: ToolId, prefill: Record<string, string> = {}): stri
     if (race && /^\d+$/.test(race)) params.set("race", race);
     if (next.date) params.set("date", next.date);
     if (next.horse) params.set("horse", next.horse);
+    if (next.raceId) params.set("raceId", next.raceId);
+    if (next.meeting) params.set("meeting", next.meeting);
+    if (next.meetingId) params.set("meetingId", next.meetingId);
     params.set("briefing", "1");
     return `/stayblz-data?${params.toString()}`;
   }

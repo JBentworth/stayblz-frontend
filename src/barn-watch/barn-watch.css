@@ -17,6 +17,62 @@
   .bw-page > .bw-alerts-stack { order: 4; }
 }
 
+.bw-pair-tv-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bw-pair-tv {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bw-pair-tv h3 {
+  margin: 0;
+  color: var(--gx-text);
+}
+
+.bw-pair-tv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--gx-text-2);
+  font-size: 0.92rem;
+}
+
+.bw-pair-tv-field input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.bw-pair-tv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bw-pair-tv-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gx-field);
+  border: 1px solid var(--gx-border);
+}
+
 .bw-head h1 {
   margin: 4px 0 6px;
   font-size: clamp(28px, 4vw, 34px);
