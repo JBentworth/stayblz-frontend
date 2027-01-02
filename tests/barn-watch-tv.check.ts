@@ -22,6 +22,7 @@ import {
   snapshotFrom,
   tvCameraTokenPath,
 } from "../src/barn-watch/tv/parse.ts";
+import { healthChip } from "../src/barn-watch/tv/clock.ts";
 import { emptyPairingState, PAIRING_INSTRUCTION, reducePairing, shouldPollClaim } from "../src/barn-watch/tv/pairing.ts";
 import { requestScreenWakeLock, wakeLockIsHeld } from "../src/barn-watch/tv/wakeLock.ts";
 import type { TvAlert } from "../src/barn-watch/tv/types.ts";
@@ -237,6 +238,24 @@ test("wake lock helper holds the screen when the browser supports it", async () 
   assert.equal(wakeLockIsHeld(held), true);
   assert.equal(wakeLockIsHeld({ released: true } as WakeLockSentinel), false);
   assert.equal(await requestScreenWakeLock(undefined), null);
+});
+
+test("a watch camera stays Live when the watchdog heartbeat is off", () => {
+  assert.equal(
+    healthChip({
+      status: "live",
+      health: { stale: true, outage: false, videoOk: null },
+    }),
+    "Live",
+  );
+  assert.equal(
+    healthChip({
+      status: "offline",
+      health: { stale: false, outage: false, videoOk: null },
+    }),
+    "Offline",
+  );
+  assert.equal(healthChip({ status: "test" }), "Test feed");
 });
 
 test("TV dashboard is read-only and has no acknowledge controls", () => {

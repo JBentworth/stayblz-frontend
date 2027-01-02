@@ -1,3 +1,5 @@
+- 2027-01-02: Barn Watch TV live chip (branch `cursor/tv-watch-camera-live-0de5`, from `origin/main` `0d443def`). The TV chip treated a missing or stale monitoring heartbeat as Offline, so a watch-mode camera with the watchdog off looked down even when the player could stream. The chip now follows camera `status`, the same live/offline result the workspace grid uses. Companion backend PR makes that status come from the HLS probe. Checks: `tsc -b`, `tests/barn-watch-tv.check.ts` 10/10. Do not merge until asked.
+
 - 2027-01-02: Barn Watch #671 rebased onto frontend `main` `7a6017f1` after #687. Phone polish, layout memory, and the 1-up stack are still only on this branch. #674 badge fit and tab-return stay. Do not merge until asked.
 
 - 2027-01-02: Barn Watch #671 rebased onto `origin/main` `03155f95` after #674. Badge fit stays #674's approach: the tile clips overflow, the badge can shrink, and a long label ellipsizes inside the tile. Stall names still sit on their own line and wrap in full. Tab return keeps #674's last-frame resume and does not show a full reconnect cover. Layout memory and the 1-up stack stay. Do not merge until asked.
