@@ -88,6 +88,16 @@ test("a matched profile fills blanks and leaves a typed colour alone", () => {
 test("an unmatched answer stays unmatched", () => {
   const answer = parseHorseAiFill({ matched: false, partial: false, profile: {}, filledFields: [], missingFields: [], sources: [], note: null });
   assert.equal(answer.matched, false);
+  assert.equal(answer.transient, false);
+});
+
+test("a transient unmatched answer is retryable, not a true miss", () => {
+  const flagged = parseHorseAiFill({ matched: false, transient: true, profile: {}, note: null });
+  assert.equal(flagged.matched, false);
+  assert.equal(flagged.transient, true);
+  const live = parseHorseAiFill({ matched: false, profile: {}, note: "AI Fill could not finish. Try again." });
+  assert.equal(live.matched, false);
+  assert.equal(live.transient, true);
 });
 
 test("a nested or root profile still maps verified fields", () => {

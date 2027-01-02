@@ -100,15 +100,16 @@ const bundleFill = {
   billing: { billed: true, priceCents: 10, cached: false, complimentary: false },
 };
 
-type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail" | "bundle";
+type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail" | "bundle" | "transient";
 
 async function install(page: Page, mode: FillMode) {
   const fills: unknown[] = [];
   const consents: unknown[] = [];
+  const saves: unknown[] = [];
   let fillCalls = 0;
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
-  await page.route("**/api/**", (route) => fulfill(route, mode, fills, consents, () => fillCalls, (n) => { fillCalls = n; }));
-  return { fills, consents, fillCalls: () => fillCalls };
+  await page.route("**/api/**", (route) => fulfill(route, mode, fills, consents, saves, () => fillCalls, (n) => { fillCalls = n; }));
+  return { fills, consents, saves, fillCalls: () => fillCalls };
 }
 
 async function fulfill(
@@ -116,6 +117,7 @@ async function fulfill(
   mode: FillMode,
   fills: unknown[],
   consents: unknown[],
+  saves: unknown[],
   getCalls: () => number,
   setCalls: (n: number) => void,
 ) {
@@ -150,6 +152,9 @@ async function fulfill(
     if (mode === "miss") {
       return json({ matched: false, partial: false, profile: {}, filledFields: [], missingFields: [], sources: [], note: null, billing: { billed: true, priceCents: 10, cached: false, complimentary: false } });
     }
+    if (mode === "transient") {
+      return json({ matched: false, partial: false, transient: true, profile: {}, filledFields: [], missingFields: [], sources: [], note: "AI Fill could not finish. Try again.", billing: { billed: false, priceCents: 10, cached: false, complimentary: true } });
+    }
     if (mode === "bundle") return json(bundleFill);
     return json(mode === "unregistered" ? unregisteredFill : registeredFill);
   }
@@ -174,6 +179,21 @@ async function fulfill(
       billers: [],
       catalog: [],
     });
+  }
+  if (path === "/api/community/horses" && method === "POST") {
+    const body = route.request().postDataJSON();
+    saves.push(body);
+    return json({
+      horse: {
+        id: "22222222-2222-4222-8222-222222222222",
+        ownerId: ME,
+        ...(body as object),
+        images: [],
+        records: [],
+        stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null },
+      },
+      shared: false,
+    }, 201);
   }
   if (path === "/api/community/me") {
     return json({ settings: { headline: "", inventoryVisibility: "members", showEarnings: true, listed: true }, person: { id: ME, name: "Demo Owner", headline: "", me: true, horses: 0, starts: 0, wins: 0, earningsCents: 0, followers: 0, followingCount: 0, posts: 0, isFollowing: false, followsYou: false, inventoryOpen: true } });
@@ -202,6 +222,25 @@ async function openAddHorse(page: Page) {
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await expect(dialog.locator("#horse-field-name")).toBeVisible({ timeout: 30_000 });
   return dialog;
+}
+
+async function fieldsUncovered(page: Page, ids: string[]) {
+  return page.evaluate((fieldIds) => {
+    return fieldIds.every((id) => {
+      const node = document.getElementById(id);
+      if (!(node instanceof HTMLElement)) return false;
+      node.scrollIntoView({ block: "center", inline: "nearest" });
+      const box = node.getBoundingClientRect();
+      if (box.width < 2 || box.height < 2) return false;
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + Math.min(box.height / 2, 18));
+      return Boolean(hit && (hit === node || node.contains(hit)));
+    });
+  }, ids);
+}
+
+async function expectNoPopoverOverlap(page: Page, label: string) {
+  const ids = ["horse-field-name", "horse-field-registrationNumber", "horse-field-breed", "horse-field-foaledYear"];
+  expect(await fieldsUncovered(page, ids), `${label}: AI Fill does not cover identity fields`).toBe(true);
 }
 
 test("flag off hides AI Fill controls", async ({ page }) => {
@@ -443,17 +482,7 @@ test("Bundle Doe with a close sire spelling applies Hennessy, registration, and 
   expect(colorBox, "Colour field is on screen").toBeTruthy();
   expect(yearBox, "Year foaled field is on screen").toBeTruthy();
   expect(statusBox, "Status field is on screen").toBeTruthy();
-  const covered = await page.evaluate(() => {
-    const ids = ["horse-field-color", "horse-field-foaledYear"];
-    return ids.some((id) => {
-      const node = document.getElementById(id);
-      if (!(node instanceof HTMLElement)) return true;
-      const box = node.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return !(hit && (hit === node || node.contains(hit)));
-    });
-  });
-  expect(covered, "AI Fill popover does not cover Colour or Year").toBe(false);
+  expect(await fieldsUncovered(page, ["horse-field-color", "horse-field-foaledYear"]), "AI Fill popover does not cover Colour or Year").toBe(true);
   expect(api.fills[0]).toMatchObject({ name: "Bundle Doe", sire: "Hennesey", unregistered: false });
 });
 
@@ -527,4 +556,153 @@ test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow"
   await expect(headerFill(page).locator(".stayblz-ai-icon")).toBeVisible();
   expect(await overflow(page), "overflow dark 1280").toBeLessThanOrEqual(1);
   await page.screenshot({ path: `${ART}/horse-ai-fill-header-1280-dark.png` });
+});
+
+test("canonical sire, registration number on save, and banner clearing stay in place", async ({ page }) => {
+  const api = await install(page, "bundle");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Bundle Doe");
+  await expect(dialog.getByText("No public records found yet")).toBeVisible();
+  await dialog.locator("#horse-field-sire").fill("Hennesey");
+  await headerFill(page).click();
+  await expect(dialog.locator("#horse-field-sire")).toHaveValue("Hennessy");
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("4847210");
+  await expect(dialog.getByText("No public records found yet")).toHaveCount(0);
+  await expect(page.getByText('Updated sire spelling to "Hennessy"')).toBeVisible();
+  await dialog.getByRole("button", { name: /Save & add photos/ }).click();
+  await expect.poll(() => api.saves.length).toBe(1);
+  expect(api.saves[0]).toMatchObject({ name: "Bundle Doe", sire: "Hennessy", registrationNumber: "4847210" });
+});
+
+test("transient AI Fill shows a retryable message and hides the empty-results banner", async ({ page }) => {
+  await install(page, "transient");
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Bundle Doe");
+  await dialog.locator("#horse-field-sire").fill("Hennesey");
+  await headerFill(page).click();
+  await expect(page.getByRole("alert")).toContainText(/could not finish|Try again/i);
+  await expect(page.locator("#haf-pop").getByRole("button", { name: "AI Fill", exact: true })).toBeEnabled();
+  await expect(dialog.getByText("No public records found yet")).toHaveCount(0);
+  await expect(dialog.locator("#horse-field-sire")).toHaveValue("Hennesey");
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("");
+});
+
+for (const viewport of [
+  { name: "desktop", width: 1280, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`AI Fill panel never covers fields on ${viewport.name} before, during, after success, or after failure`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+    await install(page, "on");
+    await openAddHorse(page);
+    await headerFill(page).click();
+    await expect(page.locator("#haf-pop")).toBeVisible();
+    await expectNoPopoverOverlap(page, `${viewport.name} before fill`);
+
+    await install(page, "slow");
+    await openAddHorse(page);
+    const slow = page.getByRole("dialog", { name: "Add a horse" });
+    await slow.getByLabel("Registered name").fill("Perfect Practice");
+    await slow.locator("#horse-field-sire").fill("One Famous Eagle");
+    await headerFill(page).click();
+    await expect(page.getByText("Looking up verified horse details…")).toBeVisible();
+    await expectNoPopoverOverlap(page, `${viewport.name} during fill`);
+    await expect(slow.locator("#horse-field-breed")).toHaveValue("Quarter Horse");
+    await expect(page.locator("#haf-pop")).toHaveCount(0);
+    await expectNoPopoverOverlap(page, `${viewport.name} after success`);
+
+    await install(page, "transient");
+    await openAddHorse(page);
+    const failed = page.getByRole("dialog", { name: "Add a horse" });
+    await failed.getByLabel("Registered name").fill("Bundle Doe");
+    await failed.locator("#horse-field-sire").fill("Hennesey");
+    await headerFill(page).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.locator("#haf-pop")).toBeVisible();
+    await expectNoPopoverOverlap(page, `${viewport.name} after failure`);
+  });
+}
+
+test("Discard unsaved changes stays above the Add Horse form and is clickable", async ({ page }) => {
+  await install(page, "on");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Bundle Doe");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  const discard = page.getByRole("alertdialog", { name: "Discard unsaved changes?" });
+  await expect(discard).toBeVisible();
+  const discardBtn = discard.getByRole("button", { name: "Discard" });
+  const keepBtn = discard.getByRole("button", { name: "Keep editing" });
+  await expect(discardBtn).toBeVisible();
+  await expect(keepBtn).toBeVisible();
+  for (const button of [discardBtn, keepBtn]) {
+    const onTop = await button.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return Boolean(hit && (hit === node || node.contains(hit)));
+    });
+    expect(onTop).toBe(true);
+  }
+  await keepBtn.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(discard).toBeVisible();
+  await discardBtn.click();
+  await expect(page.getByRole("dialog", { name: "Add a horse" })).toHaveCount(0);
+});
+
+test("Add Horse section tabs stay on one row at 390px", async ({ page }) => {
+  await install(page, "on");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  const steps = dialog.locator(".cm-step");
+  await expect(steps).toHaveCount(4);
+  const boxes = await steps.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+  const top = boxes[0] ?? 0;
+  expect(boxes.every((value) => Math.abs(value - top) <= 2), "section tabs stay on one row").toBe(true);
+});
+
+test("/account/horses renders without React error #310", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem("stayblz.alerts.firstSeenAt", String(Date.now() - 3 * 24 * 60 * 60 * 1000));
+  });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/me" || path === "/api/auth/refresh" || path === "/api/auth/session") {
+      return json({ user, passSeconds: 3600 });
+    }
+    if (path === "/api/features") return json({ horseAiFill: true, alertSettings: true, nominationsCalendar: true });
+    if (path === "/api/workspaces") return json({ stables: [{ id: STABLE, name: "North Barn", role: "owner" }] });
+    if (path === "/api/community/me") {
+      return json({ settings: { headline: "", inventoryVisibility: "members", showEarnings: true, listed: true }, person: { id: ME, name: "Demo Owner", headline: "", me: true, horses: 0, starts: 0, wins: 0, earningsCents: 0, followers: 0, followingCount: 0, posts: 0, isFollowing: false, followsYou: false, inventoryOpen: true } });
+    }
+    if (path === `/api/community/people/${ME}/horses`) return json({ horses: [], restricted: false });
+    if (path === "/api/community/horse-invites") return json({ invites: [] });
+    if (path === "/api/horse-handoffs") return json({ handoffs: [] });
+    if (path === "/api/updates") return json({ updates: [], pinned: [], hasMore: false, signedIn: true });
+    if (path === "/api/messages/unread") return json({ personal: 0, team: 0, requests: 0 });
+    if (path.startsWith("/api/messages")) return json({ conversations: [], personal: 0, alerts: [], alertsUnread: 0 });
+    if (path.startsWith("/api/nominations")) return json({ items: [], deadlines: [] });
+    return json({});
+  });
+  await page.goto("/account/horses");
+  await expect(page.getByRole("heading", { name: "My horses" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Add a horse" }).first()).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(errors.filter((line) => /#310|Rendered more hooks/i.test(line)), errors.join("\n")).toEqual([]);
+  await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
 });

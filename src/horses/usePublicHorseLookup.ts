@@ -9,6 +9,19 @@ import {
 } from "./publicProfile";
 
 export const QUIET_LOOKUP_NOTE = "No public records found yet — you can fill in the details below.";
+export const LOOKUP_RETRY_NOTE = "Public records lookup could not finish. Try again.";
+
+function lookupTransient(body: unknown): boolean {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  const root = body as Record<string, unknown>;
+  if (root.transient === true || root.retryable === true) return true;
+  const code = typeof root.code === "string" ? root.code.toLowerCase() : "";
+  if (code.includes("transient") || code.includes("timeout") || code.includes("unavailable")) return true;
+  const status = typeof root.status === "string" ? root.status.toLowerCase() : typeof root.lookupStatus === "string" ? root.lookupStatus.toLowerCase() : "";
+  if (status === "transient" || status === "unavailable" || status === "timeout") return true;
+  const note = typeof root.note === "string" ? root.note : typeof root.liveWebNote === "string" ? root.liveWebNote : "";
+  return /could not finish/i.test(note);
+}
 
 export type LookupSlot = {
   id: string;
@@ -79,6 +92,11 @@ export function usePublicHorseLookup({
       const raw = await api.post<unknown>("/api/horses/lookup-public", lookupBody({ name: trimmed, ...hintsRef.current() }), { signal: controller.signal });
       const profile = parsePublicProfile(raw);
       if (controller.signal.aborted) return;
+      if (!profile.matched && lookupTransient(raw)) {
+        setFound(null);
+        setNote(quietDismissed.current === key ? "" : LOOKUP_RETRY_NOTE);
+        return;
+      }
       completed.current = key;
       if (!profile.matched) {
         setFound(null);
@@ -117,9 +135,8 @@ export function usePublicHorseLookup({
       setNote("");
     } catch {
       if (controller.signal.aborted) return;
-      completed.current = key;
       setFound(null);
-      setNote(quietDismissed.current === key ? "" : QUIET_LOOKUP_NOTE);
+      setNote(quietDismissed.current === key ? "" : LOOKUP_RETRY_NOTE);
     } finally {
       if (inFlight.current === key) inFlight.current = "";
       if (abortRef.current === controller) setBusy(false);

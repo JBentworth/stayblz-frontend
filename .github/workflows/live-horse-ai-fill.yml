@@ -1,0 +1,64 @@
+# Hourly live check of Add Horse AI Fill on stayblz-app.com.
+# Also runs by hand, and after a successful production frontend deploy.
+# Skips with a warning when the test-account secrets are missing.
+name: Live Add Horse AI Fill
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy to Vercel production"]
+    types: [completed]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  live:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Skip when live secrets are absent
+        id: secrets
+        env:
+          STAYBLZ_LIVE_EMAIL: ${{ secrets.STAYBLZ_LIVE_EMAIL }}
+          STAYBLZ_LIVE_PASSWORD: ${{ secrets.STAYBLZ_LIVE_PASSWORD }}
+        run: |
+          if [ -z "$STAYBLZ_LIVE_EMAIL" ] || [ -z "$STAYBLZ_LIVE_PASSWORD" ]; then
+            echo "::warning::Live AI Fill check skipped because STAYBLZ_LIVE_EMAIL or STAYBLZ_LIVE_PASSWORD is not set."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install
+        if: steps.secrets.outputs.ready == 'true'
+        run: npm ci
+      - name: Install Chromium
+        if: steps.secrets.outputs.ready == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Run live AI Fill check
+        id: live
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          STAYBLZ_LIVE_EMAIL: ${{ secrets.STAYBLZ_LIVE_EMAIL }}
+          STAYBLZ_LIVE_PASSWORD: ${{ secrets.STAYBLZ_LIVE_PASSWORD }}
+          STAYBLZ_LIVE_BASE_URL: https://stayblz-app.com
+        run: npx playwright test --config=playwright.live.config.ts
+      - name: Open or update ai-fill-down
+        if: failure() && steps.secrets.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create ai-fill-down --color B60205 --description "Live Add Horse AI Fill check failed" --force
+          number=$(gh issue list --label ai-fill-down --state open --json number --jq '.[0].number // empty')
+          body="Live Add Horse AI Fill check failed on ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Bundle Doe / Hennesey should fill sire Hennessy and registration 4847210, keep the AI Fill panel off the form fields, and leave Discard clickable."
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "Live Add Horse AI Fill is down" --label ai-fill-down --body "$body"
+          fi
