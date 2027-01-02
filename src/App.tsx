@@ -66,6 +66,7 @@ const HorseProfile = page(() => import("./pages/HorseProfile"));
 const CommunityPost = page(() => import("./pages/CommunityPost"));
 const PublicPost = page(() => import("./pages/PublicPost"));
 const PublicHorse = page(() => import("./pages/PublicHorse"));
+const RaceWatchPage = page(() => import("./races/RaceWatchPage"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
 const AccountDelete = page(() => import("./pages/account/AccountDelete"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
@@ -425,6 +426,7 @@ export default function App() {
         {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        <Route path="/races/:raceId" element={<RaceWatchPage />} />
         <Route path="/formfav/horse" element={<FormFavHorseRedirect />} />
         {/* Marketplace browse is public. Signed-out visitors can read for-sale listings. */}
         <Route path="/marketplace" element={<Marketplace standalone />} />
@@ -527,6 +529,7 @@ export default function App() {
         <Route path="/community/posts/:id" element={<CommunityPost />} />
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        <Route path="/races/:raceId" element={<RaceWatchPage />} />
         <Route path="/marketplace/:id" element={<PublicMarketplaceListing />} />
         <Route path="/share/marketplace/:id" element={<MarketplaceShareRedirect />} />
         <Route path="/updates" element={<Updates />} />

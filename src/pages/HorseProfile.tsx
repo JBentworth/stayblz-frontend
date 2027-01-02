@@ -70,6 +70,7 @@ import {
   ProduceRecord,
   TrainerOwnerHistory,
 } from "../horses/HorsePageFactsView";
+import HorsePastRaces from "../races/HorsePastRaces";
 
 function cleanRaceNote(note: string | null | undefined): string {
   const text = (note ?? "").trim();
@@ -595,6 +596,8 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <p className="cm-prose">{horse.description}</p>
             </section>
           )}
+
+          {!hideRacing && horse.name ? <HorsePastRaces horseId={horse.id} name={horse.name} breed={horse.breed} /> : null}
 
           {showHistory && <section className="cm-card gx-glass" aria-labelledby="cm-history">
             <div className="cm-card-head">

@@ -7,6 +7,7 @@ import type { CommunityHorseView } from "./communityHorseModel";
 import AboutTheSire from "./AboutTheSire";
 import HorsePedigreeLine, { PedigreeFactValue } from "../../horses/HorsePedigreeLine";
 import type { PedigreeHrefs } from "../../share/pedigreeLinks";
+import HorsePastRaces from "../../races/HorsePastRaces";
 
 export default function CommunityHorseProfile({
   view,
@@ -170,6 +171,8 @@ export default function CommunityHorseProfile({
       )}
 
       {sireName(view) ? <AboutTheSire sireName={sireName(view)} breed={breedFrom(view)} /> : null}
+
+      {view.name ? <HorsePastRaces name={view.name} breed={breedFrom(view)} /> : null}
 
       <div className="ch-layout">
         <div className="ch-main">
