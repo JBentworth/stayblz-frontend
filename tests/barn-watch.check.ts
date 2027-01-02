@@ -578,7 +578,9 @@ test("a failed scheduled refresh with a valid token keeps the player from recove
     },
   });
   assert.equal(result.action, "retry");
-  if (result.action === "retry") assert.ok(result.delayMs >= 12_000);
+  // Retry-After is recorded when the 429 lands. The delay is measured a moment later,
+  // so a few elapsed milliseconds must not fail a 12s Retry-After.
+  if (result.action === "retry") assert.ok(result.delayMs >= 11_000 && result.delayMs <= 12_000);
   resetTokenFetchGate(0);
   const expired = await runScheduledTokenRefresh({
     barnId: "barn-1",
