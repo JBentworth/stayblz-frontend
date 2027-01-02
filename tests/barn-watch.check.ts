@@ -79,6 +79,7 @@ import {
   playerStatusChip,
   resumeClockAfterHidden,
   shouldRestartAfterResume,
+  stallAgeMs,
   showBufferingDot,
   stallDisplayHealth,
   tileIdleLabel,
@@ -708,6 +709,13 @@ test("recovery waits, then soft-recovers, then rebuilds", () => {
   assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 7_000, advancing: false }), false);
   assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 10_000, advancing: false }), true);
   assert.equal(resumeClockAfterHidden(12_000), 12_000);
+  const hiddenFor = 5 * 60_000;
+  const visibleAt = 1_000 + hiddenFor;
+  assert.equal(stallAgeMs(1_000, visibleAt), hiddenFor);
+  assert.equal(nextRecoveryAction({ stalledMs: stallAgeMs(1_000, visibleAt), softRecoverTried: false, rebuilding: false }), "soft-recover");
+  const resetAt = resumeClockAfterHidden(visibleAt);
+  assert.equal(stallAgeMs(resetAt, visibleAt), 0);
+  assert.equal(nextRecoveryAction({ stalledMs: stallAgeMs(resetAt, visibleAt + 1_000), softRecoverTried: false, rebuilding: false }), "wait");
 });
 
 test("status chip keeps the last frame and names buffering, reconnecting, and frozen stalls", () => {

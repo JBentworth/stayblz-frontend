@@ -98,6 +98,11 @@ export function resumeClockAfterHidden(now: number): number {
   return now;
 }
 
+/** Watchdog stall age uses the shared last-advance clock, including a tab-return reset. */
+export function stallAgeMs(lastAdvanceAt: number, now: number): number {
+  return Math.max(0, now - lastAdvanceAt);
+}
+
 /**
  * After no progress, try recoverMediaError and a live-edge jump before destroying the player.
  * A rebuild happens only after that soft recovery has already been tried.

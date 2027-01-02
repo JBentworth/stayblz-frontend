@@ -198,7 +198,7 @@ export default function CameraPlayer({
     let watchdogTimer = 0;
     let maybeStart: (() => void) | null = null;
     let lastMediaTime = 0;
-    let lastAdvanceAt = Date.now();
+    lastAdvanceAtRef.current = Date.now();
     let advancingSince = 0;
     let playingNow = false;
     let stallCount = 0;
@@ -209,7 +209,6 @@ export default function CameraPlayer({
     let nativeAuthReload = false;
     let mode: "hls" | "native" | "unsupported" | "" = "";
     let lastHttpStatus = 0;
-    lastAdvanceAtRef.current = lastAdvanceAt;
     if (!downSinceRef.current) downSinceRef.current = Date.now();
 
     const noteAdvance = () => {
@@ -217,7 +216,6 @@ export default function CameraPlayer({
       if (element.currentTime > lastMediaTime + 0.01) {
         const now = Date.now();
         lastMediaTime = element.currentTime;
-        lastAdvanceAt = now;
         lastAdvanceAtRef.current = now;
         if (!advancingSince) advancingSince = now;
         stallCount = 0;
@@ -245,22 +243,22 @@ export default function CameraPlayer({
     let currentPlaylist = "";
 
     const showFrozen = (now: number) => {
-      const frozen = Math.max(0, now - lastAdvanceAt);
+      const frozen = Math.max(0, now - lastAdvanceAtRef.current);
       setFrozenMs(frozen);
-      if (!downSinceRef.current) downSinceRef.current = lastAdvanceAt;
+      if (!downSinceRef.current) downSinceRef.current = lastAdvanceAtRef.current;
       const interrupted = feedInterrupted(downSinceRef.current, now);
       if (interrupted) {
         setPhase("interrupted");
         reportHealth("interrupted");
         return;
       }
-      if (playbackHasStalled(lastAdvanceAt, now)) {
+      if (playbackHasStalled(lastAdvanceAtRef.current, now)) {
         playingNow = false;
         setPhase("reconnecting");
         reportHealth("reconnecting");
         return;
       }
-      if (framesAreFrozen(lastAdvanceAt, now)) {
+      if (framesAreFrozen(lastAdvanceAtRef.current, now)) {
         playingNow = false;
         setPhase("buffering");
         reportHealth("buffering");
@@ -410,7 +408,7 @@ export default function CameraPlayer({
       advancingSince = 0;
       if (playingNow || downSinceRef.current || element.readyState >= 2) showFrozen(now);
       const action = nextRecoveryAction({
-        stalledMs: now - lastAdvanceAt,
+        stalledMs: now - lastAdvanceAtRef.current,
         softRecoverTried,
         rebuilding: recovering,
       });
