@@ -41,6 +41,7 @@ export type RegistryForm = {
   title: string;
   category?: string;
   officialPageUrl?: string | null;
+  officialFormUrl?: string | null;
   onlineUrl?: string | null;
   pdfUrl?: string | null;
   fillable?: boolean;
@@ -74,6 +75,7 @@ export type RegistryForm = {
   originalCertificateHint?: string | null;
   originalCertificateRule?: string | null;
   signaturesRequired?: number;
+  signatureSpots?: { id?: string; who?: string; owner?: boolean; page?: number; x?: number; y?: number; width?: number; height?: number; field?: string }[];
 };
 
 export type RegistryGroup = { category: string; documents: RegistryForm[] };

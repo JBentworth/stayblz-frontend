@@ -92,13 +92,79 @@ export type WizardStep = {
   label: string;
   field?: string;
   certificate?: boolean;
+  optional?: boolean;
 };
 
-export function wizardMissing(doc: RegistryForm) {
-  return (doc.prefill?.missing ?? []).filter((label) => !isManualSignField(label) && !isNameChoiceField(label));
+export const DATE_OF_BIRTH = "Date of birth (MM/DD/YYYY)";
+export const DATE_OF_SALE = "Date of sale / date possession of horse actually changed (MM/DD/YYYY)";
+export const LEASE_START = "Lease start date";
+export const LEASE_END = "Lease end date";
+export const COLOR_CORRECTION = "COLOR - correct horse color";
+export const GENDER_CORRECTION = "GENDER - correct horse gender";
+export const SECONDARY_NAME = "Secondary party name";
+export const SECONDARY_ADDRESS = "Secondary party address";
+export const REGISTRATION_NUMBER = "Registration number";
+export const AQHA_FORMS_PAGE = "https://www.aqha.com/forms-and-resources";
+
+export function officialFormUrl(doc: RegistryForm, extra?: string | null) {
+  const candidates = [extra, doc.officialFormUrl, doc.pdfUrl, doc.officialPageUrl, doc.onlineUrl, AQHA_FORMS_PAGE];
+  return candidates.find((url) => typeof url === "string" && /^https:\/\//i.test(url)) || AQHA_FORMS_PAGE;
 }
 
-export function wizardSteps(doc: RegistryForm, registry: string): WizardStep[] {
+export function wizardMissing(doc: RegistryForm, horse?: { registrationNumber?: string | null }) {
+  const raw = (doc.prefill?.missing ?? []).filter((label) => !isManualSignField(label) && !isNameChoiceField(label));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (label: string) => {
+    const key = label.replace(/\s+/g, " ").trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(label);
+  };
+  for (const label of raw) {
+    if (/lease dates/i.test(label)) {
+      add(LEASE_START);
+      add(LEASE_END);
+      continue;
+    }
+    if (/secondary party/i.test(label) && /name and address/i.test(label)) {
+      add(SECONDARY_NAME);
+      add(SECONDARY_ADDRESS);
+      continue;
+    }
+    add(label);
+  }
+  const fieldLabels = (doc.fields ?? []).map((field) => field.label ?? "");
+  const listed = (pattern: RegExp) => fieldLabels.some((label) => pattern.test(label)) || raw.some((label) => pattern.test(label));
+  if (/registration_application/i.test(doc.key) && !/international/i.test(doc.key) && listed(/date of birth|birthdate/i)) add(DATE_OF_BIRTH);
+  if (/corrected_certificate/i.test(doc.key)) {
+    add(COLOR_CORRECTION);
+    add(GENDER_CORRECTION);
+  }
+  if (/transfer_report/i.test(doc.key)) add(DATE_OF_SALE);
+  if (/lease/i.test(doc.key)) {
+    add(LEASE_START);
+    add(LEASE_END);
+  }
+  if (/duplicate_certificate/i.test(doc.key)) {
+    add(SECONDARY_NAME);
+    add(SECONDARY_ADDRESS);
+  }
+  if (/name_change/i.test(doc.key) && horse && !String(horse.registrationNumber ?? "").trim()) add(REGISTRATION_NUMBER);
+  for (const field of doc.fields ?? []) {
+    const input = `${field.input ?? ""}`.toLowerCase();
+    const label = (field.label ?? "").trim();
+    if (!label || /signature|photo/i.test(label) || input === "signature" || input === "photo") continue;
+    if ((input === "choice" || input === "checkbox" || input === "date") && raw.some((item) => item.toLowerCase() === label.toLowerCase())) add(label);
+  }
+  return out;
+}
+
+export function pdfIsFinal(headers: Headers | { get(name: string): string | null }) {
+  return headers.get("X-Stayblz-Pdf-Final") === "1" || headers.get("x-stayblz-pdf-final") === "1";
+}
+
+export function wizardSteps(doc: RegistryForm, registry: string, horse?: { registrationNumber?: string | null }): WizardStep[] {
   const jc = isJockeyClub(registry);
   const identity = needsIdentity(doc) && !(/embryo|frozen semen|artificial insemination/i.test(`${doc.key} ${doc.title}`) && jc);
   const steps: WizardStep[] = [];
@@ -106,12 +172,18 @@ export function wizardSteps(doc: RegistryForm, registry: string): WizardStep[] {
     steps.push({ id: "photos", label: "Photos" });
     steps.push({ id: "markings", label: "Markings" });
   }
-  const missing = wizardMissing(doc);
+  const missing = wizardMissing(doc, horse);
   steps.push({ id: "details", label: missing.length ? "Details" : "Review" });
   if (!jc) steps.push({ id: "owners", label: "Owners" });
   if (!jc && needsProposedNames(doc)) steps.push({ id: "names", label: "New name choices" });
   for (const label of missing) {
-    steps.push({ id: "field", label, field: label, certificate: /breeder/i.test(label) });
+    steps.push({
+      id: "field",
+      label,
+      field: label,
+      certificate: /breeder/i.test(label),
+      optional: label === SECONDARY_NAME || label === SECONDARY_ADDRESS,
+    });
   }
   if (!jc || missing.length) steps.push({ id: "options", label: "Options" });
   if (hasCardFields(doc, registry)) steps.push({ id: "payment", label: "Payment" });

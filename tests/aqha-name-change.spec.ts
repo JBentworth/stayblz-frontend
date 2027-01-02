@@ -175,7 +175,7 @@ async function fillUntilPayment(page: Page) {
   await page.getByLabel("Name Choice 2").fill("Money June");
   await page.getByLabel("Name Choice 3").fill("Bugsy");
   await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Regular" }).click();
+  await page.getByRole("radio", { name: "Regular" }).click();
   await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
 }
 
@@ -184,7 +184,7 @@ async function signWithSaved(page: Page) {
   await expect(page.getByText("One signature is enough.")).toBeVisible();
   await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".fw-sign-spot")).toHaveCount(2, { timeout: 20_000 });
-  await expect(page.locator(".fw-sign-spot span").filter({ hasText: /^You/ })).toBeVisible();
+  await expect(page.locator(".fw-sign-spot span").filter({ hasText: /^Owner/ })).toBeVisible();
   await expect(page.locator(".fw-sign-spot span").filter({ hasText: /^Cardholder/ })).toBeVisible();
   await expect(page.locator(".fw-sign-spot")).toHaveCount(2);
   await page.getByRole("button", { name: "Sign with saved signature" }).click();
@@ -380,10 +380,10 @@ test("email to AQHA shows sending, error with retry, success, and 10 MB failure"
   await page.getByRole("dialog").getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Email to AQHA" }).click();
   await expect(page.getByRole("alert")).toContainText("AQHA's mail provider refused the message. Try again.");
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
-  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("alert")).toContainText("AQHA accepts registration email attachments totaling 10 MB or smaller.");
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Sent to AQHA" })).toBeVisible();
   await expect(page.getByText("A copy was saved to Bugs Money June's record.")).toBeVisible();
   await expect(page.getByText("ann@example.test").first()).toBeVisible();
@@ -523,7 +523,7 @@ test("Use this card on the PDF with iOS AutoFill formatting and 2 owners reaches
   await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
   await page.getByLabel("Name Choice 1").fill("June Bug");
   await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Regular" }).click();
+  await page.getByRole("radio", { name: "Regular" }).click();
   await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
   await page.getByLabel("Name on card").fill("Ann Archer");
   await page.getByLabel("Card number").fill("4111 1111 1111 1111");
@@ -581,11 +581,11 @@ test("Step 9 prep failure shows Retry instead of an infinite shimmer", async ({ 
   await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("The form could not be prepared.");
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print and sign in ink" })).toBeEnabled();
   await expect(page.getByText("Preparing the form…")).toHaveCount(0);
   fail = false;
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".fw-sign-spot")).toHaveCount(1);
 });
@@ -630,7 +630,7 @@ test("Step 9 prep timeout clears the shimmer and keeps print-and-ink available",
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
   await expect(page.getByText("Preparing the form…")).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("taking too long", { timeout: 20_000 });
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print and sign in ink" })).toBeEnabled();
   await expect(page.getByText("Preparing the form…")).toHaveCount(0);
 });
@@ -677,7 +677,7 @@ test("ink-sign Step 10 labels the download and shows the Reply-To email", async 
   await expect(page.getByRole("heading", { name: "Print to mail or email AQHA" })).toBeVisible();
   await expect(page.getByText("Form to print & sign")).toBeVisible();
   await expect(page.getByText("Signed form")).toHaveCount(0);
-  await expect(page.getByText("Signature").locator("..").getByText("You")).toBeVisible();
+  await expect(page.getByText("Signature").locator("..").getByText("Owner")).toBeVisible();
   await expect(page.getByText("owner@example.test").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Email to AQHA" })).toBeVisible();
 });
@@ -743,7 +743,7 @@ test("Steps 4 and 5 write Registration Number and AQHA ID onto the Step 9 PDF", 
   await expect(page.getByRole("heading", { name: "AQHA ID number" })).toBeVisible();
   await page.getByLabel("AQHA ID number").fill("1234567");
   await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Regular" }).click();
+  await page.getByRole("radio", { name: "Regular" }).click();
   await page.getByRole("button", { name: /Bill my general account/ }).click();
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
   await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
@@ -850,7 +850,7 @@ test("reloading Step 10 without a signature returns the owner to Sign", async ({
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
 });
 
-test("at 390x844 the You signature chip stays above the sticky Continue bar", async ({ page }) => {
+test("at 390x844 the Owner signature chip stays above the sticky Continue bar", async ({ page }) => {
   test.setTimeout(120_000);
   const pdf = await identityNameChangePdf();
   await page.addInitScript((id) => {
@@ -871,7 +871,7 @@ test("at 390x844 the You signature chip stays above the sticky Continue bar", as
   await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
   await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Sign with saved signature" }).click();
-  const chip = page.locator(".fw-role-chip").filter({ hasText: /^You$/ });
+  const chip = page.locator(".fw-role-chip").filter({ hasText: /^Owner$/ });
   await expect(chip).toBeVisible();
   await page.locator(".fw-sign-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
   const dock = page.locator(".fw-sign > .fw-dock");

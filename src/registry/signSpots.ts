@@ -12,7 +12,8 @@ export function signerOf(name: string, formKey: string): Signer {
   if (/registrar|aqha authorization|aqha personnel/i.test(text)) return { who: "AQHA", owner: false };
   if (/cardholder/i.test(text)) return { who: "Cardholder", owner: true };
   if (/buyer/i.test(text)) return { who: "Buyer", owner: false };
-  if (/lessee/i.test(text)) return { who: "Lessee", owner: false };
+  if (/stallion_breeding/i.test(formKey) && /recorded owner|stallion/i.test(text)) return { who: "Stallion owner", owner: true };
+  if (/lessee/i.test(text) && !/recorded owner/i.test(text)) return { who: "Lessee", owner: false };
   if (/secondary party/i.test(text)) return { who: "Secondary party", owner: false };
   if (/stallion|sire owner/i.test(text)) return { who: "Stallion owner", owner: /stallion_breeding/i.test(formKey) };
   if (/breeding/i.test(text) && /dam|mare/i.test(text)) return { who: "Mare owner at breeding", owner: false };
@@ -21,9 +22,23 @@ export function signerOf(name: string, formKey: string): Signer {
   if (/dam at\b/i.test(text) && /owner|lessee|authorized/i.test(text) && !/foaling/i.test(text)) {
     return { who: "Mare owner at breeding", owner: false };
   }
-  if (/person agreeing to pay/i.test(text)) return { who: "You", owner: true };
-  if (/sign|initial|owner|authorized agent|recorded owner|record owner/i.test(text)) return { who: "You", owner: true };
-  return { who: "You", owner: false };
+  if (/person agreeing to pay/i.test(text)) return { who: "Owner", owner: true };
+  if (/sign|initial|owner|authorized agent|recorded owner|record owner/i.test(text)) {
+    return { who: /transfer/i.test(formKey) ? "Seller" : "Owner", owner: true };
+  }
+  return { who: "Owner", owner: false };
+}
+
+/** Role label for a signature spot. Backend roles are shown as-is. */
+export function roleLabel(who: string | undefined, name: string, formKey: string) {
+  const clean = (who ?? "").replace(/\s+/g, " ").trim();
+  if (clean && !/^you$/i.test(clean)) return clean;
+  const inferred = signerOf(name || clean, formKey).who;
+  if (inferred && !/^you$/i.test(inferred)) return inferred;
+  if (/cardholder/i.test(`${clean} ${name}`)) return "Cardholder";
+  if (/lessee/i.test(`${clean} ${name}`)) return "Lessee";
+  if (/seller/i.test(`${clean} ${name}`) || /transfer/i.test(formKey)) return "Seller";
+  return "Owner";
 }
 
 /** Real signature boxes only. Payment brand checkboxes are named `visa_es_:signature` and are not spots. */
@@ -55,13 +70,24 @@ export type PrintedSignature = {
 
 /** Place a signature box on the line that sits just above a printed caption. */
 export function printedSignatureRect(item: PrintedSignature): PdfRect {
-  const width = Math.max(180, Math.min(340, item.width + 48));
+  const cardholder = /cardholder/i.test(item.label);
+  const width = cardholder ? Math.max(120, Math.min(180, item.width + 80)) : Math.max(180, Math.min(340, item.width + 48));
   return {
     page: item.page,
     x: item.x,
-    y: item.y + Math.max(item.height, 8),
+    y: item.y + Math.max(item.height, cardholder ? 4 : 8),
     width,
-    height: 18,
+    height: cardholder ? 11 : 18,
+  };
+}
+
+/** Keep a cardholder stamp on the signature line so it does not cover the printed cardholder name. */
+export function cardholderStampRect(rect: PdfRect): PdfRect {
+  return {
+    ...rect,
+    y: rect.y,
+    height: Math.min(rect.height, 12),
+    width: Math.min(rect.width, 180),
   };
 }
 
@@ -80,7 +106,6 @@ export function spotsOverlap(a: PdfRect, b: PdfRect) {
 /** Draw the owner's signature image into the chosen boxes. Nothing is uploaded. */
 export async function drawSignatures(bytes: Uint8Array, rects: PdfRect[], png: Uint8Array) {
   const pdf = await PDFDocument.load(bytes);
-  try { pdf.getForm().flatten(); } catch { /* A form with no fields still receives the image. */ }
   const image = await pdf.embedPng(png);
   for (const rect of rects) {
     const page = pdf.getPages()[rect.page - 1];

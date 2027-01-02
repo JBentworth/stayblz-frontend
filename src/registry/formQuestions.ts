@@ -68,6 +68,36 @@ const KNOWN: Record<string, Omit<FormQuestion, "label">> = {
     options: ["12-month", "36-month", "Life", "Already a member"],
     multiple: false,
   },
+  "genetic testing selections (dna/pv, panel, hypp, coat color)": {
+    kind: "checkbox",
+    options: ["DNA/PV", "Panel", "HYPP", "Coat color"],
+    multiple: true,
+  },
+  "demographics: breeding intention": {
+    kind: "choice",
+    options: ["Racing", "Showing", "Ranching", "Breeding", "Other"],
+    multiple: false,
+  },
+  "markings: no markings / dorsal stripe / excessive white": {
+    kind: "checkbox",
+    options: ["No markings", "Dorsal stripe", "Excessive white"],
+    multiple: true,
+  },
+  "rush / overnight options": {
+    kind: "choice",
+    options: ["Regular", "Rush", "Overnight US", "Overnight international", "2-day US"],
+    multiple: false,
+  },
+  "gender - correct horse gender": {
+    kind: "choice",
+    options: ["Stallion", "Mare", "Gelding"],
+    multiple: false,
+  },
+  "gender (stallion/mare/gelding)": {
+    kind: "choice",
+    options: ["Stallion", "Mare", "Gelding"],
+    multiple: false,
+  },
 };
 
 function optionText(option: string | { value?: string; label?: string }) {
@@ -80,7 +110,8 @@ function fromMeta(label: string, meta: QuestionMeta | undefined): FormQuestion |
   const raw = meta.options ?? meta.choices ?? [];
   const options = raw.map(optionText).filter(Boolean);
   const kindRaw = `${meta.input ?? meta.kind ?? meta.type ?? ""}`.toLowerCase();
-  const multiple = meta.multiple === true || kindRaw === "checkbox" || kindRaw === "multi";
+  const multiLabel = /genetic testing|markings: no markings|fee selections|areas of interest|checkbox/i.test(label);
+  const multiple = meta.multiple === true || kindRaw === "checkbox" || kindRaw === "multi" || (kindRaw === "choice" && multiLabel);
   if (kindRaw === "checkbox" || kindRaw === "choice" || kindRaw === "radio" || options.length) {
     return {
       label,
@@ -89,6 +120,7 @@ function fromMeta(label: string, meta: QuestionMeta | undefined): FormQuestion |
       multiple,
     };
   }
+  if (kindRaw === "date") return { label, kind: "date", options: [], multiple: false };
   return null;
 }
 
@@ -112,9 +144,13 @@ function infer(label: string): FormQuestion | null {
     }
     return { label, kind: multiple ? "checkbox" : "choice", options: options.length ? options : ["Yes", "No"], multiple };
   }
-  if (/breeding method|what happened|membership selection|lifetime enrollment/i.test(label)) {
+  if (/breeding method|what happened|membership selection|lifetime enrollment|genetic testing|demographics|rush \/ overnight|correct horse gender|gender \(stallion/i.test(label)) {
     const options = inferredOptions(label);
     return { label, kind: "choice", options: options.length ? options : ["Yes", "No"], multiple: false };
+  }
+  if (/markings: no markings|dorsal stripe|excessive white/i.test(label)) {
+    const options = inferredOptions(label);
+    return { label, kind: "checkbox", options: options.length ? options : ["No markings", "Dorsal stripe", "Excessive white"], multiple: true };
   }
   return null;
 }
@@ -125,7 +161,7 @@ export function questionFor(doc: RegistryForm, label: string): FormQuestion {
   const meta = listed.find((row) => (row.label ?? "").replace(/\s+/g, " ").trim().toLowerCase() === label.replace(/\s+/g, " ").trim().toLowerCase());
   const picked = fromMeta(label, meta) ?? infer(label);
   if (picked) return picked;
-  if (/date|foaled/i.test(label)) return { label, kind: "date", options: [], multiple: false };
+  if (/date|foaled|birth/i.test(label)) return { label, kind: "date", options: [], multiple: false };
   if (/member|aqha id|phone|microchip/i.test(label)) return { label, kind: "member", options: [], multiple: false };
   return { label, kind: "text", options: [], multiple: false };
 }

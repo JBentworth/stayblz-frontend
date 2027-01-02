@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api";
 import { useFeatures } from "../features/flags";
 import { registryFilings } from "./api";
@@ -50,6 +50,7 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
   const started = useRef("");
   const done = passedPhotos(state);
   const ready = done === REG_ANGLES.length;
+  const [markingsTick, setMarkingsTick] = useState(0);
 
   useEffect(() => {
     if (!flags.aiMarkings) return;
@@ -72,11 +73,13 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
       })
       .catch((error) => {
         if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return;
+        if (!live) return;
+        patchRegistrationPhotos(horseId, { notice: "Markings aren't available right now. Try again." });
       });
     return () => {
       live = false;
     };
-  }, [flags.aiMarkings, horseId]);
+  }, [flags.aiMarkings, horseId, markingsTick]);
 
   useEffect(() => {
     if (!flags.aiMarkings || !ready || state.draw !== "idle") return;
@@ -184,13 +187,7 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
     if (blank || state.confirmed) return;
     patchRegistrationPhotos(horseId, { notice: "" });
     try {
-      const saved = await api.put<unknown>(`/api/my-horses/${horseId}/markings/confirm`, {
-        status: "confirmed",
-        description,
-        face: state.chart.face,
-        legs: state.chart.legs,
-        markings: { face: state.chart.face, legs: state.chart.legs, description },
-      });
+      const saved = await api.put<unknown>(`/api/my-horses/${horseId}/markings/confirm`, { description });
       const next = readMarkingsRecord(saved);
       patchRegistrationPhotos(horseId, (current) => ({
         ...current,
@@ -201,6 +198,10 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
         notice: "Saved for this horse. It is not sent until you file a form.",
       }));
     } catch (error) {
+      if (error instanceof ApiError && error.status === 503 && error.code === "schema_pending") {
+        patchRegistrationPhotos(horseId, { notice: "Marking confirmation is not available yet. Try again." });
+        return;
+      }
       if (error instanceof ApiError && error.status === 404) {
         patchRegistrationPhotos(horseId, {
           confirmed: true,
@@ -209,7 +210,7 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
         });
         return;
       }
-      patchRegistrationPhotos(horseId, { notice: "The markings stay on this page. They could not be saved to the server yet." });
+      patchRegistrationPhotos(horseId, { notice: "The markings stay on this page. They could not be saved. Try again." });
     }
   }
 
@@ -297,7 +298,14 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
           </button>
         </div>
       )}
-      {state.notice && <p role="status">{state.notice}</p>}
+      {state.notice && (
+        <p role="status">
+          {state.notice}{" "}
+          {/try again/i.test(state.notice) ? (
+            <button type="button" className="cm-btn" onClick={() => setMarkingsTick((value) => value + 1)}>Try again</button>
+          ) : null}
+        </p>
+      )}
     </div>
   );
 }

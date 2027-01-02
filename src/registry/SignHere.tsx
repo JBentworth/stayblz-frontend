@@ -4,7 +4,8 @@ import { inkNote, signatureMode } from "./aqhaSignature";
 import { bytesFromDataUrl } from "./dataUrlBytes";
 import { documentCenterApi, type SavedSignature } from "./documentCenterApi";
 import { loadPdfJs, PDF_RENDER_TIMEOUT_MS, withTimeout } from "./pdfWorker";
-import { drawSignatures, isPrintedSignatureLabel, isSignatureField, printedSignatureRect, signerOf, spotsOverlap, type PdfRect } from "./signSpots";
+import { cardholderStampRect, drawSignatures, isPrintedSignatureLabel, isSignatureField, printedSignatureRect, roleLabel, signerOf, spotsOverlap, type PdfRect } from "./signSpots";
+import type { RegistryForm } from "./documentCenterApi";
 
 type Spot = {
   id: string;
@@ -34,6 +35,8 @@ export default function SignHere({
   prepError = "",
   onRetryPrep,
   signaturesRequired = 1,
+  signatureSpots = [],
+  pdfFinal = false,
   onInk,
   onUploaded,
   onStamped,
@@ -46,6 +49,8 @@ export default function SignHere({
   prepError?: string;
   onRetryPrep?: () => void;
   signaturesRequired?: number;
+  signatureSpots?: RegistryForm["signatureSpots"];
+  pdfFinal?: boolean;
   onInk: () => void;
   onUploaded: () => void;
   onStamped: (bytes: Uint8Array) => void;
@@ -79,8 +84,10 @@ export default function SignHere({
   }, [mode]);
 
   const ownerSpots = spots.filter((spot) => spot.owner);
+  const spotKey = (spot: Spot) => `${spot.page}|${spot.who}|${Math.round(spot.rect.x)}|${Math.round(spot.rect.y)}`;
+  const isPlaced = (spot: Spot) => placed.includes(spot.id) || placed.includes(spotKey(spot));
   useEffect(() => {
-    onRoster?.(spots.map((spot) => ({ who: spot.who, signed: placed.includes(spot.id) })));
+    onRoster?.(spots.map((spot) => ({ who: spot.who, signed: isPlaced(spot) })));
   }, [spots, placed, onRoster]);
   useEffect(() => {
     let live = true;
@@ -96,16 +103,19 @@ export default function SignHere({
     }).catch((error) => {
       if (!live) return;
       if (error instanceof ApiError && error.code === "schema_pending") setSchemaPending(true);
+      else setSignNote(error instanceof ApiError ? error.message : "The saved signature could not be loaded. Try again.");
     });
     return () => {
       live = false;
     };
   }, []);
   const others = [...new Set(spots.filter((spot) => !spot.owner).map((spot) => spot.who))];
-  const signed = placed.length;
   const need = Math.max(1, signaturesRequired);
-  const ownerSigned = ownerSpots.filter((spot) => placed.includes(spot.id)).length;
-  const ready = ownerSigned >= Math.min(need, Math.max(ownerSpots.length, 1)) || (ownerSpots.length === 0 && signed >= need);
+  const ownerSigned = ownerSpots.filter((spot) => isPlaced(spot)).length;
+  const signed = spots.filter((spot) => isPlaced(spot)).length;
+  const ready = (ownerSpots.length > 0 && ownerSigned === ownerSpots.length) || (ownerSpots.length === 0 && signed >= need);
+  const markSigned = (rows: Spot[]) => rows.flatMap((spot) => [spot.id, spotKey(spot)]);
+  const stampRects = (rows: Spot[]) => rows.map((spot) => (/cardholder/i.test(spot.who) || /cardholder/i.test(spot.name) ? cardholderStampRect(spot.rect) : spot.rect));
 
   function zoomToggle() {
     if (whole) {
@@ -124,10 +134,21 @@ export default function SignHere({
     setBusy(true);
     setSignNote("");
     try {
+      if (pdfFinal) {
+        const next = onApplySaved ? await onApplySaved() : shown;
+        if (!next) {
+          setSignNote("The signed form could not be prepared. Try again.");
+          return;
+        }
+        setShown(next);
+        setPlaced(markSigned(ownerSpots));
+        onStamped(next);
+        return;
+      }
       const raw = bytesFromDataUrl(png);
-      const next = await drawSignatures(shown, ownerSpots.map((spot) => spot.rect), raw);
+      const next = await drawSignatures(shown, stampRects(ownerSpots), raw);
       setShown(next);
-      setPlaced(ownerSpots.map((spot) => spot.id));
+      setPlaced(markSigned(ownerSpots));
       onStamped(next);
     } catch {
       setSignNote("The signature could not be placed on this form. Try again.");
@@ -145,19 +166,23 @@ export default function SignHere({
         const next = await onApplySaved();
         if (next) {
           setShown(next);
-          setPlaced(ownerSpots.map((spot) => spot.id));
+          setPlaced(markSigned(ownerSpots));
           onStamped(next);
           return;
         }
+      }
+      if (pdfFinal) {
+        setSignNote("The signed form could not be prepared. Try again.");
+        return;
       }
       const drawn = saved?.method === "drawn" && saved.pngBase64
         ? (saved.pngBase64.startsWith("data:") ? saved.pngBase64 : `data:image/png;base64,${saved.pngBase64}`)
         : png || (saved?.typedName ? typedSignaturePng(saved.typedName) : "");
       if (drawn && shown && ownerSpots.length) {
         const raw = bytesFromDataUrl(drawn);
-        const next = await drawSignatures(shown, ownerSpots.map((spot) => spot.rect), raw);
+        const next = await drawSignatures(shown, stampRects(ownerSpots), raw);
         setShown(next);
-        setPlaced(ownerSpots.map((spot) => spot.id));
+        setPlaced(markSigned(ownerSpots));
         onStamped(next);
         if (onApplySaved) void onApplySaved();
       } else {
@@ -237,21 +262,26 @@ export default function SignHere({
         </div>
         <p className="care-note">{mode === "digital" ? "One signature is enough. Tap Sign with saved signature or Sign all my spots. Other people's spots stay blank." : inkNote(formKey)}</p>
         {schemaPending && <p className="care-note">Saved signatures will be available after the next Stayblz update. You can still sign this form now.</p>}
-        {signNote && <p className="cm-error" role="alert">{signNote}</p>}
+        {signNote && (
+          <div className="fw-send-fail" role="alert">
+            <p>{signNote}</p>
+            {/try again/i.test(signNote) && onRetryPrep ? <button type="button" className="cm-btn cm-btn-primary" onClick={onRetryPrep}>Try again</button> : null}
+          </div>
+        )}
         {(prepError || renderError) && (
           <div className="fw-send-fail" role="alert">
             <p>{prepError || renderError}</p>
-            {onRetryPrep && <button type="button" className="cm-btn cm-btn-primary" onClick={onRetryPrep}>Retry</button>}
+            {onRetryPrep && <button type="button" className="cm-btn cm-btn-primary" onClick={onRetryPrep}>Try again</button>}
           </div>
         )}
         <p className="fw-zoom-hint">Tap a name to zoom to that signature line.</p>
         {shown ? (
           <div className="fw-sign-frame">
             <p className="fw-sign-caption">Each line below is a signature. The highlight sits on that line.</p>
-            <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} onError={setRenderError} />
+            <SignSheet bytes={shown} formKey={formKey} signatureSpots={signatureSpots} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} onError={setRenderError} />
           </div>
         ) : prepError ? (
-          <div className="fw-sign-frame" role="status">The form preview will appear after Retry.</div>
+          <div className="fw-sign-frame" role="status">The form preview will appear after Try again.</div>
         ) : <div className="jc-skel fw-sign-frame" role="status">Preparing the form…</div>}
       </div>
       <div className="fw-sign-side">
@@ -291,7 +321,7 @@ export default function SignHere({
   );
 }
 
-function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { bytes: Uint8Array; formKey: string; placed: string[]; focusId: string; onSpots: (spots: Spot[]) => void; onError: (message: string) => void }) {
+function SignSheet({ bytes, formKey, signatureSpots = [], placed, focusId, onSpots, onError }: { bytes: Uint8Array; formKey: string; signatureSpots?: RegistryForm["signatureSpots"]; placed: string[]; focusId: string; onSpots: (spots: Spot[]) => void; onError: (message: string) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const spotsRef = useRef<Spot[]>([]);
   const onSpotsRef = useRef(onSpots);
@@ -383,11 +413,12 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { byte
           const [vx1, vy1] = cssViewport.convertToViewportPoint(x1, y1);
           const [vx2, vy2] = cssViewport.convertToViewportPoint(x2, y2);
           const signer = signerOf(name, formKey);
+          const listed = (signatureSpots ?? []).find((spot) => spot.field === name || (spot.page === number && Math.abs((spot.x ?? 0) - Math.min(x1, x2)) < 24));
           found.push({
             id: `${number}-${name}-${index}`,
             name,
-            who: signer.who,
-            owner: signer.owner,
+            who: roleLabel(listed?.who, name, formKey),
+            owner: listed?.owner ?? signer.owner,
             page: number,
             left: Math.min(vx1, vx2),
             top: Math.min(vy1, vy2),
@@ -410,10 +441,13 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { byte
             height: item.height || 10,
           });
           const signer = signerOf(item.str, formKey);
+          const listed = (signatureSpots ?? []).find((spot) => (spot.page ?? 1) === number && Math.abs((spot.x ?? 0) - pdfRect.x) < 40);
+          const who = roleLabel(listed?.who, item.str, formKey);
+          const owner = listed?.owner ?? signer.owner;
           const existing = found.find((spot) => spotsOverlap(spot.rect, pdfRect));
           if (existing) {
-            existing.who = signer.who;
-            existing.owner = signer.owner;
+            existing.who = who;
+            existing.owner = owner;
             existing.name = item.str;
             return;
           }
@@ -422,8 +456,8 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { byte
           found.push({
             id: `${number}-printed-${index}`,
             name: item.str,
-            who: signer.who,
-            owner: signer.owner,
+            who,
+            owner,
             page: number,
             left: Math.min(vx1, vx2),
             top: Math.min(vy1, vy2),
@@ -434,8 +468,41 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { byte
             rect: pdfRect,
           });
         });
+        for (const listed of signatureSpots ?? []) {
+          if ((listed.page ?? 1) !== number) continue;
+          if (listed.x == null || listed.y == null || listed.width == null || listed.height == null) continue;
+          const pdfRect = { page: number, x: listed.x, y: listed.y, width: listed.width, height: listed.height };
+          if (found.some((spot) => spotsOverlap(spot.rect, pdfRect))) continue;
+          const name = listed.field || listed.who || listed.id || "Signature";
+          const signer = signerOf(name, formKey);
+          const [vx1, vy1] = cssViewport.convertToViewportPoint(pdfRect.x, pdfRect.y);
+          const [vx2, vy2] = cssViewport.convertToViewportPoint(pdfRect.x + pdfRect.width, pdfRect.y + pdfRect.height);
+          found.push({
+            id: `${number}-listed-${listed.id || name}`,
+            name,
+            who: roleLabel(listed.who, name, formKey),
+            owner: listed.owner ?? signer.owner,
+            page: number,
+            left: Math.min(vx1, vx2),
+            top: Math.min(vy1, vy2),
+            width: Math.abs(vx2 - vx1),
+            height: Math.abs(vy2 - vy1),
+            pageWidth: cssViewport.width,
+            pageHeight: cssViewport.height,
+            rect: pdfRect,
+          });
+        }
       }
       if (!cancel) {
+        const listed = signatureSpots ?? [];
+        if (listed.length) {
+          found.forEach((spot, index) => {
+            const row = listed[index];
+            if (!row) return;
+            spot.who = roleLabel(row.who, spot.name, formKey);
+            if (typeof row.owner === "boolean") spot.owner = row.owner;
+          });
+        }
         if (found.length || spotsRef.current.length === 0) {
           spotsRef.current = found;
           onSpotsRef.current(found);
@@ -449,7 +516,7 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { byte
       if (!cancel) onErrorRef.current("The form preview could not be drawn. Try again, or print and sign in ink.");
     });
     return () => { cancel = true; };
-  }, [bytes, formKey, placed, focusId, box]);
+  }, [bytes, formKey, placed, focusId, box, signatureSpots]);
 
   return <div className="pdf-pages gx-glass fw-sign-pages" ref={hostRef} aria-label="Signature spots" />;
 }
@@ -506,7 +573,8 @@ function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focus
     if (!page || !sheet || !canvas) continue;
     maskFormLine(canvas, spot);
     const mark = document.createElement("div");
-    mark.className = `fw-sign-spot${spot.owner ? "" : " is-other"}${placed.includes(spot.id) ? " is-signed" : ""}${focusId === spot.id ? " is-focus" : ""}`;
+    const signedSpot = placed.includes(spot.id) || placed.includes(`${spot.page}|${spot.who}|${Math.round(spot.rect.x)}|${Math.round(spot.rect.y)}`);
+    mark.className = `fw-sign-spot${spot.owner ? "" : " is-other"}${signedSpot ? " is-signed" : ""}${focusId === spot.id ? " is-focus" : ""}`;
     mark.style.left = `${(spot.left / spot.pageWidth) * 100}%`;
     mark.style.top = `${(spot.top / spot.pageHeight) * 100}%`;
     mark.style.width = `${(spot.width / spot.pageWidth) * 100}%`;
@@ -514,7 +582,7 @@ function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focus
     const boxH = (spot.height / spot.pageHeight) * (sheet.clientHeight || 1);
     mark.style.fontSize = `${Math.max(8, Math.min(12, boxH * 0.7))}px`;
     const caption = document.createElement("span");
-    caption.textContent = placed.includes(spot.id) ? `${spot.who} · signed` : spot.who;
+    caption.textContent = signedSpot ? `${spot.who} · signed` : spot.who;
     mark.appendChild(caption);
     sheet.appendChild(mark);
   }
