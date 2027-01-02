@@ -172,7 +172,7 @@ jobs:
           ls -la "$RUNNER_TEMP/stayblz-artifact"
 
       - name: Upload .aab artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: stayblz-android-aab-${{ env.STAYBLZ_VERSION_NAME }}-${{ env.STAYBLZ_VERSION_CODE }}
           path: ${{ env.AAB_PATH }}
