@@ -7,6 +7,7 @@ import {
   tokenFrom,
   watchAlertsFrom,
   watchEventsFrom,
+  watchEventsNewestFirst,
   formatBarnTime,
   severityLabel,
   watchInviteCreatedFrom,
@@ -840,6 +841,14 @@ test("alert snapshot status stays backward compatible and caches one fetch per e
     snapshotUrl: null,
   }])[0]!;
   assert.equal(eventSnapshotView(noneWins), "none");
+  assert.deepEqual(
+    watchEventsNewestFirst([
+      { id: "old", at: "2027-01-01T17:17:00.000Z", createdAt: "2027-01-01T17:17:00.000Z" },
+      { id: "new", at: "2027-01-01T20:40:00.000Z", createdAt: "2027-01-01T20:40:00.000Z" },
+      { id: "mid", at: "", createdAt: "2027-01-01T18:00:00.000Z" },
+    ]).map((row) => row.id),
+    ["new", "mid", "old"],
+  );
   assert.equal(
     eventSnapshotPath("b1", available),
     "/api/barns/b1/watch-events/snap-1/snapshot.jpg",

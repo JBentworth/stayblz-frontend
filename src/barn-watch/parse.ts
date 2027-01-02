@@ -420,6 +420,15 @@ export function modeLabel(mode: MonitorMode): string {
   return "Just watch";
 }
 
+export function watchEventTime(event: Pick<WatchEvent, "at" | "createdAt">): number {
+  const value = Date.parse(event.at || event.createdAt);
+  return Number.isNaN(value) ? 0 : value;
+}
+
+export function watchEventsNewestFirst<T extends Pick<WatchEvent, "at" | "createdAt" | "id">>(rows: T[]): T[] {
+  return [...rows].sort((left, right) => watchEventTime(right) - watchEventTime(left) || right.id.localeCompare(left.id));
+}
+
 export function watchEventsFrom(body: unknown): WatchEvent[] {
   const bag = asRecord(body);
   const rows = Array.isArray(body)

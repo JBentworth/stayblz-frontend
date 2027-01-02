@@ -1966,3 +1966,106 @@ test("viewers can open alert snapshots and do not get training controls", async 
   await page.getByTestId("barn-watch-snapshot-viewer").getByRole("button", { name: "Close", exact: true }).click();
   await expect(history).toBeVisible();
 });
+
+for (const width of [390, 1440] as const) {
+  test(`alert snapshot thumbnails keep a stall-shaped crop at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await mockBarnWatch(page, {
+      history: true,
+      alertEvents: [
+        {
+          id: "event-old",
+          cameraId,
+          cameraName: "Foaling stall",
+          type: "restless",
+          severity: "warning",
+          createdAt: "2027-01-01T17:17:00.000Z",
+          at: "2027-01-01T17:17:00.000Z",
+          timezone: "America/Denver",
+          acknowledged: true,
+          hasSnapshot: true,
+          snapshotStatus: "available",
+          snapshotPath: `/api/barns/${stable}/watch-events/event-old/snapshot.jpg`,
+          snapshotUrl: `/api/barns/${stable}/watch-events/event-old/snapshot.jpg`,
+        },
+        {
+          id: "event-new",
+          cameraId,
+          cameraName: "Foaling stall",
+          type: "restless",
+          severity: "warning",
+          createdAt: "2027-01-01T20:40:00.000Z",
+          at: "2027-01-01T20:40:00.000Z",
+          timezone: "America/Denver",
+          acknowledged: true,
+          hasSnapshot: true,
+          snapshotStatus: "available",
+          snapshotPath: `/api/barns/${stable}/watch-events/event-new/snapshot.jpg`,
+          snapshotUrl: `/api/barns/${stable}/watch-events/event-new/snapshot.jpg`,
+        },
+      ],
+    });
+    await page.goto("/workspace/barn-watch");
+    await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "History" }).click();
+    const history = page.getByTestId("barn-watch-history");
+    await expect(history.getByRole("img", { name: /Snapshot for/ }).first()).toBeVisible();
+    const times = await history.locator(".bw-alert-copy .bw-muted").allTextContents();
+    expect(times[0]).toContain("Jan 1, 1:40 PM");
+    expect(times[1]).toContain("Jan 1, 10:17 AM");
+    const img = history.locator(".bw-alert-shot img").first();
+    const box = await img.boundingBox();
+    expect(box).toBeTruthy();
+    const ratio = box!.width / box!.height;
+    if (width === 390) {
+      expect(ratio).toBeGreaterThan(1.2);
+      expect(ratio).toBeLessThan(1.45);
+    } else {
+      expect(ratio).toBeGreaterThan(1.65);
+      expect(ratio).toBeLessThan(1.9);
+    }
+    await expect(img).toHaveCSS("object-fit", "cover");
+    await expect(img).toHaveCSS("object-position", "50% 50%");
+    await page.screenshot({ path: `${ART}/barn-watch-history-after-${width}.png` });
+    await noHorizontalOverflow(page);
+  });
+}
+
+test("alert history load more keeps newest-first order", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const historyRows = Array.from({ length: 10 }, (_, index) => {
+    const id = `event-page-${index + 1}`;
+    const minute = String(10 + index).padStart(2, "0");
+    return {
+      id,
+      cameraId,
+      cameraName: "Foaling stall",
+      type: "restless",
+      severity: "warning",
+      createdAt: `2027-01-01T17:${minute}:00.000Z`,
+      at: `2027-01-01T17:${minute}:00.000Z`,
+      timezone: "America/Denver",
+      acknowledged: true,
+      hasSnapshot: false,
+      snapshotStatus: "none",
+      snapshotPath: null,
+      snapshotUrl: null,
+    };
+  });
+  await mockBarnWatch(page, { history: true, alertEvents: historyRows });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "History" }).click();
+  const history = page.getByTestId("barn-watch-history");
+  await expect(history.locator(".bw-alert-card")).toHaveCount(8);
+  const firstPage = await history.locator(".bw-alert-copy .bw-muted").allTextContents();
+  expect(firstPage[0]).toContain("Jan 1, 10:19 AM");
+  expect(firstPage[7]).toContain("Jan 1, 10:12 AM");
+  await expect(history.getByText("Jan 1, 10:10 AM")).toHaveCount(0);
+  await history.getByTestId("barn-watch-history-more").click();
+  await expect(history.locator(".bw-alert-card")).toHaveCount(10);
+  const allTimes = await history.locator(".bw-alert-copy .bw-muted").allTextContents();
+  expect(allTimes[0]).toContain("Jan 1, 10:19 AM");
+  expect(allTimes[9]).toContain("Jan 1, 10:10 AM");
+  await expect(history.getByTestId("barn-watch-history-more")).toHaveCount(0);
+});
