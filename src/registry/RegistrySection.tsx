@@ -28,11 +28,13 @@ export default function RegistrySection({ horse, onBreed, documentsOnly = false 
   const [docs, setDocs] = useState<RegistryDocument[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<RegistryDocument | null>(null);
+  const [reload, setReload] = useState(0);
   const months = ageMonths(horse.foaledYear);
 
   useEffect(() => {
     if (!breed) return;
     let live = true;
+    setError("");
     registryFilings
       .documents(horse.id)
       .then((r) => {
@@ -51,7 +53,7 @@ export default function RegistrySection({ horse, onBreed, documentsOnly = false 
     return () => {
       live = false;
     };
-  }, [breed, horse.id]);
+  }, [breed, horse.id, reload]);
 
   const listed = (docs ?? []).filter((doc) => (tab === "transfer" ? isTransfer(doc) : !isTransfer(doc)));
 
@@ -62,6 +64,12 @@ export default function RegistrySection({ horse, onBreed, documentsOnly = false 
         <h2 id="reg-title">{breed === "quarter_horse" ? "AQHA" : breed === "thoroughbred" ? "The Jockey Club" : "Registry"}</h2>
       </div>
       <BreedPicker horse={horse} withConfirm={false} onSaved={(patch) => onBreed?.(patch)} />
+      {error && (
+        <p className="cm-error" role="alert">
+          {error}{" "}
+          <button type="button" className="cm-btn" onClick={() => setReload((value) => value + 1)}>Try again</button>
+        </p>
+      )}
       <div className="cm-seg reg-seg" role="tablist" aria-label="Registry">
         {(
           (documentsOnly
@@ -95,7 +103,6 @@ export default function RegistrySection({ horse, onBreed, documentsOnly = false 
       )}
       {breed && tab !== "documents" && (
         <>
-          {error && <p className="cm-error" role="alert">{error}</p>}
           {open ? (
             <FilingDraft horse={horse} doc={open} onClose={() => setOpen(null)} />
           ) : docs === null && !error ? (
