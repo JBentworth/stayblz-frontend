@@ -1,4 +1,4 @@
-export type CameraStatus = "live" | "offline" | "test";
+export type CameraStatus = "live" | "offline" | "test" | "pending_capacity";
 
 export type BarnCamera = {
   id: string;
@@ -20,7 +20,7 @@ export type CameraToken = {
   playbackPath: string;
 };
 
-export type CameraBadge = "LIVE" | "Offline" | "TEST FEED";
+export type CameraBadge = "LIVE" | "Offline" | "TEST FEED" | "Waiting";
 
 export type WatchInvite = {
   id: string;
@@ -198,6 +198,51 @@ export type DiscoveredCamera = {
   id: string;
   name: string;
   needsCredentials: boolean;
+  battery: boolean;
+  foalWatchSuitable: boolean;
+  added: boolean;
+  addedCameraId: string;
+  model: string;
+  manufacturer: string;
+  recorderId: string;
+  channelNumber: number | null;
+};
+
+export type WatchableBarnCamera = {
+  id: string;
+  name: string;
+  mode: MonitorMode;
+  status: CameraStatus;
+  thumbnailPath: string;
+};
+
+export type WatchableBarn = {
+  id: string;
+  name: string;
+  cameras: WatchableBarnCamera[];
+  alerts: { active: number; recent: number };
+};
+
+export type CameraCapacityNotice = {
+  id: string;
+  cameraId: string;
+  message: string;
+};
+
+export type CameraCapacity = {
+  barnId: string;
+  maxStreams: number | null;
+  usedStreams: number;
+  remaining: number | null;
+  pending: { id: string; name: string; status: string }[];
+  notices: CameraCapacityNotice[];
+};
+
+export type AddedCameraResult = {
+  id: string;
+  name: string;
+  mode: MonitorMode;
+  status: CameraStatus;
 };
 
 export type WatchFeedbackResult = {

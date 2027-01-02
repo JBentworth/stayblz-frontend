@@ -40,8 +40,8 @@ import {
   tokenGateCooldownRemainingMs,
 } from "../src/barn-watch/tokenGate.ts";
 import { ApiError } from "../src/api.ts";
-import { camerasForGrid, defaultGridLayout, layoutStorageKey, liveTileCap, parseGridLayout, preferThumbnails, readStoredGridLayout, writeStoredGridLayout } from "../src/barn-watch/grid.ts";
-import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
+import { allBarnsLiveTileCap, camerasForGrid, defaultGridLayout, layoutStorageKey, liveTileCap, parseGridLayout, preferThumbnails, readStoredGridLayout, writeStoredGridLayout } from "../src/barn-watch/grid.ts";
+import { addedCameraFrom, cameraCapacityFrom, capacityLine, discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchableBarnsFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import {
   actionFeedback,
   clearAllCopy,
@@ -255,6 +255,48 @@ test("setup kit totals and pairing payloads parse", () => {
   assert.equal(pairingCodeFrom({ code: "ab12cd", expiresAt: "2027-01-01T04:00:00.000Z" })?.code, "AB12CD");
   assert.equal(watchDevicesFrom([{ id: "box-1", name: "Barn box", hwInfo: {}, pairedAt: "2027-01-01T03:00:00.000Z", lastSeenAt: "2027-01-01T03:01:00.000Z", online: true }])[0]?.online, true);
   assert.equal(discoveredCamerasFrom([{ id: "d1", needsCredentials: true }])[0]?.needsCredentials, true);
+  const battery = discoveredCamerasFrom([{ id: "d2", model: "Argus 3", battery: true, foalWatchSuitable: false }])[0];
+  assert.equal(battery?.battery, true);
+  assert.equal(battery?.foalWatchSuitable, false);
+  assert.equal(battery?.name, "Argus 3");
+});
+
+test("watchable barns, capacity, and pending cameras parse", () => {
+  const barns = watchableBarnsFrom({
+    barns: [
+      {
+        id: "barn-1",
+        name: "Cedar Fort",
+        cameras: [{ id: "cam-1", name: "Foaling stall", mode: "foaling", status: "live", thumbnailPath: "/snap.jpg" }],
+        alerts: { active: 2, recent: 5 },
+      },
+      {
+        id: "barn-2",
+        name: "Wyoming",
+        cameras: [{ id: "cam-2", name: "Aisle", mode: "watch", status: "pending_capacity", thumbnailPath: null }],
+        alerts: { active: 0, recent: 1 },
+      },
+    ],
+  });
+  assert.equal(barns?.length, 2);
+  assert.equal(barns?.[0]?.alerts.active, 2);
+  assert.equal(barns?.[1]?.cameras[0]?.status, "pending_capacity");
+  assert.equal(watchableBarnsFrom({}), null);
+  assert.equal(camerasFrom([{ id: "cam-2", name: "Aisle", status: "pending_capacity" }])?.[0]?.status, "pending_capacity");
+  assert.equal(cameraBadge({ status: "pending_capacity", isTest: false }), "Waiting");
+  const capacity = cameraCapacityFrom({
+    barnId: "barn-1",
+    maxStreams: 4,
+    usedStreams: 4,
+    remaining: 0,
+    pending: [{ id: "cam-2", name: "Aisle", status: "pending_capacity" }],
+    notices: [{ id: "n1", cameraId: "cam-2", message: "This camera is waiting because this server is at its camera limit." }],
+  });
+  assert.equal(capacity?.remaining, 0);
+  assert.match(capacityLine(capacity!), /4 of 4 camera streams in use/);
+  assert.equal(addedCameraFrom({ id: "cam-3", name: "Paddock", mode: "watch", status: "live" })?.mode, "watch");
+  assert.equal(allBarnsLiveTileCap(390), 2);
+  assert.equal(allBarnsLiveTileCap(1440), 16);
 });
 
 test("token refresh runs before the 10 minute expiry", () => {

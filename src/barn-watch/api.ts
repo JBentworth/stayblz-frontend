@@ -16,6 +16,9 @@ import {
   pairingCodeFrom,
   watchDevicesFrom,
   watchOnCallFrom,
+  watchableBarnsFrom,
+  cameraCapacityFrom,
+  addedCameraFrom,
 } from "./parse";
 import type {
   BarnCamera,
@@ -41,6 +44,9 @@ import type {
   CameraPause,
   PauseMinutes,
   WatchAlertAction,
+  WatchableBarn,
+  CameraCapacity,
+  AddedCameraResult,
 } from "./types";
 
 function barnHeaders(barnId: string) {
@@ -420,8 +426,64 @@ export async function addDiscoveredCamera(
   barnId: string,
   cameraId: string,
   input: { name: string; mode: MonitorMode; password?: string },
-): Promise<void> {
-  await api.post(`/api/barns/${encodeURIComponent(barnId)}/discovered-cameras/${encodeURIComponent(cameraId)}/add`, input, {
+): Promise<AddedCameraResult | null> {
+  const body = await api.post<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/discovered-cameras/${encodeURIComponent(cameraId)}/add`,
+    input,
+    { headers: barnHeaders(barnId) },
+  );
+  return addedCameraFrom(body);
+}
+
+/** Null when the barns list is hidden (404) or the body is not a barns list. */
+export async function listWatchableBarns(signal?: AbortSignal): Promise<WatchableBarn[] | null> {
+  try {
+    const body = await api.get<unknown>("/api/me/barn-watch/barns", {
+      signal,
+      cache: "no-store",
+    });
+    return watchableBarnsFrom(body);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+    throw error;
+  }
+}
+
+/** Null when self-serve is off (404) or the caller is not the owner (403). */
+export async function getCameraCapacity(barnId: string, signal?: AbortSignal): Promise<CameraCapacity | null> {
+  try {
+    const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/camera-capacity`, {
+      signal,
+      headers: barnHeaders(barnId),
+      cache: "no-store",
+    });
+    return cameraCapacityFrom(body);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+    throw error;
+  }
+}
+
+export async function renameBarnCamera(barnId: string, cameraId: string, name: string): Promise<{ id: string; name: string }> {
+  const body = await api.patch<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}`,
+    { name },
+    { headers: barnHeaders(barnId) },
+  );
+  const bag = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  const id = typeof bag?.id === "string" ? bag.id : cameraId;
+  const nextName = typeof bag?.name === "string" && bag.name.trim() ? bag.name.trim() : name;
+  return { id, name: nextName };
+}
+
+export async function removeBarnCamera(barnId: string, cameraId: string): Promise<void> {
+  await api.delete(`/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}`, {
+    headers: barnHeaders(barnId),
+  });
+}
+
+export async function revokeWatchDevice(barnId: string, deviceId: string): Promise<void> {
+  await api.post(`/api/barns/${encodeURIComponent(barnId)}/watch-devices/${encodeURIComponent(deviceId)}/revoke`, {}, {
     headers: barnHeaders(barnId),
   });
 }
