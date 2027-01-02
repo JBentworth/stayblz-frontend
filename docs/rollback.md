@@ -1,3 +1,9 @@
+# QA Jan 1 frontend SB-113–SB-120
+
+Before merge, main was `cbfe8211375e60951d933595959360cf005393c6`. After a squash-merge, git revert restores the previous Entries meetings wait, billing waterfall, dashboard request order, Entries header squeeze, freshness wording, Claim Game panel title, stacked notification prompts, and workspace empty states. No schema or production data change.
+
+Rollback SHA: `cbfe8211375e60951d933595959360cf005393c6`.
+
 # Barn Office QA money, barn name, and stable load
 
 Before merge, main was `6d64e5f0176d45f84f3a0451abbe0755287cd424`. After a squash-merge, git revert restores the previous dashboard paid-30 total, sidebar barn mismatch on `?stable=`, empty-stable error copy, and the lone Horse profit Ask Anna row. No schema or production data change.

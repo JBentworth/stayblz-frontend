@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import type { Country, IndexCode, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
-import { fmtDateTime, fmtTime, zoneAbbr } from "../../appTime";
+import { fmtTime } from "../../appTime";
+import { racingFreshnessLabel } from "../UpdatedStamp";
 import { fromMetres } from "./usDistance";
 
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
@@ -43,20 +44,19 @@ export function savedRacingWarns(data: { saved?: boolean; stale?: boolean } | nu
 }
 
 /** Honest line for a copy Stayblz stored. A fresh copy does not claim that FormFav is down. */
-export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedAt?: string | null } | null | undefined) {
+export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedAt?: string | null; updatedAt?: string | null } | null | undefined) {
   if (!data?.saved && !data?.stale) return null;
-  const when = data.savedAt ? new Date(data.savedAt) : null;
-  const label = when && !Number.isNaN(when.getTime()) ? `${fmtDateTime(when)} ${zoneAbbr(when)}` : null;
+  const stamp = racingFreshnessLabel(data);
   if (data.saved && !data.stale) {
-    return label ? `Showing racing data saved at ${label}.` : "Showing racing data Stayblz already saved.";
+    return stamp ?? "Showing racing data Stayblz already saved.";
   }
   if (data.saved) {
-    return label
-      ? `Showing saved racing data from ${label}. Live Stayblz Racing Data isn't available, so this may be behind.`
+    return stamp
+      ? `${stamp}. Live Stayblz Racing Data isn't available, so this may be behind.`
       : "Showing saved racing data. Live Stayblz Racing Data isn't available, so this may be behind.";
   }
-  return label
-    ? `Showing the last copy loaded at ${label}. Live Stayblz Racing Data didn't answer.`
+  return stamp
+    ? `${stamp}. Live Stayblz Racing Data didn't answer.`
     : "Showing the last copy loaded on this server. Live Stayblz Racing Data didn't answer.";
 }
 

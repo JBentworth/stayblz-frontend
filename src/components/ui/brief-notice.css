@@ -99,12 +99,20 @@
   .page-note { gap: 4px; padding: 4px 2px 4px 8px; font-size: 14px; line-height: 1.25; }
 }
 #page-note-slot:empty { display: none; }
+.gx-main { position: relative; }
 .shell-note-slot {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 16;
+  pointer-events: none;
 }
+.shell-note-slot > * { pointer-events: auto; }
 #shell-note-slot:empty { display: none; }
 .shell-note-slot .page-note { margin: 0; }
 body:has([aria-modal="true"]) #shell-note-slot { display: none; }

@@ -13,6 +13,8 @@ import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { fmtDate } from "../../appTime";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { api as accountApi } from "../../api";
+import { raceWatch, type WatchHorse } from "./raceWatch";
 
 interface Post {
   id: string;
@@ -30,9 +32,10 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
   const api = useStableApi();
   const hasStable = !!stable;
   const [posts, setPosts] = useState<Post[]>([]);
-  const [messages, setMessages] = useState<ConversationPreview[]>([]);
+  const [messages, setMessages] = useState<(ConversationPreview & { href: string })[]>([]);
   const inventory = barn.items as InventoryItem[] | null;
   const [horses, setHorses] = useState<TrackedHorse[] | null>(null);
+  const [watched, setWatched] = useState<WatchHorse[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(hasStable);
   const [retry, setRetry] = useState(0);
@@ -52,14 +55,30 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
         .then((d) => {
           if (!controller.signal.aborted) setPosts(list(d.posts));
         }),
-      api
-        .get<{ conversations: ConversationPreview[] }>("/api/team-messages", {
-          signal: controller.signal,
-          background: true,
-        })
-        .then((d) => {
-          if (!controller.signal.aborted) setMessages(list(d.conversations));
-        }),
+      Promise.all([
+        api
+          .get<{ conversations: ConversationPreview[] }>("/api/team-messages", {
+            signal: controller.signal,
+            background: true,
+          })
+          .then((d) => list(d.conversations).map((row) => ({ ...row, href: `/team-messages/${row.id}` }))),
+        accountApi
+          .get<{ conversations: ConversationPreview[] }>("/api/messages", {
+            signal: controller.signal,
+            background: true,
+          })
+          .then((d) => list(d.conversations).map((row) => ({ ...row, href: `/messages/${row.id}` })))
+          .catch(() => [] as (ConversationPreview & { href: string })[]),
+      ]).then(([team, personal]) => {
+        if (controller.signal.aborted) return;
+        const seen = new Set<string>();
+        const merged = [...team, ...personal].filter((row) => {
+          if (seen.has(row.id)) return false;
+          seen.add(row.id);
+          return true;
+        });
+        setMessages(merged);
+      }),
       api
         .get<{ horses: TrackedHorse[] }>("/api/horses", {
           signal: controller.signal,
@@ -68,10 +87,17 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
         .then((d) => {
           if (!controller.signal.aborted) setHorses(list(d.horses));
         }),
+      raceWatch(controller.signal, false, true)
+        .then((body) => {
+          if (!controller.signal.aborted) setWatched(Array.isArray(body.horses) ? body.horses : []);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setWatched([]);
+        }),
     ];
     void Promise.allSettled(requests).then((results) => {
       if (controller.signal.aborted) return;
-      const names = ["Stable feed", "Messages", "Horse tracker"];
+      const names = ["Stable feed", "Messages", "Horse tracker", "Race watch"];
       setErrors(
         results.flatMap((r, i) =>
           r.status === "rejected" ? [`${names[i]} could not be loaded.`] : [],
@@ -222,7 +248,7 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
                 Messages <Link to="/team-messages">Open ↗</Link>
               </h3>
               {messages.slice(0, 3).map((m) => (
-                <Link className="ov-message" key={m.id} to={`/team-messages/${m.id}`}>
+                <Link className="ov-message" key={`${m.href}-${m.id}`} to={m.href}>
                   <strong>
                     {m.title}
                     {m.unread && <span>New</span>}
@@ -243,19 +269,43 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
                 Private conversations are visible only to their participants.
               </p>
               <h3 className="ov-engagement-heading">Upcoming races</h3>
-              {horses
-                ?.filter((h) => h.nextRace)
-                .slice(0, 4)
-                .map((h) => (
-                  <Link key={h.id} className="ov-message" to="/tracker">
-                    <strong>{h.name}</strong>
-                    <HorsePedigreeLine horse={h} />
-                    <p>{h.nextRace}</p>
-                  </Link>
-                ))}
-              {horses && !horses.some((h) => h.nextRace) && (
-                <p className="ov-footnote">No upcoming races added.</p>
-              )}
+              {(() => {
+                const entered = (watched ?? [])
+                  .filter((horse) => horse.race?.nextEntry)
+                  .map((horse) => ({
+                    key: horse.key,
+                    name: horse.name,
+                    detail: [horse.race?.nextEntry?.track, horse.race?.nextEntry?.raceNumber ? `Race ${horse.race.nextEntry.raceNumber}` : ""]
+                      .filter(Boolean)
+                      .join(" · "),
+                    horse,
+                  }));
+                const barnUpcoming = (horses ?? [])
+                  .filter((horse) => horse.nextRace)
+                  .filter((horse) => !entered.some((row) => row.name === horse.name))
+                  .map((horse) => ({
+                    key: horse.id,
+                    name: horse.name,
+                    detail: horse.nextRace ?? "",
+                    horse,
+                  }));
+                const upcoming = [...entered, ...barnUpcoming].slice(0, 4);
+                const ready = watched !== null || horses !== null;
+                return (
+                  <>
+                    {upcoming.map((row) => (
+                      <Link key={row.key} className="ov-message" to="/tracker">
+                        <strong>{row.name}</strong>
+                        <HorsePedigreeLine horse={row.horse} />
+                        <p>{row.detail}</p>
+                      </Link>
+                    ))}
+                    {ready && upcoming.length === 0 && (
+                      <p className="ov-footnote">No upcoming races added.</p>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
         </>

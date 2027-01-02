@@ -34,16 +34,13 @@ function shiftIsoDate(iso: string, days: number): string {
  * Cache key for MeetingsView's useTimedLoad. Returns "" while auth session restore is in flight
  * or while /api/features is still inside its short bounded wait window.
  */
-export function meetingsLoadKey(
-  query: string,
-  restoring: boolean,
-  featuresReady: boolean,
-  featuresFallbackReady: boolean,
-): string {
+export function meetingsLoadKey(query: string, restoring: boolean, _featuresReady?: boolean, _featuresFallbackReady?: boolean): string {
+  void _featuresReady;
+  void _featuresFallbackReady;
   if (restoring) return "";
-  if (!featuresReady && !featuresFallbackReady) return "";
   return `meetings:${query}`;
 }
+
 
 /**
  * True while MeetingsView is waiting on startup restore, the bounded feature gate, or the
@@ -59,9 +56,8 @@ export function showMeetingsLoading(
 ): boolean {
   if (hasData) return false;
   if (restoring) return true;
-  if (!featuresReady && !featuresFallbackReady) return true;
   if (hasError) return false;
-  return loading || (!hasData && !hasError);
+  return loading || (!hasData && !hasError) || (!featuresReady && !featuresFallbackReady);
 }
 
 /**

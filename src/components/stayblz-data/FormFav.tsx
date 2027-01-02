@@ -1,7 +1,7 @@
 import { restoreWindowScroll } from "./scrollRestore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Empty, Icon } from "../community/ui";
+import { Empty, Icon, Skeletons } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
@@ -51,9 +51,9 @@ import {
   listParam,
   listValue,
   regionName,
-  savedRacingNote,
   type StatsTarget,
 } from "./formfavUi";
+import { UpdatedStamp } from "../UpdatedStamp";
 
 /**
  * Stayblz Data (FormFav, US + Canada): Meeting (meetings → race form, predictions, results), Horses (A–Z) and Stats
@@ -317,7 +317,7 @@ function MeetingsView({
     }
   };
   const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
-  const loadKey = meetingsLoadKey(query, restoring, featuresUsable, featuresFallbackReady);
+  const loadKey = meetingsLoadKey(query, restoring, true, true);
   const meetings = useTimedLoad(
     loadKey,
     (signal, meta) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal, meta.retry),
@@ -566,6 +566,7 @@ function MeetingsView({
         </label>
       </div>
 
+      {isLoadingMeetings && !data ? <Skeletons kind="card" count={6} /> : null}
       {pageTimedOut && !data ? (
         <div className="gx-load gx-glass" role="alert">
           <p>This is taking too long to load.</p>
@@ -616,11 +617,7 @@ function MeetingsView({
       ) : null}
       {!data || briefingNeedsPick ? null : (
         <>
-          {savedRacingNote(data) && (
-            <p className={`sd-saved gx-glass${data.stale ? " is-warn" : ""}`} role="status">
-              {savedRacingNote(data)}
-            </p>
-          )}
+          <UpdatedStamp data={data} />
           {data.partial && (
             <p className="cm-error" role="alert">
               Some meetings couldn't be loaded, so this list may be incomplete.{" "}
@@ -867,6 +864,7 @@ function RaceRow({
           className="sd-ff-race-open"
           onClick={() => onRace(race)}
           onPointerEnter={() => onPrefetch(race)}
+          onPointerDown={() => onPrefetch(race)}
           onFocus={() => onPrefetch(race)}
           disabled={race.number === null}
         >
@@ -913,6 +911,7 @@ function RaceRow({
             aria-label={`Open race ${race.number}`}
             onClick={() => onRace(race)}
             onPointerEnter={() => onPrefetch(race)}
+            onPointerDown={() => onPrefetch(race)}
             onFocus={() => onPrefetch(race)}
             disabled={race.number === null}
           >

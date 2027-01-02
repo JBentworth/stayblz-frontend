@@ -76,6 +76,7 @@ export function normalizeMeetingsPayload(raw: unknown): Meetings {
     saved: body.saved === true,
     stale: body.stale === true,
     savedAt: asText(body.savedAt),
+    updatedAt: asText(body.updatedAt),
     source: asText(body.source) ?? undefined,
   };
 }

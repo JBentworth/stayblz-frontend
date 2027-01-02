@@ -38,6 +38,9 @@ const DASHBOARD_PREFIXES = [
   "/api/claim-game/picks",
   "/api/claim-game/watchlist",
   "/api/claim-game/board",
+  "/api/stayblz-data/formfav/meetings",
+  "/api/workspace/billing/overview",
+  "/api/workspace/billing/payments",
 ];
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);

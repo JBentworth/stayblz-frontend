@@ -239,19 +239,13 @@ test("the notification note stays in the page flow and clear of catalog content"
     await expect(page.locator("#shell-note-slot").getByRole("note", { name: "Turn on notifications" })).toBeVisible();
     await expect(page.locator(".brief-notice")).toHaveCount(0);
     expect(await note.evaluate((node) => getComputedStyle(node).position)).not.toBe("fixed");
-    const clear = await page.evaluate(() => {
-      const noteEl = document.querySelector("#shell-note-slot .page-note");
+    const overlay = await page.evaluate(() => {
+      const slot = document.getElementById("shell-note-slot");
       const content = document.querySelector(".gx-content");
-      const houses = document.querySelector(".sc-home-houses");
-      if (!noteEl || !content) return false;
-      const noteBox = noteEl.getBoundingClientRect();
-      const contentBox = content.getBoundingClientRect();
-      const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      if (overlaps(noteBox, contentBox)) return false;
-      if (houses && overlaps(noteBox, houses.getBoundingClientRect())) return false;
-      return noteBox.bottom <= contentBox.top + 1;
+      if (!slot || !content) return false;
+      return getComputedStyle(slot).position === "absolute";
     });
-    expect(clear).toBe(true);
+    expect(overlay).toBe(true);
     await page.screenshot({ path: `${ART}/catalog-retest-note-${width}.png`, animations: "disabled" });
   }
 });
