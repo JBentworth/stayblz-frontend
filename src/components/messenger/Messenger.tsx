@@ -12,7 +12,6 @@ import MediaViewer, { mediaItems } from "./MediaViewer";
 import { CHAT_NAME, TEAM_CHAT_NAME } from "./brand";
 import { startChatCall } from "./callLink";
 import { ChatApiContext, ChatMediaReadyContext } from "./ChatAvatar";
-import { afterShellIdle } from "../../shellIdle";
 import ChatSidebar, { type ChatAction } from "./ChatSidebar";
 import ChatThread from "./ChatThread";
 import { notifyChatsChanged, peopleApi, useChatApi } from "./chatApi";
@@ -175,33 +174,25 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
   }, [stableParam, mode, stables, stable?.id, select, search, setSearch]);
 
   useEffect(() => {
-    if (list.status !== "ready" && list.status !== "error") return;
     const c = new AbortController();
-    // Paint the chat list first. Folders and profile are secondary and wait until that list is up.
-    const stopIdle = afterShellIdle(() => {
-      void Promise.allSettled([
-        peopleApi.folders(c.signal).then((d) => !c.signal.aborted && setFolders(Array.isArray(d?.folders) ? d.folders : [])),
-        peopleApi.profile(c.signal).then((d) => {
-          if (c.signal.aborted) return;
-          setChatLimits(d?.limits);
-          setCanSchedule(d?.scheduledUpdates === true);
-        }),
-      ]);
-    }, 180);
-    return () => {
-      stopIdle();
-      c.abort();
-    };
-  }, [list.status]);
+    void Promise.allSettled([
+      peopleApi.folders(c.signal).then((d) => !c.signal.aborted && setFolders(Array.isArray(d?.folders) ? d.folders : [])),
+      peopleApi.profile(c.signal).then((d) => {
+        if (c.signal.aborted) return;
+        setChatLimits(d?.limits);
+        setCanSchedule(d?.scheduledUpdates === true);
+      }),
+    ]);
+    return () => c.abort();
+  }, []);
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(""), 3200);
     return () => window.clearTimeout(t);
   }, [toast]);
   useEffect(() => {
-    if (list.status !== "ready" && list.status !== "error") return;
-    return afterShellIdle(() => setMediaReady(true), 180);
-  }, [list.status]);
+    setMediaReady(true);
+  }, []);
   const toggleInfo = (next = !infoOpen) => {
     setInfoOpen(next);
     try {

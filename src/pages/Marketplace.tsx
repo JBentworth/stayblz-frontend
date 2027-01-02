@@ -9,6 +9,7 @@ import ListingForm from "../components/marketplace/ListingForm";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
 import ListingSelect from "../components/marketplace/ListingSelect";
 import { getListing, pictureUrl } from "../components/marketplace/media";
+import { cardThumbUrl, listingMatchesKeyword, listingMatchesLocation } from "../components/marketplace/listingQuery";
 import { prefetchRouteData } from "../routeDataPrefetch";
 import PublicHeader from "../components/PublicHeader";
 
@@ -68,7 +69,7 @@ const RANGE_FILTERS: {
     options: HEIGHT_FILTER,
   },
 ];
-const FILTER_KEYS = [...CHOICE_FILTERS.map((f) => f.key), ...RANGE_FILTERS.flatMap((f) => [f.min, f.max]), "location"];
+const FILTER_KEYS = [...CHOICE_FILTERS.map((f) => f.key), ...RANGE_FILTERS.flatMap((f) => [f.min, f.max]), "location", "q"];
 
 /** Only values the server accepts reach the request; anything odd in the address is ignored. */
 function readFilters(params: URLSearchParams) {
@@ -84,6 +85,8 @@ function readFilters(params: URLSearchParams) {
     }
   const location = (params.get("location") ?? "").trim().slice(0, 80);
   if (location) out.set("location", location);
+  const q = (params.get("q") ?? "").trim().slice(0, 80);
+  if (q) out.set("q", q);
   const sort = params.get("sort");
   if (sort && SORTS.some((s) => s.value === sort) && sort !== "newest") out.set("sort", sort);
   if (params.get("mine") === "1") out.set("mine", "1");
@@ -133,7 +136,7 @@ function listingFromPublic(value: unknown): Listing | null {
   };
 }
 
-function useListings(query: string | null, version: number) {
+function useListings(query: string | null, version: number, auth: { loading: boolean; signedIn: boolean }) {
   const [state, setState] = useState<{
     loading: boolean;
     error: string;
@@ -149,70 +152,46 @@ function useListings(query: string | null, version: number) {
     }
     // A newer filter choice aborts the older request, so late answers never show.
     const c = new AbortController();
-    setState((s) => ({ ...s, loading: true, error: "" }));
+    setState({ loading: true, error: "", listings: [], more: false });
     const suffix = query ? `?${query}` : "";
-    let memberSettled = false;
-    let publicDone = false;
-    let publicOk = false;
-    let memberSignedOut = false;
-    const apply = (listings: Listing[], more: boolean) => {
-      if (c.signal.aborted) return;
-      setState({ loading: false, error: "", listings, more });
-    };
-    const showPublicFailure = () => {
-      if (c.signal.aborted || memberSettled) return;
-      setState((current) => {
-        if (current.listings.length) return { ...current, loading: false, error: "" };
-        return { loading: false, error: "The marketplace could not be loaded.", listings: [], more: false };
-      });
-    };
-    // Public cards can paint while /api/auth/session is still in flight. Member listings
-    // start in parallel and replace the public cards when that signed-in read wins.
-    // A signed-out or expired session gets 401 from the member route. That must not
-    // beat the public read and leave a sign-in error on an otherwise public page.
-    void api
-      .get<{ listings: unknown[]; more: boolean }>(`/api/public/marketplace${suffix}`, { signal: c.signal })
-      .then((d) => {
-        publicDone = true;
-        publicOk = true;
-        if (c.signal.aborted || memberSettled) return;
-        const listings = (Array.isArray(d?.listings) ? d.listings : []).map(listingFromPublic).filter((row): row is Listing => !!row);
-        apply(listings, !!d?.more);
-      })
-      .catch(() => {
-        publicDone = true;
-        if (memberSignedOut) showPublicFailure();
-      });
+    // While the session check is still open, paint the public list. After it settles, call one endpoint.
+    const signedIn = !auth.loading && auth.signedIn;
+    const path = signedIn ? `/api/marketplace/listings${suffix}` : `/api/public/marketplace${suffix}`;
     api
-      .get<{ listings: Listing[]; more: boolean }>(`/api/marketplace/listings${suffix}`, {
-        signal: c.signal,
-      })
+      .get<{ listings: unknown[]; more: boolean }>(path, { signal: c.signal })
       .then((d) => {
         if (c.signal.aborted) return;
-        if (!Array.isArray(d?.listings)) throw new Error("The marketplace could not be loaded.");
-        memberSettled = true;
-        apply(d.listings, !!d.more);
+        const rows = Array.isArray(d?.listings) ? d.listings : [];
+        const listings = signedIn
+          ? (rows as Listing[])
+          : rows.map(listingFromPublic).filter((row): row is Listing => !!row);
+        if (signedIn && !Array.isArray(d?.listings)) throw new Error("The marketplace could not be loaded.");
+        setState({ loading: false, error: "", listings, more: !!d?.more });
       })
       .catch((e) => {
         if (c.signal.aborted) return;
-        if (e instanceof ApiError && e.status === 401) {
-          memberSignedOut = true;
-          if (publicDone && !publicOk) showPublicFailure();
+        if (signedIn && e instanceof ApiError && e.status === 401) {
+          void api
+            .get<{ listings: unknown[]; more: boolean }>(`/api/public/marketplace${suffix}`, { signal: c.signal })
+            .then((d) => {
+              if (c.signal.aborted) return;
+              const listings = (Array.isArray(d?.listings) ? d.listings : []).map(listingFromPublic).filter((row): row is Listing => !!row);
+              setState({ loading: false, error: "", listings, more: !!d?.more });
+            })
+            .catch(() => {
+              if (!c.signal.aborted) setState({ loading: false, error: "The marketplace could not be loaded.", listings: [], more: false });
+            });
           return;
         }
-        memberSettled = true;
-        setState((current) => {
-          if (current.listings.length) return { ...current, loading: false, error: "" };
-          return {
-            loading: false,
-            error: e instanceof Error ? e.message : "The marketplace could not be loaded.",
-            listings: [],
-            more: false,
-          };
+        setState({
+          loading: false,
+          error: e instanceof Error ? e.message : "The marketplace could not be loaded.",
+          listings: [],
+          more: false,
         });
       });
     return () => c.abort();
-  }, [query, version]);
+  }, [query, version, auth.loading, auth.signedIn]);
   return [state, setState] as const;
 }
 
@@ -312,7 +291,7 @@ const DocIcon = () => (
 type View = "grid" | "list";
 
 export default function Marketplace({ standalone = false }: { standalone?: boolean }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const isAdmin = canUse(user, "admin");
   const confirm = useConfirm();
@@ -321,7 +300,7 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
   const query = filters.toString();
   const followed = params.get("tab") === "followed";
   const [version, setVersion] = useState(0);
-  const [{ loading, error, listings, more }, setListings] = useListings(followed ? null : query, version);
+  const [{ loading, error, listings, more }, setListings] = useListings(followed ? null : query, version, { loading: authLoading, signedIn: !!user });
   const [form, setForm] = useState<{ editing: Listing | null } | null>(null);
   // The listing open in the photo gallery.
   const [viewing, setViewing] = useState<Listing | null>(null);
@@ -361,6 +340,8 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
   // Location is typed, so wait for a pause before searching.
   const [location, setLocation] = useState(filters.get("location") ?? "");
   const urlLocation = filters.get("location") ?? "";
+  const [keyword, setKeyword] = useState(filters.get("q") ?? "");
+  const urlKeyword = filters.get("q") ?? "";
   // Back/forward or "Clear" changes the address: follow it, but keep a space being typed.
   useEffect(() => setLocation((typed) => (typed.trim() === urlLocation ? typed : urlLocation)), [urlLocation]);
   useEffect(() => {
@@ -368,6 +349,12 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
     const timer = window.setTimeout(() => update({ location: location.trim() }), 350);
     return () => window.clearTimeout(timer);
   }, [location]);
+  useEffect(() => setKeyword((typed) => (typed.trim() === urlKeyword ? typed : urlKeyword)), [urlKeyword]);
+  useEffect(() => {
+    if (keyword.trim() === urlKeyword) return;
+    const timer = window.setTimeout(() => update({ q: keyword.trim() }), 350);
+    return () => window.clearTimeout(timer);
+  }, [keyword]);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 900px)");
@@ -525,10 +512,11 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
   const low = prices.length ? Math.min(...prices) : undefined;
   const high = prices.length ? Math.max(...prices) : undefined;
   const yours = listings.filter((l) => l.mine).length;
+  const shown = listings.filter((listing) => listingMatchesKeyword(listing, keyword) && listingMatchesLocation(listing, location));
   const stats = [
     {
       label: mine ? "Your listings" : "Horses listed",
-      value: loading && !listings.length ? "—" : `${listings.length}${more ? "+" : ""}`,
+      value: loading && !shown.length ? "—" : `${shown.length}${more ? "+" : ""}`,
     },
     {
       label: "From",
@@ -570,6 +558,12 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
       key: "location",
       label: `Near: ${urlLocation}`,
       clear: { location: "" },
+    });
+  if (urlKeyword)
+    chips.push({
+      key: "q",
+      label: `Search: ${urlKeyword}`,
+      clear: { q: "" },
     });
 
   function range(f: (typeof RANGE_FILTERS)[number]) {
@@ -635,6 +629,19 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
 
       <div className="mp-filters-body">
         <label className="mp-field">
+          <span className="mp-field-label">Search</span>
+          <span className="mp-input-icon">
+            <SearchIcon />
+            <input
+              type="search"
+              value={keyword}
+              maxLength={80}
+              placeholder="Horse, sire, or dam"
+              onChange={(e) => setKeyword(e.target.value)}
+            />
+          </span>
+        </label>
+        <label className="mp-field">
           <span className="mp-field-label">Location</span>
           <span className="mp-input-icon">
             <SearchIcon />
@@ -667,7 +674,7 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
 
       <div className="mp-sheet-foot mp-sheet-only">
         <button type="button" className="mp-btn mp-btn-primary" onClick={() => setShowFilters(false)}>
-          {loading ? "Updating…" : `Show ${listings.length}${more ? "+" : ""} ${listings.length === 1 ? "horse" : "horses"}`}
+          {loading ? "Updating…" : `Show ${shown.length}${more ? "+" : ""} ${shown.length === 1 ? "horse" : "horses"}`}
         </button>
       </div>
     </aside>
@@ -873,7 +880,7 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
                 Try again
               </button>
             </div>
-          ) : !listings.length ? (
+          ) : !shown.length ? (
             <div className="mp-empty gx-glass">
               <span className="mp-empty-icon" aria-hidden="true">
                 <SearchIcon />
@@ -912,20 +919,20 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
                 ) : (
                   <>
                     <strong>
-                      {listings.length}
+                      {shown.length}
                       {more ? "+" : ""}
                     </strong>{" "}
-                    {listings.length === 1 ? "horse" : "horses"}
+                    {shown.length === 1 ? "horse" : "horses"}
                     {mine ? " listed by you" : " for sale"}
                   </>
                 )}
               </p>
               <ul className={`mp-grid is-${view}${loading ? " is-loading" : ""}`}>
-                {listings.map((l, index) => (
+                {shown.map((l, index) => (
                   <li key={l.id}>
                     <ListingCard
                       listing={l}
-                      eager={index < 6}
+                      eager={index < 2}
                       canRemove={l.mine || isAdmin}
                       busy={removing === l.id}
                       onOpen={() => setViewing(l)}
@@ -937,7 +944,7 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
                   </li>
                 ))}
               </ul>
-              {more && <p className="mp-footnote">Showing the first {listings.length} horses. Use the filters to narrow the list.</p>}
+              {more && <p className="mp-footnote">Showing the first {shown.length} horses. Use the filters to narrow the list.</p>}
             </>
           )}
           <MarketDisclaimer className="mp-footnote" />
@@ -1041,7 +1048,7 @@ function ListingCard({
   const listed = new Date(l.createdAt);
   const validDate = Number.isFinite(listed.getTime());
   const seller = l.mine ? "You" : l.sellerName;
-  const picture = l.photoUrl || (l.cover ? pictureUrl(l.cover) : null);
+  const picture = cardThumbUrl(l.photoUrl || (l.cover ? pictureUrl(l.cover) : null));
   const media = l.photoCount + l.videoCount;
   return (
     <article className={`mp-card gx-glass${busy ? " is-busy" : ""}`} aria-label={`${l.name}, ${formatPrice(l.price)}`}>
@@ -1054,10 +1061,7 @@ function ListingCard({
         {l.cover || l.photoUrl ? (
           <>
             {picture ? (
-              <>
-                {eager ? <img className="mkm-card-blur" src={picture} alt="" loading="eager" decoding="async" aria-hidden="true" /> : null}
-                <img className="mkm-card-img" src={picture} alt="" loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "low"} />
-              </>
+              <img className="mkm-card-img" src={picture} alt="" width={640} height={480} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "low"} />
             ) : (
               <span className="mkm-card-img mkm-card-noposter" aria-hidden="true" />
             )}

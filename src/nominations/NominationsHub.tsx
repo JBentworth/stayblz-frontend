@@ -243,6 +243,7 @@ export default function NominationsHub() {
   const tab: TabId = tabParam && tabs.some((item) => item.id === tabParam) ? tabParam : "shop";
 
   useEffect(() => {
+    if (!ready) return;
     prefetchRouteData("/nominations");
     let breed: "quarter_horse" | "thoroughbred" = "quarter_horse";
     try {
@@ -251,10 +252,14 @@ export default function NominationsHub() {
     } catch {
       /* Shop starts with Quarter Horses. */
     }
-    void nominationsApi.races({ breed, limit: 100, offset: 0 }).catch(() => undefined);
-    void nominationsApi.filters(breed).catch(() => undefined);
+    const upcoming = flags.stakesUpcomingPast ? ({ status: "upcoming" as const } as const) : {};
+    void Promise.all([
+      nominationsApi.races({ breed, limit: 100, offset: 0, ...upcoming }).catch(() => undefined),
+      nominationsApi.filters(breed).catch(() => undefined),
+      loadScheduleBrowse().catch(() => undefined),
+    ]);
     void import("./TrackDirectory");
-  }, []);
+  }, [ready, flags.stakesUpcomingPast]);
 
   useEffect(() => {
     if (!ready || flags.nominationsHub || tab !== "tracks") return;

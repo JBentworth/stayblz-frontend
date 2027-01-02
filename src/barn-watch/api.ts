@@ -47,12 +47,27 @@ function barnHeaders(barnId: string) {
   return { "X-Stayblz-Stable": barnId };
 }
 
-export async function listBarnCameras(barnId: string, signal?: AbortSignal): Promise<BarnCamera[]> {
-  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/cameras`, {
-    signal,
-    headers: barnHeaders(barnId),
-    cache: "no-store",
+/** Share one in-flight GET so StrictMode remounts and overlapping effects do not hit the same path twice. */
+const barnWatchInflight = new Map<string, Promise<unknown>>();
+
+function shareBarnWatchGet<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = barnWatchInflight.get(key);
+  if (hit) return hit as Promise<T>;
+  const pending = load().finally(() => {
+    if (barnWatchInflight.get(key) === pending) barnWatchInflight.delete(key);
   });
+  barnWatchInflight.set(key, pending);
+  return pending;
+}
+
+export async function listBarnCameras(barnId: string, signal?: AbortSignal): Promise<BarnCamera[]> {
+  const body = await shareBarnWatchGet(`cameras:${barnId}`, () =>
+    api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/cameras`, {
+      headers: barnHeaders(barnId),
+      cache: "no-store",
+    }),
+  );
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   const cameras = camerasFrom(body);
   if (!cameras) throw new ApiError(500, "The camera list could not be read.");
   return cameras;
@@ -64,12 +79,14 @@ export async function barnWatchAvailable(barnId: string, signal?: AbortSignal): 
     const { loadFeatures } = await import("../features/flags");
     const flags = await loadFeatures();
     if (!flags.barnWatch) return false;
-    const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/cameras`, {
-      signal,
-      headers: barnHeaders(barnId),
-      cache: "no-store",
-      background: true,
-    });
+    const body = await shareBarnWatchGet(`cameras:${barnId}`, () =>
+      api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/cameras`, {
+        headers: barnHeaders(barnId),
+        cache: "no-store",
+        background: true,
+      }),
+    );
+    if (signal?.aborted) return false;
     return camerasFrom(body) !== null;
   } catch {
     return false;
@@ -171,12 +188,14 @@ export async function saveWatchOnCall(barnId: string, userIds: string[]): Promis
 export async function listWatchEvents(barnId: string, signal?: AbortSignal, activeOnly = false): Promise<WatchEvent[]> {
   try {
     const query = activeOnly ? "?active=1" : "";
-    const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-events${query}`, {
-      signal,
-      headers: barnHeaders(barnId),
-      cache: "no-store",
-      background: true,
-    });
+    const body = await shareBarnWatchGet(`watch-events:${barnId}:${activeOnly ? "active" : "all"}`, () =>
+      api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-events${query}`, {
+        headers: barnHeaders(barnId),
+        cache: "no-store",
+        background: true,
+      }),
+    );
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     return watchEventsFrom(body);
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return [];
@@ -399,11 +418,13 @@ export async function requestPairingCode(barnId: string): Promise<PairingCode> {
 }
 
 export async function listWatchDevices(barnId: string, signal?: AbortSignal): Promise<WatchDevice[]> {
-  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-devices`, {
-    signal,
-    headers: barnHeaders(barnId),
-    cache: "no-store",
-  });
+  const body = await shareBarnWatchGet(`watch-devices:${barnId}`, () =>
+    api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-devices`, {
+      headers: barnHeaders(barnId),
+      cache: "no-store",
+    }),
+  );
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   return watchDevicesFrom(body);
 }
 

@@ -165,6 +165,7 @@ export default function RaceSheet() {
                 <DeadlineFacts
                   {...deadline}
                   formUrl={undefined}
+                  hideWhen
                 />
                 {race.seedOnly || race.payable === false || race.closedLabel || (deadline.dueOn != null && deadline.dueOn < todayIso()) ? null : (
                 <div className="nom-pay-row">

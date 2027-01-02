@@ -39,16 +39,22 @@ export default function AddToGroupButton({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [groupsReady, setGroupsReady] = useState(false);
 
   useEffect(() => {
     if (!open || !user) return;
     const controller = new AbortController();
+    setGroupsReady(false);
     void watchGroupsApi.list(controller.signal).then((answer) => {
       if (controller.signal.aborted) return;
       setGroups(answer.groups);
       setGroupId(answer.groups[0]?.id ?? "");
+      setGroupsReady(true);
     }).catch(() => {
-      if (!controller.signal.aborted) setError("Groups could not be loaded.");
+      if (!controller.signal.aborted) {
+        setError("Groups could not be loaded.");
+        setGroupsReady(true);
+      }
     });
     return () => controller.abort();
   }, [open, user]);
@@ -75,7 +81,7 @@ export default function AddToGroupButton({
         <Modal onClose={() => setOpen(false)} label={`Add ${horseName} to a group`} className="gx-glass wg-add-sheet">
           <DialogHead kicker="Watch group" title={`Add ${horseName}`} onClose={() => setOpen(false)} />
           <div className="dlg wg-form">
-            {groups.length === 0 ? <p className="wg-note">Create a group first from Watch groups.</p> : null}
+            {!groupsReady ? <p className="wg-note" role="status">Loading groups…</p> : groups.length === 0 ? <p className="wg-note">Create a group first from Watch groups.</p> : null}
             <label>
               Group
               <select value={groupId} onChange={(event) => setGroupId(event.target.value)}>

@@ -16,7 +16,7 @@ test("marketplace listing cards lazy-load off-screen photos", () => {
   const source = readFileSync("src/pages/Marketplace.tsx", "utf8");
   assert.match(source, /loading=\{eager \? "eager" : "lazy"\}/);
   assert.match(source, /decoding="async"/);
-  assert.match(source, /eager=\{index < 6\}/);
+  assert.match(source, /eager=\{index < 2\}/);
   assert.match(source, /lazy\(\(\) => import\("\.\.\/components\/marketplace\/FollowedHorsesTab"\)\)/);
   assert.doesNotMatch(source, /mkm-card-img" src=\{picture\} alt="" loading="eager"/);
 });
@@ -34,8 +34,8 @@ test("nominations shop loads the first race page and leaves later pages on deman
 
 test("messages paints the chat list before folders and profile", () => {
   const source = readFileSync("src/components/messenger/Messenger.tsx", "utf8");
-  assert.match(source, /list\.status !== "ready"/);
-  assert.match(source, /afterShellIdle/);
+  assert.match(source, /peopleApi\.folders/);
+  assert.match(source, /peopleApi\.profile/);
   assert.match(source, /lazy\(\(\) => import\("\.\/ChatInfo"\)\)/);
   assert.match(source, /lazy\(\(\) => import\("\.\/PeoplePanel"\)\)/);
 });

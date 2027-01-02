@@ -13,12 +13,14 @@ const tileCooldownUntil = new Map<string, number>();
 let chain: Promise<void> = Promise.resolve();
 const inflight = new Map<string, Promise<CameraToken>>();
 const fetchTimes: number[] = [];
+let gateGeneration = 0;
 
 function tileKey(barnId: string, cameraId: string): string {
   return `${barnId}:${cameraId}`;
 }
 
 export function resetTokenFetchGate(_now = 0): void {
+  gateGeneration += 1;
   tileCooldownUntil.clear();
   chain = Promise.resolve();
   inflight.clear();
@@ -86,39 +88,57 @@ export async function fetchCameraTokenGated(
   fetcher: TokenFetcher = requestCameraToken,
 ): Promise<CameraToken> {
   const key = `${barnId}:${cameraId}`;
-  const pending = inflight.get(key);
-  if (pending && !signal?.aborted) return pending;
-
-  const run = chain.then(async () => {
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    const wait = Math.max(tokenGateCooldownRemainingMs(Date.now(), barnId, cameraId), tokenFetchBudgetWaitMs());
-    if (wait > 0) await sleep(wait, signal);
-    const budgetWait = tokenFetchBudgetWaitMs();
-    if (budgetWait > 0) await sleep(budgetWait, signal);
-    fetchTimes.push(Date.now());
-    try {
-      return await fetcher(barnId, cameraId, signal);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 429) {
-        noteTokenRateLimit(error.retryAfterSeconds, Date.now(), barnId, cameraId);
+  let pending = inflight.get(key);
+  if (!pending) {
+    const started = gateGeneration;
+    const run = chain.then(async () => {
+      if (started !== gateGeneration) throw new DOMException("Aborted", "AbortError");
+      // First attach must not sit behind a reconnect cooldown from a previous visit's aborted mint.
+      const cooldown = tokenGateCooldownRemainingMs(Date.now(), barnId, cameraId);
+      const budget = tokenFetchBudgetWaitMs();
+      const wait = Math.max(cooldown, budget);
+      if (wait > 0) await sleep(wait);
+      const budgetWait = tokenFetchBudgetWaitMs();
+      if (budgetWait > 0) await sleep(budgetWait);
+      if (started !== gateGeneration) throw new DOMException("Aborted", "AbortError");
+      fetchTimes.push(Date.now());
+      try {
+        return await fetcher(barnId, cameraId);
+      } catch (error) {
+        if (started === gateGeneration && error instanceof ApiError && error.status === 429) {
+          noteTokenRateLimit(error.retryAfterSeconds, Date.now(), barnId, cameraId);
+        }
+        throw error;
       }
-      throw error;
-    }
-  });
-  chain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  inflight.set(key, run);
-  const clear = () => {
-    if (inflight.get(key) === run) inflight.delete(key);
-  };
-  signal?.addEventListener("abort", clear, { once: true });
-  try {
-    return await run;
-  } finally {
-    clear();
+    });
+    chain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    pending = run;
+    inflight.set(key, run);
+    void run.then(
+      () => undefined,
+      () => undefined,
+    ).finally(() => {
+      if (inflight.get(key) === run) inflight.delete(key);
+    });
   }
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  return await new Promise<CameraToken>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException("Aborted", "AbortError"));
+    signal?.addEventListener("abort", onAbort, { once: true });
+    pending!.then(
+      (value) => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal?.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
 }
 
 /** Count token POSTs if 16 tiles fail for a minute and reuse a still-valid token. */

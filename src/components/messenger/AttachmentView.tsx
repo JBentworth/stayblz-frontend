@@ -75,17 +75,19 @@ export default function AttachmentView(props: ViewProps) {
 function Photo({ a, fileKey, load, preview, onOpenImage }: ViewProps) {
   const { url, failed } = useFileUrl(fileKey, load, preview);
   const [shown, setShown] = useState(false);
+  const [broken, setBroken] = useState(false);
   const ratio = a.width && a.height ? `${a.width} / ${a.height}` : "4 / 3";
+  const missing = failed || broken;
   return (
     <button
       type="button"
-      className={`mx-photo${url && shown ? " is-ready" : " is-loading"}`}
+      className={`mx-photo${url && shown && !missing ? " is-ready" : " is-loading"}`}
       style={{ aspectRatio: ratio }}
       aria-label={`Photo: ${a.name}. Open larger`}
-      disabled={!url}
-      onClick={() => url && onOpenImage(url)}
+      disabled={!url || missing}
+      onClick={() => url && !missing && onOpenImage(url)}
     >
-      {url ? <img src={url} alt="" loading="lazy" onLoad={() => setShown(true)} /> : <span>{failed ? "Photo unavailable" : ""}</span>}
+      {url && !missing ? <img src={url} alt="" loading="lazy" onLoad={() => setShown(true)} onError={() => setBroken(true)} /> : <span>{missing ? "Photo unavailable" : ""}</span>}
     </button>
   );
 }

@@ -267,10 +267,14 @@ export default function StakeDream({
               {purse.amount}
             </p>
           ) : null}
+          {onHero ? (
+            <Title className="nom-sr">{race.name}</Title>
+          ) : (
           <div className="nom-stake-id">
             <Title className="nom-stake-name">{race.name}</Title>
             {race.year != null && !race.name.includes(String(race.year)) ? <span className="nom-year-pill">{race.year}</span> : null}
           </div>
+          )}
         </>
       )}
       {(place && !onHero) || race.grade ? (
