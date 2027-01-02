@@ -828,7 +828,11 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-member-id h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .cm-member-id p { font-size: 0.92rem; color: var(--gx-text-2); }
 .cm-member-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-.cm-member-actions { display: flex; gap: 8px; padding-bottom: 6px; }
+.cm-member-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 6px; }
+.bw-profile-invite { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 100%; }
+.bw-profile-invite .cm-btn { width: 100%; white-space: normal; min-height: 44px; height: auto; padding-block: 8px; }
+.bw-profile-barns { display: flex; flex-direction: column; gap: 8px; }
+.bw-profile-status { pointer-events: none; justify-content: center; flex: 1 1 100%; }
 .cm-member-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 20px 24px 22px; }
 .cm-member-stats > div { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--gx-border); background: var(--gx-field); min-width: 0; }
 .cm-member-stats > div.is-money { background: linear-gradient(120deg, var(--gx-accent-soft), transparent 70%), var(--gx-field); border-color: color-mix(in srgb, var(--gx-accent) 25%, transparent); }
@@ -1045,7 +1049,9 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
   .cm-member-head .cm-avatar { width: 80px !important; height: 80px !important; font-size: 1.7rem !important; }
   .cm-member-id { padding-top: 8px; }
   .cm-member-actions { width: 100%; }
-  .cm-member-actions > * { flex: 1; }
+  .cm-member-actions > * { flex: 1 1 calc(50% - 8px); }
+  .cm-member-actions > .bw-profile-invite,
+  .cm-member-actions > .bw-profile-status { flex: 1 1 100%; }
   .cm-member-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 8px; }
   .cm-member-stats > div.is-money { grid-column: 1 / -1; order: -1; }
   .cm-member-banner { height: 96px; }

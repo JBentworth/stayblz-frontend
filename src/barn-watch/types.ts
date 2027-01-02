@@ -30,6 +30,51 @@ export type WatchInvite = {
   status: string;
   link: string;
   acceptedUserId: string;
+  invitedUserId: string;
+};
+
+export type WatchPersonStatus = "none" | "invited" | "viewer" | "member";
+
+export type WatchSearchPerson = {
+  id: string;
+  displayName: string;
+  handle: string;
+  avatarUrl: string;
+  status: WatchPersonStatus;
+  canInvite: boolean;
+};
+
+export type WatchInviteTargetBarn = {
+  barnId: string;
+  barnName: string;
+  role: "owner" | "manager";
+  status: WatchPersonStatus;
+  canInvite: boolean;
+  inviteId: string;
+};
+
+export type WatchInviteTargets = {
+  user: { id: string; displayName: string; handle: string; avatarUrl: string } | null;
+  barns: WatchInviteTargetBarn[];
+};
+
+export type WatchMemberInviteCreated = {
+  id: string;
+  userId: string;
+  name: string;
+  status: string;
+  invitePath: string;
+  emailSent: boolean;
+  smsSent: boolean;
+  notified: boolean;
+};
+
+export type WatchMemberInvitePreview = {
+  id: string;
+  barnId: string;
+  barnName: string;
+  inviterName: string;
+  status: string;
 };
 
 export type WatchViewer = {
