@@ -44,9 +44,14 @@ export default function CameraGrid({
   paused?: boolean;
 }) {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
+  const [layoutBarnId, setLayoutBarnId] = useState(barnId);
   const [layout, setLayout] = useState<GridLayout>(() =>
     readStoredGridLayout(barnId, defaultGridLayout(typeof window === "undefined" ? 1280 : window.innerWidth)),
   );
+  if (barnId !== layoutBarnId) {
+    setLayoutBarnId(barnId);
+    setLayout(readStoredGridLayout(barnId, defaultGridLayout(typeof window === "undefined" ? 1280 : window.innerWidth)));
+  }
   const [page, setPage] = useState(0);
   const [thumbnails, setThumbnails] = useState(() => preferThumbnails());
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
@@ -82,8 +87,9 @@ export default function CameraGrid({
   }, [layout, cameras.length]);
 
   useEffect(() => {
+    if (!barnId || barnId !== layoutBarnId) return;
     writeStoredGridLayout(barnId, layout);
-  }, [barnId, layout]);
+  }, [barnId, layout, layoutBarnId]);
 
   useEffect(() => {
     const timers = heldTimers.current;
@@ -165,7 +171,10 @@ export default function CameraGrid({
               type="button"
               className={`bw-btn-quiet${layout === choice ? " is-on" : ""}`}
               aria-pressed={layout === choice}
-              onClick={() => setLayout(choice)}
+              onClick={() => {
+                setLayout(choice);
+                writeStoredGridLayout(barnId, choice);
+              }}
             >
               {choice}
             </button>

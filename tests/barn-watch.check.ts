@@ -39,7 +39,7 @@ import {
   tokenGateCooldownRemainingMs,
 } from "../src/barn-watch/tokenGate.ts";
 import { ApiError } from "../src/api.ts";
-import { camerasForGrid, defaultGridLayout, liveTileCap, parseGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
+import { camerasForGrid, defaultGridLayout, layoutStorageKey, liveTileCap, parseGridLayout, preferThumbnails, readStoredGridLayout, writeStoredGridLayout } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import {
   actionFeedback,
@@ -156,6 +156,33 @@ test("grid defaults and stall names sort in natural order", () => {
   assert.equal(liveTileCap(1, 1440), 16);
   assert.equal(parseGridLayout("1"), 1);
   assert.equal(parseGridLayout("3"), null);
+  const memory = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+  };
+  const previousStore = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage: store } });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
+  writeStoredGridLayout("barn-a", 4);
+  assert.equal(memory.get(layoutStorageKey("barn-a")), "4");
+  assert.equal(readStoredGridLayout("barn-a", 16), 4);
+  assert.equal(readStoredGridLayout("barn-b", 16), 16);
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    get() {
+      throw new Error("blocked");
+    },
+  });
+  assert.equal(readStoredGridLayout("barn-a", 16), 16);
+  writeStoredGridLayout("barn-a", 1);
+  if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+  else delete (globalThis as { window?: Window }).window;
+  if (previousStore) Object.defineProperty(globalThis, "localStorage", previousStore);
+  else delete (globalThis as { localStorage?: Storage }).localStorage;
   assert.equal(preferThumbnails({ type: "cellular" }), true);
   assert.equal(preferThumbnails({ saveData: true }), true);
   assert.equal(preferThumbnails({ type: "wifi" }), false);

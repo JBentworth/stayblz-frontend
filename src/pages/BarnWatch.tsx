@@ -267,6 +267,7 @@ export default function BarnWatch() {
       {!unavailable && !error && cameras && tab === "cameras" && cameras.length > 0 && (
         <div role="tabpanel" id="bw-panel-cameras" aria-labelledby="bw-tab-cameras">
           <CameraGrid
+            key={barnId}
             barnId={barnId}
             cameras={cameras}
             alarmIds={alarmIds}

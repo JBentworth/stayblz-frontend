@@ -18,19 +18,30 @@ export function parseGridLayout(value: string | null): GridLayout | null {
   return GRID_LAYOUTS.includes(layout as GridLayout) ? (layout as GridLayout) : null;
 }
 
-export function readStoredGridLayout(barnId: string, fallback: GridLayout): GridLayout {
-  if (!barnId || typeof localStorage === "undefined") return fallback;
+function layoutStore(): Storage | null {
   try {
-    return parseGridLayout(localStorage.getItem(layoutStorageKey(barnId))) ?? fallback;
+    if (typeof window === "undefined") return null;
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function readStoredGridLayout(barnId: string, fallback: GridLayout): GridLayout {
+  if (!barnId) return fallback;
+  try {
+    const store = layoutStore();
+    if (!store) return fallback;
+    return parseGridLayout(store.getItem(layoutStorageKey(barnId))) ?? fallback;
   } catch {
     return fallback;
   }
 }
 
 export function writeStoredGridLayout(barnId: string, layout: GridLayout): void {
-  if (!barnId || typeof localStorage === "undefined") return;
+  if (!barnId) return;
   try {
-    localStorage.setItem(layoutStorageKey(barnId), String(layout));
+    layoutStore()?.setItem(layoutStorageKey(barnId), String(layout));
   } catch {
     // Private mode can refuse storage. The in-memory choice still applies.
   }

@@ -1733,3 +1733,43 @@ test("reconnecting badges stay inside 4-up tiles at 390px", async ({ page }) => 
   await page.screenshot({ path: `${ART}/barn-watch-badges-4up-390.png` });
   await noHorizontalOverflow(page);
 });
+
+test("chosen grid layout survives reload and a new tab", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = manyCameras(6);
+  await mockBarnWatch(page, { camerasBody: rows });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "16");
+
+  await page.getByRole("button", { name: "4", exact: true }).click();
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "4");
+  await expect(page.getByRole("button", { name: "4", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate((barnId) => localStorage.getItem(`bw-layout:${barnId}`), stable)).toBe("4");
+  await page.reload();
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "4");
+  await expect(page.getByRole("button", { name: "4", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "16", exact: true })).toHaveAttribute("aria-pressed", "false");
+
+  const nextTab = await context.newPage();
+  await nextTab.setViewportSize({ width: 1440, height: 900 });
+  await mockBarnWatch(nextTab, { camerasBody: rows });
+  await nextTab.goto("/workspace/barn-watch");
+  await expect(nextTab.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(nextTab.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "4");
+  await nextTab.close();
+
+  await page.getByRole("button", { name: "1", exact: true }).click();
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await expect(page.locator(".bw-tile")).toHaveCount(6);
+  await expect(page.locator(".bw-pager")).toHaveCount(0);
+  expect(await page.evaluate((barnId) => localStorage.getItem(`bw-layout:${barnId}`), stable)).toBe("1");
+  await page.reload();
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await expect(page.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".bw-tile")).toHaveCount(6);
+  await expect(page.locator(".bw-pager")).toHaveCount(0);
+  await noHorizontalOverflow(page);
+});
