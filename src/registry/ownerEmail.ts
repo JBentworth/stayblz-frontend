@@ -4,8 +4,12 @@ export function ownerReplyEmail(input: {
   accountEmail?: string | null;
 }) {
   const answers = input.answers ?? {};
-  for (const [label, value] of Object.entries(answers)) {
-    if (!/email/i.test(label)) continue;
+  const ranked = Object.entries(answers).filter(([label, value]) => /email/i.test(label) && value.trim().includes("@"));
+  const owner = ranked.find(([label]) => /owner/i.test(label) && !/buyer|lessee/i.test(label));
+  if (owner) return owner[1].trim();
+  const generic = ranked.find(([label]) => !/buyer|lessee/i.test(label));
+  if (generic) return generic[1].trim();
+  for (const [, value] of ranked) {
     const clean = value.trim();
     if (clean.includes("@")) return clean;
   }

@@ -1,8 +1,8 @@
 # Claim Game Jan 1 QA (crash, cache-first paint, comps copy, sale dicts, picks URL)
 
-Before merge, main was `cbfe8211375e60951d933595959360cf005393c6` after #669 and #681. After a squash-merge, git revert restores the previous Claim Game first paint, **Comps pending** copy, raw catalog-sale dicts, unsynced Top Picks optional filter, blank My Targets wait, and the Entries meeting Back race. The push-prompt hook order from #680 stays. Claim Game stays free. No schema or production data change.
+Before merge, main was `5f718bfeafc0d097f0ddd5264b953f0dc13df9db` after #685. After a squash-merge, git revert restores the previous Claim Game first paint, **Comps pending** copy, raw catalog-sale dicts, unsynced Top Picks optional filter, blank My Targets wait, and the Entries meeting Back race. The push-prompt hook order from #680 stays. Claim Game stays free. No schema or production data change.
 
-Rollback SHA: `cbfe8211375e60951d933595959360cf005393c6`.
+Rollback SHA: `5f718bfeafc0d097f0ddd5264b953f0dc13df9db`.
 
 # Barn Office QA money, barn name, and stable load
 
