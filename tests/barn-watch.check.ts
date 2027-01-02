@@ -76,6 +76,7 @@ import {
   playbackBadge,
   playbackHasStalled,
   playerStatusChip,
+  resumeClockAfterHidden,
   shouldRestartAfterResume,
   showBufferingDot,
   stallDisplayHealth,
@@ -637,7 +638,9 @@ test("recovery waits, then soft-recovers, then rebuilds", () => {
   assert.equal(liveEdgeSeekTarget(12.5), 12.5);
   assert.equal(liveEdgeSeekTarget(null), null);
   assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 2_000, advancing: true }), false);
-  assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 7_000, advancing: false }), true);
+  assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 7_000, advancing: false }), false);
+  assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 10_000, advancing: false }), true);
+  assert.equal(resumeClockAfterHidden(12_000), 12_000);
 });
 
 test("status chip keeps the last frame and names buffering, reconnecting, and frozen stalls", () => {
