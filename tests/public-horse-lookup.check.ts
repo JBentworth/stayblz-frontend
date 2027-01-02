@@ -78,6 +78,23 @@ test("a rich lookup fills the public profile and keeps official links", () => {
   assert.ok(profile.sources.includes("Stud farm"));
 });
 
+test("a lookup registration number maps onto the public profile", () => {
+  const rooted = parsePublicProfile({
+    matched: true,
+    horseName: "Bundle Doe",
+    registrationNumber: 4847210,
+    profileFields: { breed: "Quarter Horse" },
+  });
+  assert.equal(rooted.matched, true);
+  assert.equal(rooted.fields.registrationNumber, "4847210");
+  const nested = parsePublicProfile({
+    matched: true,
+    horseName: "Bundle Doe",
+    profileFields: { registration_number: "4847210", breed: "Quarter Horse" },
+  });
+  assert.equal(nested.fields.registrationNumber, "4847210");
+});
+
 test("an empty or unmatched lookup does not invent a profile", () => {
   assert.equal(parsePublicProfile({}).matched, false);
   assert.equal(parsePublicProfile({ matched: false, suggestions: [], facts: [], sources: [] }).matched, false);

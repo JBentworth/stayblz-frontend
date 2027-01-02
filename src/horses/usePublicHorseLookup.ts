@@ -52,11 +52,14 @@ function normalize(name: string) {
  */
 export function usePublicHorseLookup({
   enabled,
+  auto = true,
   name,
   hints,
   slots,
 }: {
   enabled: boolean;
+  /** When false, typing or blurring the name does not start a lookup. */
+  auto?: boolean;
   name: string;
   hints: () => Omit<PublicLookupQuery, "name">;
   slots: LookupSlot[];
@@ -155,12 +158,13 @@ export function usePublicHorseLookup({
       setFound(null);
       return;
     }
+    if (!auto) return;
     const timer = window.setTimeout(() => void runRef.current(trimmed, false), 450);
     return () => {
       window.clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [enabled, name]);
+  }, [auto, enabled, name]);
 
   function undo() {
     const currentSlots = slotsRef.current;
@@ -182,7 +186,10 @@ export function usePublicHorseLookup({
     note: visible ? "" : visibleNote,
     found: visible,
     run: (force = false) => runRef.current(nameRef.current, force),
-    onBlur: () => void runRef.current(nameRef.current, false),
+    onBlur: () => {
+      if (!auto) return;
+      void runRef.current(nameRef.current, false);
+    },
     undo,
     dismissQuietNote: () => {
       quietDismissed.current = normalize(nameRef.current);

@@ -145,6 +145,9 @@ export function PushOptInPrompt() {
     return () => observer.disconnect();
   }, []);
 
+  // Keep this effect above the early return. When the prompt opens, `request` flips
+  // from null to a value; a hook after `return null` changes the hook count and
+  // throws React #310, which blanks Claim Game and other signed-in pages.
   useEffect(() => {
     if (!request) {
       delete document.body.dataset.pushPrompt;

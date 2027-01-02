@@ -51,6 +51,13 @@ export type HorseAiFillProfile = {
   registrationNumber: string | null;
 };
 
+export type LiveLookupSource = "stayblz_records" | "public_records" | "none";
+
+export const LIVE_LOOKUP_STAYBLZ_NOTICE = "Live lookup unavailable — filled from Stayblz records";
+export const LIVE_LOOKUP_PUBLIC_NOTICE = "Live lookup unavailable — filled from public records";
+export const LIVE_LOOKUP_UNAVAILABLE_NOTE =
+  "Live lookup is temporarily unavailable. Enter details manually or try again later.";
+
 export type HorseAiFillAnswer = {
   matched: boolean;
   partial: boolean;
@@ -60,6 +67,9 @@ export type HorseAiFillAnswer = {
   missingFields: string[];
   sources: string[];
   note: string | null;
+  liveLookupUnavailable: boolean;
+  source: LiveLookupSource | null;
+  code: string | null;
 };
 
 export type HorseAiFillLocks = {
@@ -177,7 +187,10 @@ function readProfile(body: Record<string, unknown> | null): HorseAiFillProfile {
     inFoalTo: text(body.inFoalTo ?? body.in_foal_to, 80),
     coverDate: text(body.coverDate ?? body.cover_date, 10),
     description: bioText(body.description ?? body.about ?? body.bio, 4000),
-    registrationNumber: text(body.registrationNumber ?? body.registration_number ?? body.registration, 40),
+    registrationNumber: text(
+      body.registrationNumber ?? body.registration_number ?? body.registration ?? body.aqhaNumber ?? body.aqha_number,
+      40,
+    ),
   };
 }
 
@@ -210,25 +223,71 @@ function transientFlag(root: Record<string, unknown>, note: string | null): bool
   return Boolean(note && /could not finish/i.test(note));
 }
 
+function liveLookupSource(value: unknown): LiveLookupSource | null {
+  const raw = (text(value, 40) || "").toLowerCase();
+  if (raw === "stayblz_records" || raw === "public_records" || raw === "none") return raw;
+  return null;
+}
+
+/** Notice after a match that used stored or public records because live lookup was down. */
+export function liveLookupFallbackNotice(answer: Pick<HorseAiFillAnswer, "matched" | "liveLookupUnavailable" | "source">): string | null {
+  if (!answer.matched || !answer.liveLookupUnavailable || answer.source === "none") return null;
+  if (answer.source === "public_records") return LIVE_LOOKUP_PUBLIC_NOTICE;
+  return LIVE_LOOKUP_STAYBLZ_NOTICE;
+}
+
+/** True when live lookup failed and nothing was filled. Old backends omit these fields. */
+export function liveLookupUnavailableEmpty(
+  answer: Pick<HorseAiFillAnswer, "matched" | "code" | "source" | "liveLookupUnavailable">,
+): boolean {
+  if (answer.matched) return false;
+  if (answer.code === "live_lookup_unavailable" && (answer.source === "none" || answer.source == null)) return true;
+  return answer.liveLookupUnavailable && answer.source === "none";
+}
+
 /** Read a POST /api/horses/ai-fill payload. An explicit unmatched answer stays unmatched. */
 export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   const root = record(body) ?? {};
   const nested = profileSource(root);
   const profile = readProfile(nested ?? (root.matched === false ? null : root));
   if (!profile.registrationNumber) {
-    profile.registrationNumber = text(root.registrationNumber ?? root.registration_number ?? root.registration, 40);
+    const fields = record(root.profileFields) ?? record(root.profile_fields) ?? record(root.identity);
+    profile.registrationNumber = text(
+      root.registrationNumber ??
+        root.registration_number ??
+        root.registration ??
+        fields?.registrationNumber ??
+        fields?.registration_number ??
+        fields?.registration,
+      40,
+    );
+  }
+  if (!profile.registrationNumber) {
+    for (const item of Array.isArray(root.facts) ? root.facts : []) {
+      const row = record(item);
+      const label = text(row?.label ?? row?.field ?? row?.key, 80)?.toLowerCase() ?? "";
+      if (!/registration/.test(label)) continue;
+      profile.registrationNumber = text(row?.value ?? row?.suggested ?? row?.text, 40);
+      if (profile.registrationNumber) break;
+    }
   }
   const matched = root.matched === false ? false : root.matched === true || profileHasFacts(profile);
   const note = text(root.note, 400);
+  const code = text(root.code, 80);
+  const source = liveLookupSource(root.source);
+  const liveLookupUnavailable = root.liveLookupUnavailable === true;
   return {
     matched,
     partial: root.partial === true,
-    transient: !matched && transientFlag(root, note),
+    transient: !matched && (transientFlag(root, note) || code === "live_lookup_unavailable" || liveLookupUnavailable),
     profile,
     filledFields: list(root.filledFields),
     missingFields: list(root.missingFields),
     sources: list(root.sources),
     note,
+    liveLookupUnavailable,
+    source,
+    code,
   };
 }
 
@@ -236,19 +295,19 @@ export function aiFillMissingLabels(form: Pick<HorseInput, "name" | "sire" | "da
   if (unregistered) {
     return [!form.sire.trim() ? "Sire" : "", !form.dam.trim() ? "Dam" : ""].filter(Boolean);
   }
-  return [!form.name.trim() ? "Horse name" : "", !form.sire.trim() ? "Sire" : ""].filter(Boolean);
+  return !form.name.trim() ? ["Horse name"] : [];
 }
 
 export function aiFillReady(form: Pick<HorseInput, "name" | "sire" | "dam">, unregistered: boolean): boolean {
   if (unregistered) return Boolean(form.sire.trim() && form.dam.trim());
-  return Boolean(form.name.trim() && form.sire.trim());
+  return Boolean(form.name.trim());
 }
 
 export function aiFillHint(unregistered: boolean): string {
   if (unregistered) {
     return "Enter sire + dam to AI Fill. For unregistered horses, AI Fill pulls verified pedigree and parent details, such as breed and the dam's sire, and leaves unknown fields blank.";
   }
-  return "Enter horse name + sire to AI Fill.";
+  return "Enter the registered name to AI Fill. Sire and dam are optional.";
 }
 
 function currentValue(form: HorseInput, field: keyof HorseInput): string {
@@ -399,6 +458,8 @@ export function remainingBlankLabels(form: HorseInput, missingFields: string[]):
   const labels: string[] = [];
   const seen = new Set<string>();
   for (const key of missingFields) {
+    const field = key as keyof HorseInput;
+    if (field in AI_FILL_FIELD_LABEL && !blank(form, field, form.status)) continue;
     const label = AI_FILL_FIELD_LABEL[key] || key;
     if (!seen.has(label)) {
       seen.add(label);

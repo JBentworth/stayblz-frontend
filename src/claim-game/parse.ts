@@ -15,6 +15,7 @@ import type { ClaimPickPhoto } from "./types";
 import { formatHorsePedigree } from "../horses/horsePedigree";
 import {
   collectSaleComps,
+  formatSaleHistoryText,
   maxSaleUsd,
   parseSaleUsd,
   type SaleComp,
@@ -307,6 +308,8 @@ export type ClaimEntry = {
   commercialValueEstimate: CommercialValueEstimate | null;
   /** True when the payload included `commercialValueEstimate`, even if the value was null. */
   commercialValuePresent: boolean;
+  /** Backend comps/valuation status when sent, such as `pending` or `ready`. */
+  commercialValueStatus: string;
   valueFactors: ValueFactor[];
   whatsGood: string[];
   whatsNotGood: string[];
@@ -1465,6 +1468,10 @@ function pickCardExtras(
           }
         : null),
     commercialValuePresent: commercialRaw !== undefined || compsRaw !== undefined || saleComps.length > 0 || salePriceFromComps != null,
+    commercialValueStatus: pick(flat, ["commercialValueStatus", "commercial_value_status", "compsStatus", "comps_status", "valuationStatus", "valuation_status"])
+      || pick(obj, ["commercialValueStatus", "commercial_value_status", "compsStatus", "comps_status", "valuationStatus", "valuation_status"])
+      || (nested ? pick(nested, ["commercialValueStatus", "commercial_value_status", "compsStatus", "comps_status", "valuationStatus", "valuation_status"]) : "")
+      || (record(commercialRaw) ? pick(record(commercialRaw)!, ["status", "state"]) : ""),
     valueFactors: parseValueFactors(flat, obj, nested),
     whatsGood: stringList(firstPresent(sources, ["whatsGood", "whats_good", "pros", "strengths"])),
     whatsNotGood: stringList(firstPresent(sources, ["whatsNotGood", "whats_not_good", "whatsBad", "whats_bad", "cons"])),
@@ -1591,8 +1598,10 @@ function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown
     whyPills: pills,
     whySummary: pick(flat, ["whySummary", "why_summary"]) || (value ? pick(value, ["whySummary", "why_summary"]) : ""),
     firstDamText: pick(flat, ["firstDamText", "first_dam_text"]) || (value ? pick(value, ["firstDamText", "first_dam_text"]) : ""),
-    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"])
-      || (sales ? pick(sales, ["text", "summary", "line", "salesPq", "sales_pq", "catalogSales", "catalog_sales"]) : ""),
+    salesHistoryText: formatSaleHistoryText(
+      pick(flat, ["salesHistoryText", "sales_history_text"])
+      || (sales ? (sales.catalogSales ?? sales.catalog_sales ?? sales.text ?? sales.summary ?? sales.line ?? sales.salesPq ?? sales.sales_pq) : ""),
+    ),
     saleComps: collectSaleComps(flat),
     compCount: num(flat.compCount ?? flat.comp_count),
   };
@@ -1646,6 +1655,7 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         stakesPlaced: pick.stakesPlaced ?? item.entry.stakesPlaced,
         commercialValueEstimate: pick.commercialValueEstimate ?? item.entry.commercialValueEstimate,
         commercialValuePresent: pick.commercialValuePresent || item.entry.commercialValuePresent,
+        commercialValueStatus: pick.commercialValueStatus || item.entry.commercialValueStatus,
         salePriceUsd: pick.salePriceUsd ?? item.entry.salePriceUsd,
         saleComps: pick.saleComps.length ? pick.saleComps : item.entry.saleComps,
         compCount: pick.compCount ?? item.entry.compCount,
@@ -2743,6 +2753,7 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     scoreMode: "legacy",
     commercialValueEstimate: null,
     commercialValuePresent: false,
+    commercialValueStatus: "",
     valueFactors: [],
     whatsGood: [],
     whatsNotGood: [],

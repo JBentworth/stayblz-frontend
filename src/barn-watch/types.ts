@@ -76,6 +76,8 @@ export type FalseAlarmReason =
 export type WatchAlertAction = "" | "cleaning" | "normal" | "real" | "false_alarm" | "clear_all";
 export type WatchSuppressedReason = "" | "paused" | "quieted" | "rolled_up" | "watch_mode";
 export type PauseMinutes = 15 | 30 | 60;
+/** Empty when the backend has not sent snapshotStatus yet. */
+export type WatchSnapshotStatus = "" | "available" | "offline" | "none";
 
 export type WatchEvent = {
   id: string;
@@ -94,6 +96,7 @@ export type WatchEvent = {
   snapshotUrl: string;
   snapshotPath: string;
   hasSnapshot: boolean;
+  snapshotStatus: WatchSnapshotStatus;
   feedback: WatchFeedback;
   feedbackReason: FalseAlarmReason;
   feedbackNote: string;

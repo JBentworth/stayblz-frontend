@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { API_BASE, ApiError } from "../api";
+import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import AlertActionButtons from "./AlertActionButtons";
+import AlertSnapshot from "./AlertSnapshot";
 import FeedbackNoteSheet from "./FeedbackNoteSheet";
 import { ackWatchEvent, clearWatchAlerts, listWatchEvents, sendAlertAction } from "./api";
 import {
@@ -209,7 +210,7 @@ export default function ActiveAlertBanner({
               aria-label="Clear all non-serious alerts"
               onClick={() => void clearAll()}
             >
-              {busy === "clear-all" ? "Clearing…" : "Clear all"}
+              {busy === "clear-all" ? "Clearing…" : "Clear"}
             </button>
           ) : null}
         </div>
@@ -236,11 +237,9 @@ export default function ActiveAlertBanner({
           {error ? <p className="bw-error-text">{error}</p> : null}
           {grouped.critical.map((event) => (
             <section key={event.id} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${event.id}`}>
-              {event.snapshotPath || event.snapshotUrl ? (
-                <img className="bw-alarm-shot" alt="" src={`${API_BASE}${event.snapshotPath || event.snapshotUrl}`} />
-              ) : null}
               <p className="bw-alarm-kicker">{eventTypeLabel(event.type)}</p>
               <h2 id={`bw-alarm-${event.id}`}>{eventHeading(event)}</h2>
+              <AlertSnapshot barnId={barnId} event={event} stallName={event.cameraName} compact />
               {alertControls ? (
                 <AlertActionButtons
                   event={event}
@@ -259,11 +258,9 @@ export default function ActiveAlertBanner({
             const label = alertGroupLabel(group);
             return (
               <section key={group.key} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${group.key}`}>
-                {lead.snapshotPath || lead.snapshotUrl ? (
-                  <img className="bw-alarm-shot" alt="" src={`${API_BASE}${lead.snapshotPath || lead.snapshotUrl}`} />
-                ) : null}
                 <p className="bw-alarm-kicker">{eventTypeLabel(group.type)}</p>
                 <h2 id={`bw-alarm-${group.key}`}>{duringCleaningPause(lead) ? `${label} · during cleaning pause` : label}</h2>
+                <AlertSnapshot barnId={barnId} event={lead} stallName={lead.cameraName} compact />
                 {rollupCopy(lead) ? <p className="bw-alarm-rollup">{rollupCopy(lead)}</p> : null}
                 {alertControls ? (
                   <AlertActionButtons

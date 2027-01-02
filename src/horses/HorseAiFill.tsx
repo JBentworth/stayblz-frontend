@@ -10,10 +10,13 @@ import StayblzAiIcon from "../ai/StayblzAiIcon";
 import "../ai/ai.css";
 import {
   AI_FILL_BUTTON,
+  LIVE_LOOKUP_UNAVAILABLE_NOTE,
   aiFillHint,
   aiFillMissingLabels,
   aiFillReady,
   applyHorseAiFillWrites,
+  liveLookupFallbackNotice,
+  liveLookupUnavailableEmpty,
   parseHorseAiFill,
   planHorseAiFillWrites,
   remainingBlankLabels,
@@ -55,6 +58,7 @@ export default function HorseAiFill({
   onForm,
   onMatched,
   onTransient,
+  onStart,
 }: {
   form: HorseInput;
   locks: HorseAiFillLocks;
@@ -62,6 +66,7 @@ export default function HorseAiFill({
   onForm: (next: HorseInput) => void;
   onMatched?: () => void;
   onTransient?: () => void;
+  onStart?: () => void;
 }) {
   const flags = useFeatures();
   const location = useLocation();
@@ -71,6 +76,7 @@ export default function HorseAiFill({
   const [busy, setBusy] = useState(false);
   const [awaitingConsent, setAwaitingConsent] = useState(false);
   const [error, setError] = useState("");
+  const [retryable, setRetryable] = useState(false);
   const [notice, setNotice] = useState("");
   const [sireNote, setSireNote] = useState("");
   const [compact, setCompact] = useState(false);
@@ -83,6 +89,8 @@ export default function HorseAiFill({
   const nameRef = useRef<HTMLInputElement>(null);
   const sireRef = useRef<HTMLInputElement>(null);
   const damRef = useRef<HTMLInputElement>(null);
+  const compactRef = useRef<HTMLDivElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const focusedSheet = useRef(false);
   formRef.current = form;
   const ready = aiFillReady(form, unregistered);
@@ -143,12 +151,23 @@ export default function HorseAiFill({
     first?.focus();
   }, [open, busy, awaitingConsent, unregistered]);
 
+  useEffect(() => {
+    if (!compact || !notice.startsWith("Live lookup unavailable")) return;
+    compactRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [compact, notice]);
+
+  useEffect(() => {
+    if (!error || !retryable || busy) return;
+    retryRef.current?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [busy, error, retryable]);
+
   if (!flags.horseAiFill) return null;
 
   function patch(next: Partial<HorseInput>) {
     onForm({ ...formRef.current, ...next });
     setNotice("");
     setError("");
+    setRetryable(false);
   }
 
   async function runFill() {
@@ -157,7 +176,7 @@ export default function HorseAiFill({
     if (!aiFillReady(current, unregistered)) {
       setOpen(true);
       setError("");
-      setNotice(unregistered ? "Add sire and dam to enable AI Fill." : "Add horse name and sire to enable AI Fill.");
+      setNotice(unregistered ? "Add sire and dam to enable AI Fill." : "Add the registered name to enable AI Fill.");
       return;
     }
     const id = ++runId.current;
@@ -168,18 +187,20 @@ export default function HorseAiFill({
     setBusy(true);
     setAwaitingConsent(false);
     setError("");
+    setRetryable(false);
     setNotice("");
     setSireNote("");
     setCompact(false);
-    const payload = {
+    onStart?.();
+    const payload: Record<string, unknown> = {
       name: current.name.trim(),
-      sire: current.sire.trim(),
-      dam: current.dam.trim(),
       unregistered,
       breed: current.breed.trim(),
       foaledYear: current.foaledYear,
       returnTo,
     };
+    if (current.sire.trim()) payload.sire = current.sire.trim();
+    if (current.dam.trim()) payload.dam = current.dam.trim();
     const postFill = () => api.post<unknown>("/api/horses/ai-fill", payload, { timeoutMs: 90_000, signal: controller.signal });
     try {
       let body: unknown;
@@ -222,6 +243,7 @@ export default function HorseAiFill({
       setFilled([]);
       setSources([]);
       onTransient?.();
+      setRetryable(true);
       setError(fillError(reason));
     } finally {
       if (id === runId.current) {
@@ -238,12 +260,21 @@ export default function HorseAiFill({
       setFilled([]);
       setCompact(false);
       setSireNote("");
+      if (liveLookupUnavailableEmpty(answer)) {
+        onTransient?.();
+        setRetryable(true);
+        setError(LIVE_LOOKUP_UNAVAILABLE_NOTE);
+        setNotice("");
+        return;
+      }
       if (answer.transient) {
         onTransient?.();
+        setRetryable(true);
         setError(answer.note || "AI Fill could not finish. Try again.");
         setNotice("");
         return;
       }
+      setRetryable(false);
       setNotice(
         answer.note ||
           "Stayblz could not verify this horse from public records. You can fill in the details yourself.",
@@ -251,6 +282,7 @@ export default function HorseAiFill({
       return;
     }
     onMatched?.();
+    setRetryable(false);
     const current = formRef.current;
     const writes = planHorseAiFillWrites(current, answer.profile, locks, initialStatus);
     if (writes.length) onForm(applyHorseAiFillWrites(current, writes));
@@ -259,8 +291,16 @@ export default function HorseAiFill({
     setSireNote(sireWrite ? sireSpellingNote(sireWrite.previous, sireWrite.value) : "");
     const nextForm = writes.length ? applyHorseAiFillWrites(current, writes) : current;
     const remaining = remainingBlankLabels(nextForm, answer.missingFields);
+    if (!answer.profile.registrationNumber && !(nextForm.registrationNumber ?? "").trim() && !remaining.includes("Registration Number")) {
+      remaining.push("Registration Number");
+    }
+    const fallbackNotice = liveLookupFallbackNotice(answer);
     setOpen(false);
     setCompact(true);
+    if (fallbackNotice) {
+      setNotice(fallbackNotice);
+      return;
+    }
     if (!writes.length) {
       setNotice(
         answer.note ||
@@ -286,6 +326,7 @@ export default function HorseAiFill({
     setSireNote("");
     setCompact(false);
     setError("");
+    setRetryable(false);
   }
 
   function onHeaderClick() {
@@ -344,6 +385,7 @@ export default function HorseAiFill({
               setUnregistered((on) => !on);
               setNotice("");
               setError("");
+              setRetryable(false);
             }}
           >
             <span className="haf-switch-track" aria-hidden="true" />
@@ -356,10 +398,12 @@ export default function HorseAiFill({
             {ready
               ? unregistered
                 ? `Ready to look up sire ${form.sire.trim()} and dam ${form.dam.trim()}.`
-                : `Ready to look up ${form.name.trim()} by ${form.sire.trim()}.`
+                : form.sire.trim()
+                  ? `Ready to look up ${form.name.trim()} by ${form.sire.trim()}.`
+                  : `Ready to look up ${form.name.trim()}.`
               : unregistered
                 ? `Add ${missing.join(" and ") || "sire and dam"} to run AI Fill. You can also type them in the form.`
-                : `Add ${missing.join(" and ") || "horse name and sire"} to run AI Fill. You can also type them in the form.`}
+                : `Add ${missing.join(" and ") || "the registered name"} to run AI Fill. You can also type it in the form.`}
           </p>
           {!unregistered ? (
             <label className="haf-field">
@@ -416,6 +460,11 @@ export default function HorseAiFill({
         {awaitingConsent ? <p className="haf-note" role="status">{CONSENT_WAIT}</p> : null}
         {busy && !awaitingConsent ? <p className="haf-note" role="status">{LOADING}</p> : null}
         {error ? <p className="haf-error" role="alert">{error}</p> : null}
+        {error && retryable && !busy && !awaitingConsent ? (
+          <button ref={retryRef} type="button" className="haf-btn" onClick={() => void runFill()}>
+            Try again
+          </button>
+        ) : null}
         {sireNote && !busy && !awaitingConsent ? <p className="haf-note" role="status">{sireNote}</p> : null}
         {notice && !busy && !awaitingConsent ? <p className="haf-note" role="status">{notice}</p> : null}
         {filled.length ? (
@@ -440,7 +489,7 @@ export default function HorseAiFill({
   ) : null;
 
   const compactBar = compact && !open ? (
-    <div className="haf-compact" role="status">
+    <div ref={compactRef} className="haf-compact" role="status">
       <div className="haf-compact-copy">
         {sireNote ? <p className="haf-note">{sireNote}</p> : null}
         {notice ? <p className="haf-note">{notice}</p> : <p className="haf-note">AI Fill matched this horse.</p>}

@@ -209,6 +209,10 @@ export function actionFeedback(
   return `${camera}: you're on it`;
 }
 
+export function seriousAlertCopy(count: number): string {
+  return count === 1 ? "1 serious alert" : `${count} serious alerts`;
+}
+
 export function clearAllCopy(cleared: number, skipped: number): string {
-  return `${cleared} cleared, ${skipped} serious alerts still need you`;
+  return `${cleared} cleared, ${seriousAlertCopy(skipped)} still ${skipped === 1 ? "needs" : "need"} you`;
 }

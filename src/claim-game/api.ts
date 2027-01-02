@@ -1,4 +1,5 @@
 import { ApiError, api, apiRaw } from "../api";
+import { peekApiGet } from "../apiGetCache";
 import { onAccountChange } from "../accountMemory";
 import { claimAccessBlocked, consentRequired, paymentRequired } from "./access";
 import {
@@ -71,10 +72,35 @@ async function existingVirtualId(entry: ClaimEntry): Promise<string> {
 const picksCache = new Map<string, { at: number; value: WeeklyPicks }>();
 onAccountChange(() => picksCache.clear());
 
+function picksPath(limit: number, rules: ScoutRules, window?: PickWindow): string {
+  const query = rulesQuery(rules, limit);
+  const withWindow = window ? `${query}&window=${encodeURIComponent(window)}` : query;
+  return `/api/claim-game/picks?${withWindow}`;
+}
+
+/** Last stored weekly picks for this window, including a hard-reload session copy. */
+export function peekClaimPicks(rules: ScoutRules = DEFAULT_SCOUT_RULES, window?: PickWindow, limit = 20): WeeklyPicks | null {
+  const path = picksPath(limit, rules, window);
+  const memory = picksCache.get(path.replace("/api/claim-game/picks?", ""));
+  if (memory && Date.now() - memory.at < 10 * 60_000) return memory.value;
+  const raw = peekApiGet<unknown>(path);
+  if (raw === undefined) return null;
+  const parsed = parseWeeklyPicks(raw, parseEntry);
+  if (parsed && parsed.picks.length > 0) picksCache.set(path.replace("/api/claim-game/picks?", ""), { at: Date.now(), value: parsed });
+  return parsed;
+}
+
+/** Last stored watchlist, including a hard-reload session copy. */
+export function peekClaimWatchlist(): WatchItem[] | null {
+  const raw = peekApiGet<unknown>("/api/claim-game/watchlist");
+  if (raw === undefined) return null;
+  return parseWatchlist(raw);
+}
+
 export const claimApi = {
-  status: async (signal?: AbortSignal): Promise<ClaimStatus | null> => {
+  status: async (signal?: AbortSignal, options?: { background?: boolean }): Promise<ClaimStatus | null> => {
     try {
-      return parseStatus(await api.get<unknown>("/api/claim-game/status", { signal, priority: "high" }));
+      return parseStatus(await api.get<unknown>("/api/claim-game/status", { signal, priority: "high", background: options?.background === true }));
     } catch (error) {
       if (signal?.aborted) throw error;
       if (CLAIM_GAME_FREE && error instanceof ApiError && error.status === 402) {
@@ -112,8 +138,8 @@ export const claimApi = {
     return parseBoard(await api.get<unknown>(query ? `/api/claim-game/board?${query}` : "/api/claim-game/board"));
   },
   /** One page of the 14-day race window. Never walks days=60 across a page loop. */
-  raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
-    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal, priority: "high" })),
+  raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal, options?: { refresh?: boolean; background?: boolean }): Promise<ClaimBoard | null> =>
+    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal, priority: "high", background: options?.background === true, cache: options?.refresh ? "reload" : undefined })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
 
   picks: async (
@@ -130,7 +156,7 @@ export const claimApi = {
     if (cached && Date.now() - cached.at < 10 * 60_000) return cached.value;
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background, priority: "high", timeoutMs: 20_000 }), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background, priority: "high", timeoutMs: 20_000, cache: options?.refresh ? "reload" : undefined }), parseEntry);
       if (parsed && parsed.picks.length > 0) picksCache.set(withWindow, { at: Date.now(), value: parsed });
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -224,8 +250,8 @@ export const claimApi = {
   },
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),
   saveProfile: async (filters: Filters): Promise<ScoutingProfile | null> => parseProfile(await api.put<unknown>("/api/claim-game/profile", profileBody(filters))),
-  watchlist: async (options?: { background?: boolean }): Promise<WatchItem[] | null> =>
-    parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist", { background: options?.background === true })),
+  watchlist: async (options?: { background?: boolean; refresh?: boolean }): Promise<WatchItem[] | null> =>
+    parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist", { background: options?.background === true, cache: options?.refresh ? "reload" : undefined })),
   addWatch: async (body: Record<string, unknown>): Promise<WatchItem | null> => parseWatchItem(await api.post<unknown>("/api/claim-game/watchlist", body)),
   patchWatch: async (id: string, body: Record<string, unknown>): Promise<WatchItem | null> =>
     parseWatchItem(await api.patch<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, body)),

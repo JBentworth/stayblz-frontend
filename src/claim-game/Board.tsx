@@ -8,12 +8,12 @@ import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
 import { compareBoardRank } from "./rankDisplay";
 import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { markRouteReady } from "../routeReady";
-import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
+import { claimApi, consentRequired, isMissingRoute, paymentRequired, peekClaimPicks, peekClaimWatchlist } from "./api";
 import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
 import PickCard from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import { OptionalClaimToggle } from "./EntryFilters";
-import type { OptionalClaimFilter } from "./raceEntryRules";
+import { readOptionalClaim } from "./raceEntryRules";
 import ScoutRulesBar from "./ScoutRulesBar";
 // My Targets cards (TargetCard) render the shared HorsePedigreeLine under each horse name.
 import TargetCard from "./TargetCard";
@@ -110,15 +110,18 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
   const [dayWindow, setDayWindow] = useState<PickWindow>(() => readPickWindow(params.get("window")) || "week");
   const [pickSort, setPickSort] = useState<"rank" | "date" | "name">("rank");
-  const [picks, setPicks] = useState<WeeklyPicks | null>(null);
-  const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
-  const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
-  const [draft, setDraft] = useState<ScoutRules>(() => readStoredScoutRules());
+  const storedRules = readStoredScoutRules();
+  const storedWindow = readPickWindow(params.get("window")) || "week";
+  const storedPicks = peekClaimPicks(storedRules, storedWindow);
+  const [picks, setPicks] = useState<WeeklyPicks | null>(storedPicks);
+  const [board, setBoard] = useState<ScoutBoard>(() => (storedPicks ? boardFromWeekly(storedPicks, storedRules) : blankBoard([])));
+  const [rules, setRules] = useState<ScoutRules>(() => storedRules);
+  const [draft, setDraft] = useState<ScoutRules>(() => storedRules);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [watch, setWatch] = useState<WatchItem[] | null>(null);
+  const [watch, setWatch] = useState<WatchItem[] | null>(() => peekClaimWatchlist());
   const [watchMissing, setWatchMissing] = useState(false);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!storedPicks);
   const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState("");
   const [rulesBusy, setRulesBusy] = useState(false);
@@ -129,9 +132,9 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const [nearDismissedOnEmpty, setNearDismissedOnEmpty] = useState(false);
   const [weekFallback, setWeekFallback] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
-  const [paintedWindow, setPaintedWindow] = useState<PickWindow | "">("");
+  const [paintedWindow, setPaintedWindow] = useState<PickWindow | "">(storedPicks ? storedWindow : "");
   const [weekPool, setWeekPool] = useState<ClaimEntry[]>([]);
-  const [optionalClaim, setOptionalClaim] = useState<OptionalClaimFilter>("all");
+  const optionalClaim = readOptionalClaim(params);
   const picksAbort = useRef<AbortController | null>(null);
   const dayWindowRef = useRef<PickWindow>(dayWindow);
   const userChoseWindow = useRef(false);
@@ -150,7 +153,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
 
   async function reloadWatch() {
     try {
-      const list = await claimApi.watchlist();
+      const held = peekClaimWatchlist();
+      const list = await claimApi.watchlist({ background: Boolean(held), refresh: Boolean(held) });
       if (list) {
         setWatch(withPicks(list));
         setWatchMissing(false);
@@ -168,7 +172,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     picksAbort.current?.abort();
     const controller = new AbortController();
     picksAbort.current = controller;
-    setLoading(true);
+    const keepShowing = Boolean(picks) || Boolean(peekClaimPicks(nextRules, nextWindow));
+    if (!keepShowing) setLoading(true);
     setError("");
     setSlow(false);
     const slowTimer = window.setTimeout(() => {
@@ -183,7 +188,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     }, 20_000);
     try {
       // Keep waiting past the old 8s cutoff so a slow but successful picks read can still open the board.
-      let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow, { refresh: options.refresh === true });
+      let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow, { refresh: options.refresh === true, background: keepShowing });
       if (controller.signal.aborted) return;
       let resolvedWindow: PickWindow = nextWindow;
       let fellBack = false;
@@ -259,7 +264,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     let gone = false;
     const boot = new AbortController();
     const local = readStoredScoutRules();
-    const firstPicks = loadPicks(local, dayWindowRef.current, { autoFallback: !userChoseWindow.current });
+    const firstPicks = loadPicks(local, dayWindowRef.current, { autoFallback: !userChoseWindow.current, refresh: Boolean(storedPicks) });
     void firstPicks.finally(() => {
       if (!gone) markRouteReady();
     });
@@ -331,6 +336,14 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     if (next === "picks") copy.delete("tab");
     else copy.set("tab", next);
     setParams(copy, { replace: true });
+  }
+
+  function chooseOptionalClaim(next: "all" | "straight" | "optional") {
+    const copy = new URLSearchParams(params);
+    if (next === "all") copy.delete("optionalClaim");
+    else copy.set("optionalClaim", next);
+    setParams(copy, { replace: true });
+    setNearDismissedOnEmpty(false);
   }
 
   function chooseWindow(next: PickWindow) {
@@ -567,7 +580,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       ) : null}
 
       {tab === "picks" ? (
-        <OptionalClaimToggle value={optionalClaim} onChange={(next) => { setOptionalClaim(next); setNearDismissedOnEmpty(false); }} />
+        <OptionalClaimToggle value={optionalClaim} onChange={chooseOptionalClaim} />
       ) : null}
       {tab === "picks" ? (
         <div className="cg-entries-bar cg-pick-sort">
@@ -610,7 +623,9 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
           <h3 id="cg-targets-title">My Targets</h3>
           {watchMissing ? (
             <p className="cg-copy">Your targets aren't on this server yet. Nothing is added for you.</p>
-          ) : watch && watch.length === 0 ? (
+          ) : watch == null ? (
+            <StayblzLoading label="Loading your targets…" />
+          ) : watch.length === 0 ? (
             <p className="cg-copy">No targets yet. Watch &amp; Alert on a pick saves that horse here.</p>
           ) : (
             <>
@@ -730,7 +745,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
               )}
               <div className="cg-empty-jumps">
                 {optionalFilteredAll ? (
-                  <button type="button" className="cg-go" onClick={() => setOptionalClaim("all")}>
+                  <button type="button" className="cg-go" onClick={() => chooseOptionalClaim("all")}>
                     Show All claiming ({board.picks.length})
                   </button>
                 ) : null}
