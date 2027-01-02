@@ -1,4 +1,4 @@
-- 2027-01-02: Barn Watch #671 rebased onto frontend `main` `cbfe8211` after #669 and #681. Phone polish, layout memory, and the 1-up stack are still only on this branch. #674 badge fit and tab-return stay. Do not merge until asked.
+- 2027-01-02: Barn Watch #671 rebased onto frontend `main` `5f718bfe` after #685. Phone polish, layout memory, and the 1-up stack are still only on this branch. #674 badge fit and tab-return stay. Do not merge until asked.
 
 - 2027-01-02: Barn Watch #671 rebased onto `origin/main` `03155f95` after #674. Badge fit stays #674's approach: the tile clips overflow, the badge can shrink, and a long label ellipsizes inside the tile. Stall names still sit on their own line and wrap in full. Tab return keeps #674's last-frame resume and does not show a full reconnect cover. Layout memory and the 1-up stack stay. Do not merge until asked.
 
