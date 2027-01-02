@@ -22,7 +22,6 @@ import {
   mailUsps,
   openJockeyClubWindow,
   copyRows,
-  fieldInput,
   filingEmail,
   isJockeyClub,
   loadDraft,
@@ -32,6 +31,8 @@ import {
 } from "./filingWizardUtils";
 import { registryFilings } from "./api";
 import SignHere from "./SignHere";
+import { decodeChoices, encodeChoices, questionFor } from "./formQuestions";
+import type { PrefillValue } from "./documentCenterApi";
 import PhotoAngleIcon from "./PhotoAngleIcon";
 import {
   FACE_LABEL,
@@ -106,6 +107,8 @@ export default function FilingWizard({
   const [roster, setRoster] = useState<{ who: string; signed: boolean }[]>([]);
   const [pdfPrepError, setPdfPrepError] = useState("");
   const [pdfPrepTick, setPdfPrepTick] = useState(0);
+  const [copyValues, setCopyValues] = useState<PrefillValue[] | null>(null);
+  const [discardedNote, setDiscardedNote] = useState("");
   const [inkPrint, setInkPrint] = useState(false);
   const [sendMethod, setSendMethod] = useState<"" | "email" | "mail">("");
   const [emailResult, setEmailResult] = useState<EmailAqhaResult | null>(null);
@@ -150,7 +153,7 @@ export default function FilingWizard({
     const timer = window.setTimeout(() => abort.abort(), PDF_PREP_TIMEOUT_MS);
     void ensurePdf(false, abort.signal).then((bytes) => {
       if (!live) return;
-      if (!bytes) setPdfPrepError("This form could not be prepared. Try again, or print and sign in ink.");
+      if (!bytes) return;
     }).catch((error) => {
       if (!live) return;
       if (abort.signal.aborted) {
@@ -184,7 +187,9 @@ export default function FilingWizard({
     setApplySignature(false);
     setPdfPrepError("");
     setInkPrint(false);
+    setCopyValues(null);
     setDiscardOpen(false);
+    setDiscardedNote("Draft discarded.");
     onDiscarded?.();
   }
 
@@ -266,7 +271,10 @@ export default function FilingWizard({
     const res = await documentCenterApi.prefill(horse.id, doc.key, payload(sign), signal);
     const type = res.headers.get("content-type") || "";
     if (!type.includes("pdf")) {
-      setNote("This form is filed on the registry site. The values are ready to copy.");
+      const body = (await res.json()) as { values?: PrefillValue[]; officialUrl?: string | null; pdfUrl?: string | null };
+      setCopyValues(Array.isArray(body.values) ? body.values : []);
+      setNote("This form is filled on the registry site. The values are ready to copy.");
+      setPdfPrepError("");
       return null;
     }
     let bytes = new Uint8Array(await res.arrayBuffer());
@@ -423,8 +431,9 @@ export default function FilingWizard({
         </ol>
       </div>
       <div className="fw-body gx-glass">
+        {discardedNote && <p className="care-note" role="status">{discardedNote}</p>}
         {draftStarted && (
-          <button type="button" className="cm-btn fw-discard" onClick={() => setDiscardOpen(true)}>Discard draft</button>
+          <button type="button" className="cm-btn fw-discard" onClick={() => { setDiscardedNote(""); setDiscardOpen(true); }}>Discard draft</button>
         )}
         <div key={`${step.id}-${step.label}`} className="fw-step-pane">
         {step.id === "photos" && <Photos photos={photos} onFile={addPhoto} />}
@@ -444,6 +453,7 @@ export default function FilingWizard({
         )}
         {step.id === "field" && (
           <FieldQuestion
+            doc={doc}
             label={step.field || step.label}
             certificate={!!step.certificate}
             value={answers[step.field || step.label] ?? ""}
@@ -464,23 +474,32 @@ export default function FilingWizard({
         )}
         {step.id === "sign" && (
           <>
-            {note && <p className="cm-error" role="alert">{note}</p>}
-            <SignHere
-              formKey={doc.key}
-              bytes={pdfBytes}
-              prepError={pdfPrepError}
-              onRetryPrep={retryPdfPrep}
-              signaturesRequired={doc.signaturesRequired ?? 1}
-              onInk={downloadForInk}
-              onUploaded={advance}
-              onStamped={(bytes) => { setSignedBytes(bytes); setApplySignature(true); }}
-              onRoster={setRoster}
-              onContinue={advance}
-              onApplySaved={async () => {
-                setApplySignature(true);
-                return ensurePdf(true);
-              }}
-            />
+            {note && <p className={copyValues ? "care-note" : "cm-error"} role={copyValues ? "status" : "alert"}>{note}</p>}
+            {copyValues ? (
+              <ValuesSign
+                values={copyValues}
+                officialUrl={doc.officialPageUrl || doc.pdfUrl || doc.onlineUrl}
+                onContinue={() => { setInkPrint(true); advance(); }}
+              />
+            ) : (
+              <SignHere
+                formKey={doc.key}
+                bytes={pdfBytes}
+                prepError={pdfPrepError}
+                onRetryPrep={retryPdfPrep}
+                signaturesRequired={doc.signaturesRequired ?? 1}
+                onInk={downloadForInk}
+                onUploaded={advance}
+                onStamped={(bytes) => { setSignedBytes(bytes); setApplySignature(true); }}
+                onRoster={setRoster}
+                onContinue={advance}
+                onApplySaved={async () => {
+                  setApplySignature(true);
+                  void ensurePdf(true);
+                  return null;
+                }}
+              />
+            )}
           </>
         )}
         {step.id === "workspace" && (
@@ -514,7 +533,7 @@ export default function FilingWizard({
             note={note}
             method={sendMethod}
             inkPrint={inkPrint}
-            replyEmail={ownerReplyEmail({ answers, accountEmail: user?.email })}
+            replyEmail={doc.replyToEmail || doc.ownerEmail || ownerReplyEmail({ answers, accountEmail: user?.email })}
             busy={emailBusy}
             error={emailError}
             result={emailResult}
@@ -766,22 +785,50 @@ function NameChoices({ names, onChange, onNext }: { names: string[]; onChange: (
   );
 }
 
-function FieldQuestion({ label, certificate, value, onChange, onNext }: { label: string; certificate: boolean; value: string; onChange: (value: string) => void; onNext: () => void }) {
-  const kind = fieldInput(label);
+function FieldQuestion({ doc, label, certificate, value, onChange, onNext }: { doc: RegistryForm; label: string; certificate: boolean; value: string; onChange: (value: string) => void; onNext: () => void }) {
+  const question = questionFor(doc, label);
+  const chosen = decodeChoices(value);
+  const choice = question.kind === "choice" || question.kind === "checkbox";
   return (
     <div className="fw-screen">
       <h3>{label}</h3>
       {certificate ? (
         <p>This stays on the breeder's certificate. Stayblz doesn't change it.</p>
-      ) : kind === "date" ? (
+      ) : question.kind === "date" ? (
         <GlassDate label={label} value={value} onChange={onChange} />
+      ) : choice ? (
+        <div className="fw-choice" role={question.multiple ? "group" : "radiogroup"} aria-label={label}>
+          {question.options.map((option) => {
+            const on = chosen.includes(option);
+            return (
+              <button
+                key={option}
+                type="button"
+                className="fw-card"
+                role={question.multiple ? "checkbox" : "radio"}
+                aria-checked={on}
+                aria-pressed={on}
+                onClick={() => {
+                  if (!question.multiple) {
+                    onChange(option);
+                    return;
+                  }
+                  const next = on ? chosen.filter((item) => item !== option) : [...chosen, option];
+                  onChange(encodeChoices(next));
+                }}
+              >
+                <strong>{option}</strong>
+              </button>
+            );
+          })}
+        </div>
       ) : (
         <label className="dc-field">
           <span>{label}</span>
           <input
             value={value}
             type={/email/i.test(label) ? "email" : "text"}
-            inputMode={kind === "member" ? "numeric" : /email/i.test(label) ? "email" : "text"}
+            inputMode={question.kind === "member" ? "numeric" : /email/i.test(label) ? "email" : "text"}
             autoComplete={/email/i.test(label) ? "email" : /phone/i.test(label) ? "tel" : "off"}
             onChange={(event) => onChange(event.target.value)}
           />
@@ -789,6 +836,24 @@ function FieldQuestion({ label, certificate, value, onChange, onNext }: { label:
       )}
       <div className="fw-dock">
         <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!certificate && !value.trim()} onClick={onNext}>Next</button>
+      </div>
+    </div>
+  );
+}
+
+function ValuesSign({ values, officialUrl, onContinue }: { values: PrefillValue[]; officialUrl?: string | null; onContinue: () => void }) {
+  return (
+    <div className="fw-screen">
+      <h3>Sign here</h3>
+      <p className="care-note">This form is filled on the registry site. Copy the values, sign the official form, then continue.</p>
+      <ul className="fw-summary">
+        {values.filter((row) => row.value).map((row) => (
+          <li key={row.label}><span>{row.label}</span><strong>{row.value}</strong></li>
+        ))}
+      </ul>
+      <div className="fw-dock">
+        {officialUrl && <a className="cm-btn" href={officialUrl} target="_blank" rel="noreferrer">Open official form</a>}
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
       </div>
     </div>
   );
@@ -1007,7 +1072,7 @@ function Send({
   const blocked = cardMissing || signatureMissing;
   return (
     <div className={`fw-screen${busy ? " is-sending" : ""}${error ? " is-send-error" : ""}`}>
-      <h3>Print to mail or email AQHA</h3>
+      <h3>{email ? "Print to mail or email AQHA" : "Print to mail"}</h3>
       {blocked && (
         <div className="fw-send-fail" role="alert">
           <p>
@@ -1025,8 +1090,8 @@ function Send({
           )}
         </div>
       )}
-      <p>Print the filled and signed PDF, or email it straight to AQHA. Reply-To and CC go to the owner email on the form so AQHA responses land in that inbox.</p>
-      {replyEmail ? <p>Reply-To and CC: <strong>{replyEmail}</strong></p> : null}
+      <p>{email ? "Print the filled and signed PDF, or email it straight to AQHA. Reply-To and CC go to the owner email on the form so AQHA responses land in that inbox." : "Print the filled and signed PDF and mail it to AQHA. This form is not emailed."}</p>
+      {email && replyEmail ? <p>Reply-To and CC: <strong>{replyEmail}</strong></p> : null}
       <ul className="fw-summary fw-packet">
         <li><span>Horse</span><strong>{horse.name}</strong></li>
         <li><span>Form</span><strong>{title}</strong></li>
