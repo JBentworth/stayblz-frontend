@@ -52,14 +52,14 @@ function readStoredMute(): string | null {
     /* Private mode can block localStorage. */
   }
   try {
-    const session = sessionStorage.getItem(MUTE_KEY);
-    if (session === "1" || session === "0") {
+    const savedMute = sessionStorage.getItem(MUTE_KEY);
+    if (savedMute === "1" || savedMute === "0") {
       try {
-        localStorage.setItem(MUTE_KEY, session);
+        localStorage.setItem(MUTE_KEY, savedMute);
       } catch {
-        /* Keep the session value if localStorage is blocked. */
+        /* Keep the earlier stored value if localStorage is blocked. */
       }
-      return session;
+      return savedMute;
     }
   } catch {
     /* Storage blocked: mute stays in memory for this page. */
