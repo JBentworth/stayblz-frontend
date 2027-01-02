@@ -440,10 +440,109 @@
   font-size: 0.82rem;
 }
 
+.bw-find {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bw-find-label {
+  display: grid;
+  gap: 6px;
+  color: var(--gx-text-2);
+  font-size: 0.88rem;
+}
+
+.bw-find-label input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.bw-find-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bw-find-results li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gx-field);
+  border: 1px solid var(--gx-border);
+}
+
+.bw-find-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bw-find-id {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.bw-find-id strong,
+.bw-find-id span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.bw-find-id span {
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+}
+
+.bw-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.bw-find-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bw-find-confirm p {
+  margin: 0;
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--gx-text);
+  font-size: 0.92rem;
+}
+
 .bw-invite-form,
 .bw-created {
   display: grid;
   gap: 10px;
+}
+
+.bw-invite-form h3 {
+  margin: 8px 0 0;
 }
 
 .bw-invite-form label,
@@ -495,6 +594,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-bottom: calc(clamp(16px, 2.4vw, 24px) + env(safe-area-inset-bottom, 0px));
 }
 
 .bw-invite-card h1 {

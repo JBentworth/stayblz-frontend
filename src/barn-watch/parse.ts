@@ -15,6 +15,12 @@ import type {
   WatchInviteList,
   WatchInvitePreview,
   WatchInviteAccepted,
+  WatchSearchPerson,
+  WatchPersonStatus,
+  WatchInviteTargets,
+  WatchInviteTargetBarn,
+  WatchMemberInviteCreated,
+  WatchMemberInvitePreview,
   WatchOnCall,
   DiscoveredCamera,
   PairingCode,
@@ -100,6 +106,7 @@ function inviteFrom(row: unknown): WatchInvite | null {
     status: text(bag.status) || (text(bag.acceptedAt) || text(bag.acceptedUserId) ? "accepted" : "pending"),
     link: text(bag.inviteUrl) || text(bag.copyableLink) || text(bag.link),
     acceptedUserId: text(bag.acceptedUserId),
+    invitedUserId: text(bag.invitedUserId) || text(bag.userId),
   };
 }
 
@@ -466,6 +473,99 @@ export function watchInvitePreviewFrom(body: unknown): WatchInvitePreview {
   };
 }
 
+function personStatus(value: unknown): WatchPersonStatus {
+  return value === "invited" || value === "viewer" || value === "member" ? value : "none";
+}
+
+export function watchSearchPeopleFrom(body: unknown): WatchSearchPerson[] {
+  const bag = asRecord(body);
+  const rows = Array.isArray(body) ? body : Array.isArray(bag?.people) ? bag!.people : [];
+  const people: WatchSearchPerson[] = [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    if (!item) continue;
+    const id = text(item.id);
+    const displayName = text(item.displayName) || text(item.name);
+    if (!id || !displayName) continue;
+    people.push({
+      id,
+      displayName,
+      handle: text(item.handle) || text(item.username),
+      avatarUrl: text(item.avatarUrl) || text(item.avatar),
+      status: personStatus(item.status),
+      canInvite: item.canInvite === true,
+    });
+  }
+  return people;
+}
+
+function inviteTargetBarnFrom(row: unknown): WatchInviteTargetBarn | null {
+  const bag = asRecord(row);
+  if (!bag) return null;
+  const barnId = text(bag.barnId) || text(bag.id);
+  if (!barnId) return null;
+  const role = text(bag.role) === "manager" ? "manager" : "owner";
+  return {
+    barnId,
+    barnName: text(bag.barnName) || text(bag.name) || "the barn",
+    role,
+    status: personStatus(bag.status),
+    canInvite: bag.canInvite === true,
+    inviteId: text(bag.inviteId),
+  };
+}
+
+export function watchInviteTargetsFrom(body: unknown): WatchInviteTargets {
+  const bag = asRecord(body) ?? {};
+  const userBag = asRecord(bag.user);
+  const barns = (Array.isArray(bag.barns) ? bag.barns : []).map(inviteTargetBarnFrom).filter((row): row is WatchInviteTargetBarn => !!row);
+  if (!userBag) return { user: null, barns };
+  const id = text(userBag.id);
+  const displayName = text(userBag.displayName) || text(userBag.name);
+  if (!id || !displayName) return { user: null, barns: [] };
+  return {
+    user: {
+      id,
+      displayName,
+      handle: text(userBag.handle) || text(userBag.username),
+      avatarUrl: text(userBag.avatarUrl) || text(userBag.avatar),
+    },
+    barns,
+  };
+}
+
+export function watchMemberInviteCreatedFrom(body: unknown): WatchMemberInviteCreated | null {
+  const bag = asRecord(body);
+  if (!bag) return null;
+  const id = text(bag.id);
+  if (!id) return null;
+  return {
+    id,
+    userId: text(bag.userId) || text(bag.invitedUserId),
+    name: text(bag.name),
+    status: text(bag.status) || "pending",
+    invitePath: text(bag.invitePath),
+    emailSent: bag.emailSent === true,
+    smsSent: bag.smsSent === true,
+    notified: bag.notified === true,
+  };
+}
+
+export function watchMemberInvitePreviewFrom(body: unknown): WatchMemberInvitePreview | null {
+  const bag = asRecord(body);
+  if (!bag) return null;
+  const id = text(bag.id);
+  const barnId = text(bag.barnId);
+  if (!id && !barnId && !text(bag.barnName)) return null;
+  return {
+    id,
+    barnId,
+    barnName: text(bag.barnName) || "this barn",
+    inviterName: text(bag.inviterName),
+    status: text(bag.status) || "pending",
+  };
+}
+
 export function watchInviteAcceptedFrom(body: unknown): WatchInviteAccepted | null {
   const bag = asRecord(body);
   if (!bag) return null;
@@ -514,6 +614,13 @@ export function cameraTrainingFrom(body: unknown): CameraTraining[] {
 
 export function inviteContactLabel(row: { name: string; email: string; phone: string }): string {
   return row.name || row.email || row.phone || "Invite";
+}
+
+export function watchStatusChip(status: WatchPersonStatus): string {
+  if (status === "invited") return "Invited";
+  if (status === "viewer") return "Viewer";
+  if (status === "member") return "Member";
+  return "";
 }
 
 export function messagingConfigured(sent: { email: boolean; sms: boolean }): boolean {

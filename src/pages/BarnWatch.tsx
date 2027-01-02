@@ -17,6 +17,7 @@ import type { BarnCamera, CameraModeState, WatchEvent } from "../barn-watch/type
 import { StayblzLoading } from "../components/StartupLoader";
 import { useFeatureGate } from "../features/flags";
 import { useWorkspace } from "../workspace";
+import { readViewerBarn } from "../barn-watch/viewerBarn";
 import "../barn-watch/barn-watch.css";
 import "../components/stable-glass.css";
 
@@ -31,8 +32,9 @@ export default function BarnWatch() {
   const barnWatchOn = features.flags.barnWatch;
   const barnWatchTvOn = features.flags.barnWatchTv;
   const invitedBarn = params.get("barn") ?? "";
-  const barnId = invitedBarn || active?.id || "";
-  const barn = stables.find((row) => row.id === barnId) ?? active;
+  const viewerBarn = readViewerBarn();
+  const barnId = invitedBarn || active?.id || viewerBarn?.barnId || "";
+  const barn = stables.find((row) => row.id === barnId) ?? (active?.id === barnId ? active : null);
   const [cameras, setCameras] = useState<BarnCamera[] | null>(null);
   const [error, setError] = useState("");
   const [unavailable, setUnavailable] = useState(false);
@@ -135,10 +137,10 @@ export default function BarnWatch() {
   const camera = cameras?.find((row) => row.id === cameraId) ?? null;
   const settingsCamera = cameras?.find((row) => row.id === settingsId) ?? null;
   const historyCamera = cameras?.find((row) => row.id === historyId) ?? null;
-  const barnName = useMemo(() => barn?.name ?? "this barn", [barn?.name]);
+  const barnName = useMemo(() => barn?.name || viewerBarn?.barnName || "this barn", [barn?.name, viewerBarn?.barnName]);
   const alarmIds = useMemo(() => alarmCameraIds(events, cameras ?? []), [cameras, events]);
   const ordered = useMemo(() => camerasForGrid(cameras ?? [], alarmIds), [alarmIds, cameras]);
-  const barnQuery = invitedBarn ? `?barn=${encodeURIComponent(invitedBarn)}` : "";
+  const barnQuery = invitedBarn || (!barn && barnId) ? `?barn=${encodeURIComponent(barnId)}` : "";
 
   if (features.ready && !barnWatchOn) {
     return (
@@ -292,7 +294,7 @@ export default function BarnWatch() {
 
       {!unavailable && !error && cameras && tab === "people" && owner ? (
         <div role="tabpanel" id="bw-panel-people" aria-labelledby="bw-tab-people">
-          <WhoCanWatch barnId={barnId} />
+          <WhoCanWatch barnId={barnId} barnName={barnName} owner />
         </div>
       ) : null}
 

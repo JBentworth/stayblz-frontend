@@ -6,6 +6,7 @@ import { community, errorText, money, type Horse, type Person, type PersonLite, 
 import { Avatar, Composer, Empty, FollowButton, HorseCard, Icon, PostCard, Skeletons, type ComposerHorse } from "../components/community/ui";
 import { canUse } from "../components/account/roles";
 import ReportButton from "../components/safety/ReportButton";
+import ProfileBarnWatchInvite from "../barn-watch/ProfileBarnWatchInvite";
 import { fmt } from "../appTime";
 
 type Tab = "horses" | "posts" | "followers" | "following";
@@ -20,15 +21,23 @@ export default function MemberProfile() {
   const [person, setPerson] = useState<Person | null>(null);
   const [error, setError] = useState("");
   const [messaging, setMessaging] = useState(false);
+  const [blocked, setBlocked] = useState(false);
 
   useEffect(() => {
     let live = true;
     setPerson(null);
     setError("");
+    setBlocked(false);
     community
       .person(id)
       .then((r) => live && setPerson(r.person))
       .catch((e) => live && setError(errorText(e, "This member isn't available.")));
+    void api
+      .get<{ blocked?: { id: string }[] }>("/api/messages/people/blocks")
+      .then((body) => {
+        if (live && Array.isArray(body.blocked) && body.blocked.some((row) => row.id === id)) setBlocked(true);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -107,11 +116,13 @@ export default function MemberProfile() {
                   type="button"
                   className="cm-btn"
                   onClick={() => {
+                    setBlocked(true);
                     void api.post(`/api/messages/people/blocks/${encodeURIComponent(person.id)}`, { block: true }).catch(() => undefined);
                   }}
                 >
                   Block
                 </button>
+                <ProfileBarnWatchInvite userId={person.id} displayName={person.name} hidden={person.me || blocked} />
               </>
             )}
           </div>

@@ -25,6 +25,7 @@ export const allowedDestination = (value: unknown): value is string => {
   if (/^\/p\/[A-Za-z0-9_-]{1,80}$/.test(path)) return true;
   if (/^\/(?:care\/invite|invite)\/[0-9a-f]{64}$/.test(path)) return true;
   if (/^\/invite\/client\/[A-Za-z0-9._~-]{8,120}$/.test(path)) return true;
+  if (/^\/barn-watch\/invite\/member\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path)) return true;
   if (/^\/barn-watch\/invite\/[A-Za-z0-9._~-]{8,160}$/.test(path)) return true;
   if (/^\/handoff\/[0-9a-f]{64}$/.test(path)) return true;
   if (/^\/pay\/(?:[0-9a-f]{64}|[A-Za-z0-9_-]{22})$/.test(path)) return true;

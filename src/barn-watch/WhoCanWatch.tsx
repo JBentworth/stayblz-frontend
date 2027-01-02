@@ -2,10 +2,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../api";
 import { useConfirm } from "../components/ui/Confirm";
 import { createWatchInvite, getWatchOnCall, listWatchInvites, revokeWatchInvite, saveWatchOnCall } from "./api";
+import FindSomeone from "./FindSomeone";
 import { inviteContactLabel, messagingConfigured, moveId } from "./parse";
 import type { WatchInvite, WatchInviteCreated, WatchViewer } from "./types";
 
-export default function WhoCanWatch({ barnId }: { barnId: string }) {
+export default function WhoCanWatch({
+  barnId,
+  barnName,
+  owner,
+}: {
+  barnId: string;
+  barnName: string;
+  owner: boolean;
+}) {
   const confirm = useConfirm();
   const [viewers, setViewers] = useState<WatchViewer[]>([]);
   const [invites, setInvites] = useState<WatchInvite[]>([]);
@@ -36,6 +45,12 @@ export default function WhoCanWatch({ barnId }: { barnId: string }) {
       })
       .catch((caught) => {
         if (signal?.aborted) return;
+        if (caught instanceof ApiError && caught.status === 403 && !owner) {
+          setViewers([]);
+          setInvites([]);
+          setError("");
+          return;
+        }
         setError(caught instanceof ApiError ? caught.message : "The watch list could not be loaded.");
       })
       .finally(() => {
@@ -47,7 +62,7 @@ export default function WhoCanWatch({ barnId }: { barnId: string }) {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [barnId]);
+  }, [barnId, owner]);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -123,6 +138,7 @@ export default function WhoCanWatch({ barnId }: { barnId: string }) {
     <section className="gx-glass bw-panel" aria-labelledby="bw-who-title">
       <h2 id="bw-who-title">Who can watch</h2>
       <p className="bw-muted">Invite people to watch this barn live. Invites go out only when you press Send.</p>
+      <FindSomeone barnId={barnId} barnName={barnName} onInvited={() => load()} />
       {loading ? <p className="bw-muted" role="status">Loading viewers…</p> : null}
       {error ? (
         <p className="bw-error-text" role="alert">
@@ -176,7 +192,7 @@ export default function WhoCanWatch({ barnId }: { barnId: string }) {
           <li key={row.id}>
             <div>
               <strong>{inviteContactLabel(row)}</strong>
-              <span>{[row.email, row.phone].filter(Boolean).join(" · ") || "Link invite"}</span>
+              <span>{[row.email, row.phone].filter(Boolean).join(" · ") || (row.invitedUserId ? "In-app invite" : "Link invite")}</span>
             </div>
             <div className="bw-actions">
               {row.link ? (
@@ -184,31 +200,36 @@ export default function WhoCanWatch({ barnId }: { barnId: string }) {
                   Copy link
                 </button>
               ) : null}
-              <button type="button" className="bw-btn-quiet" onClick={() => void revoke(row)}>
-                Revoke
-              </button>
+              {owner ? (
+                <button type="button" className="bw-btn-quiet" onClick={() => void revoke(row)}>
+                  Revoke
+                </button>
+              ) : null}
             </div>
           </li>
         ))}
       </ul>
 
-      <form className="bw-invite-form" onSubmit={(event) => void send(event)}>
-        <label>
-          Name
-          <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
-        </label>
-        <label>
-          Email
-          <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" />
-        </label>
-        <label>
-          Phone
-          <input value={phone} onChange={(event) => setPhone(event.target.value)} type="tel" autoComplete="tel" />
-        </label>
-        <button type="submit" className="bw-btn" disabled={sending}>
-          {sending ? "Sending…" : "Send"}
-        </button>
-      </form>
+      {owner ? (
+        <form className="bw-invite-form" onSubmit={(event) => void send(event)}>
+          <h3>Not on Stayblz? Invite by email or phone</h3>
+          <label>
+            Name
+            <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
+          </label>
+          <label>
+            Email
+            <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" />
+          </label>
+          <label>
+            Phone
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} type="tel" autoComplete="tel" />
+          </label>
+          <button type="submit" className="bw-btn" disabled={sending}>
+            {sending ? "Sending…" : "Send"}
+          </button>
+        </form>
+      ) : null}
 
       {created ? (
         <div className="bw-created" role="status">
