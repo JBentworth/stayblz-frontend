@@ -258,8 +258,29 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByText("1 active alert")).toBeVisible();
     await expect(page.getByText("0 active alerts")).toBeVisible();
     await expect(page.getByRole("button", { name: "Settings for Cedar Fort" })).toBeVisible();
+    const lastTile = page.locator(".bw-all-tile").last();
+    await lastTile.scrollIntoViewIfNeeded();
+    const lastMeta = lastTile.locator(".bw-tile-meta");
+    await expect(lastMeta.getByText("Wyoming stall")).toBeVisible();
+    await expect(lastMeta.getByText("Just watch")).toBeVisible();
+    await expect(lastMeta.getByText("LIVE")).toBeVisible();
+    const modeBox = await lastMeta.locator(".bw-mode").boundingBox();
+    const liveBox = await lastMeta.locator(".bw-badge").boundingBox();
+    expect(modeBox && modeBox.width > 40 && modeBox.height >= 16).toBeTruthy();
+    expect(liveBox && liveBox.width > 28 && liveBox.height >= 16).toBeTruthy();
+    if (width === 390) {
+      const tabbar = page.locator(".gx-tabbar");
+      await expect(tabbar).toBeVisible();
+      const tabBox = await tabbar.boundingBox();
+      const metaBox = await lastMeta.boundingBox();
+      expect(tabBox && metaBox && metaBox.y + metaBox.height <= tabBox.y - 4).toBeTruthy();
+      const orb = page.locator(".ai-orb").first();
+      await expect(orb).toBeVisible();
+      const orbBox = await orb.boundingBox();
+      expect(orbBox && liveBox && liveBox.x + liveBox.width <= orbBox.x - 2).toBeTruthy();
+    }
     await noHorizontalOverflow(page);
-    await page.screenshot({ path: `${ART}/barn-watch-all-barns-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${ART}/barn-watch-all-barns-${width}.png`, fullPage: width !== 390 });
 
     await page.getByRole("button", { name: "Watch live" }).first().click();
     await expect(page.getByText("Live cameras for Cedar Fort.")).toBeVisible({ timeout: 20_000 });
