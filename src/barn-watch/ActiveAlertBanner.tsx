@@ -21,11 +21,15 @@ import type { PauseMinutes, WatchEvent } from "./types";
 export default function ActiveAlertBanner({
   barnId,
   alertControls,
+  canAck = true,
+  notifiedEventIds = null,
   onEvents,
   onCameraPause,
 }: {
   barnId: string;
   alertControls: boolean;
+  canAck?: boolean;
+  notifiedEventIds?: Set<string> | null;
   onEvents?: (events: WatchEvent[]) => void;
   onCameraPause?: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
 }) {
@@ -135,6 +139,7 @@ export default function ActiveAlertBanner({
   };
 
   const camerasWithActive = [...new Set(active.map((row) => row.cameraId).filter(Boolean))];
+  const mayAck = (rows: WatchEvent[]) => canAck && (!notifiedEventIds || rows.some((row) => notifiedEventIds.has(row.id)));
 
   return (
     <div className="bw-alerts-stack" data-testid="barn-watch-alarms">
@@ -198,11 +203,11 @@ export default function ActiveAlertBanner({
                   busy={busy === event.id}
                   onAction={(action, minutes) => void actMany([event], action, minutes, event.id)}
                 />
-              ) : (
+              ) : mayAck([event]) ? (
                 <button type="button" className="bw-alarm-ack" disabled={busy === event.id} onClick={() => void ackMany([event], event.id)}>
                   {busy === event.id ? "Saving…" : "I've got it"}
                 </button>
-              )}
+              ) : null}
             </section>
           ))}
           {grouped.groups.map((group) => {
@@ -220,7 +225,7 @@ export default function ActiveAlertBanner({
                     busy={busy === group.key}
                     onAction={(action, minutes) => void actMany(group.events, action, minutes, group.key)}
                   />
-                ) : (
+                ) : mayAck(group.events) ? (
                   <button
                     type="button"
                     className="bw-alarm-ack"
@@ -229,7 +234,7 @@ export default function ActiveAlertBanner({
                   >
                     {busy === group.key ? "Saving…" : "I've got it"}
                   </button>
-                )}
+                ) : null}
               </section>
             );
           })}

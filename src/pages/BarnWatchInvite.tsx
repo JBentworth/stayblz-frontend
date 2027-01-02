@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { acceptWatchInvite, barnWatchLivePath, previewWatchInvite } from "../barn-watch/api";
 import type { WatchInvitePreview } from "../barn-watch/types";
+import { writeViewerBarn } from "../barn-watch/viewerBarn";
 import { useAuth } from "../auth";
 import AuthLayout from "../components/auth/AuthLayout";
 import "../barn-watch/barn-watch.css";
@@ -18,6 +19,8 @@ export default function BarnWatchInvite() {
     tokenOk ? null : { valid: false, barnId: "", barnName: "", inviterName: "", status: "expired", cameraId: "" },
   );
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<"declined" | "">("");
 
   useEffect(() => {
     const previous = document.title;
@@ -40,26 +43,26 @@ export default function BarnWatchInvite() {
     return () => controller.abort();
   }, [token, tokenOk]);
 
-  useEffect(() => {
-    if (!user || !preview?.valid) return;
-    let gone = false;
-    void acceptWatchInvite(token)
-      .then((accepted) => {
-        if (gone) return;
-        const livePath = accepted.livePath || barnWatchLivePath(accepted.barnId || preview.barnId);
-        navigate(livePath, { replace: true });
-      })
-      .catch((caught) => {
-        if (!gone) setError(caught instanceof Error ? caught.message : "This invite couldn't be opened.");
-      });
-    return () => {
-      gone = true;
-    };
-  }, [user, preview, token, navigate]);
-
   const barn = preview?.barnName || "this barn";
+  const pending = preview?.status === "pending";
+  const accepted = preview?.status === "accepted";
   const signupTo = `/signup?returnTo=${encodeURIComponent(back)}`;
   const loginTo = `/login?returnTo=${encodeURIComponent(back)}`;
+
+  const accept = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const acceptedInvite = await acceptWatchInvite(token);
+      writeViewerBarn({ barnId: acceptedInvite.barnId || preview?.barnId || "", barnName: barn });
+      const livePath = acceptedInvite.livePath || barnWatchLivePath(acceptedInvite.barnId || preview?.barnId || "");
+      navigate(livePath, { replace: true });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "This invite couldn't be accepted.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <AuthLayout className="bw-invite-page">
@@ -70,20 +73,59 @@ export default function BarnWatchInvite() {
             <h1 id="bw-invite-title">This invite link isn't valid</h1>
             <p className="bw-muted">Ask the barn to send a new Barn Watch invite.</p>
           </>
+        ) : done === "declined" ? (
+          <>
+            <h1 id="bw-invite-title">Invite declined</h1>
+            <p className="bw-muted">You won't get cameras for {barn}.</p>
+          </>
+        ) : preview == null ? (
+          <>
+            <h1 id="bw-invite-title">Opening your invite…</h1>
+            <p className="bw-muted" role="status">
+              Loading…
+            </p>
+          </>
+        ) : accepted ? (
+          <>
+            <h1 id="bw-invite-title">You can watch {barn}</h1>
+            <p className="bw-lead">These cameras are on Barn Watch for this barn only.</p>
+            {user ? (
+              <Link className="bw-btn" to={barnWatchLivePath(preview.barnId)}>
+                Open cameras
+              </Link>
+            ) : (
+              <Link className="bw-btn" to={loginTo} state={{ destination: back }}>
+                Log in
+              </Link>
+            )}
+          </>
+        ) : !pending && preview.status !== "pending" ? (
+          <>
+            <h1 id="bw-invite-title">This invite isn't open</h1>
+            <p className="bw-muted">Ask the barn to send a new Barn Watch invite.</p>
+          </>
         ) : (
           <>
             <h1 id="bw-invite-title">You've been invited to watch {barn} live on Stayblz</h1>
-            <p className="bw-lead">Sign up or log in to open the live barn cameras.</p>
-            {preview == null ? <p className="bw-muted" role="status">Opening your invite…</p> : null}
+            <p className="bw-lead">
+              {user
+                ? "Accept to see this barn's cameras on Barn Watch. Nothing else in the barn opens."
+                : "Sign up or log in to accept or decline this invite."}
+            </p>
             {error ? (
               <p className="bw-error-text" role="alert">
                 {error}
               </p>
             ) : null}
             {user ? (
-              <p className="bw-muted" role="status">
-                Opening Barn Watch…
-              </p>
+              <div className="bw-invite-actions">
+                <button type="button" className="bw-btn" disabled={busy} onClick={() => void accept()}>
+                  {busy ? "Saving…" : "Accept"}
+                </button>
+                <button type="button" className="bw-btn-quiet" disabled={busy} onClick={() => setDone("declined")}>
+                  Decline
+                </button>
+              </div>
             ) : (
               <div className="bw-invite-actions">
                 <Link className="bw-btn" to={signupTo} state={{ destination: back, intent: "watch this barn live" }}>

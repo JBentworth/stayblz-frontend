@@ -22,6 +22,7 @@ export default function InviteSheet({ onClose }: { onClose: () => void }) {
   const text = inviteShareText(url);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const barn = stables.find((stable) => stable.role === "owner" || stable.role === "manager") ?? null;
+  const ownsBarn = stables.some((stable) => stable.role === "owner");
   const billing = useStableBilling();
   const [clients, setClients] = useState<Client[] | null>(null);
   const [clientId, setClientId] = useState("");
@@ -65,12 +66,18 @@ export default function InviteSheet({ onClose }: { onClose: () => void }) {
         <header className="mi-head">
           <div>
             <p className="mi-kicker">Stayblz</p>
-            <h2>Invite</h2>
+            <h2>Invite to Stayblz</h2>
           </div>
           <button type="button" className="mi-close" onClick={onClose} aria-label="Close">
             ×
           </button>
         </header>
+        {ownsBarn ? (
+          <Link className="mi-primary mi-block" to="/workspace/barn-watch?tab=people" onClick={onClose}>
+            Share cameras
+          </Link>
+        ) : null}
+        <p className="mi-lede">This sheet invites someone to join Stayblz. Camera sharing is on Barn Watch, under People.</p>
         <div className="mi-tabs" role="tablist" aria-label="Who are you inviting?">
           <button type="button" role="tab" id="mi-tab-friend" aria-selected={tab === "friend"} aria-controls="mi-panel-friend" onClick={() => setTab("friend")}>
             Invite a racing friend

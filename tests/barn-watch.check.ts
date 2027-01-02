@@ -12,6 +12,11 @@ import {
   watchInviteCreatedFrom,
   watchInvitesFrom,
   watchOnCallFrom,
+  watchSearchPeopleFrom,
+  watchInviteTargetsFrom,
+  watchMemberInviteCreatedFrom,
+  watchMemberInvitePreviewFrom,
+  guestInviteReady,
 } from "../src/barn-watch/parse.ts";
 import { eventSnapshotPath, eventSnapshotView, resetWatchSnapshotCache, watchSnapshotBlob } from "../src/barn-watch/eventSnapshot.ts";
 import {
@@ -276,6 +281,40 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   });
   assert.equal(list.viewers[0]?.name, "Sam");
   assert.equal(list.invites[0]?.email, "pat@example.test");
+  assert.equal(list.invites[0]?.invitedUserId, "");
+  const access = watchInvitesFrom({
+    owner: { id: "o1", name: "Jason Berry", role: "owner" },
+    managers: [{ id: "m1", displayName: "Melissa Klatt", role: "manager" }],
+    viewers: [{ id: "v2", name: "Sam", sourceInviteId: "i9", acceptedAt: "2027-01-01T03:10:00.000Z" }],
+    invites: [
+      { id: "i9", name: "Sam", status: "accepted", acceptedUserId: "v2" },
+      { id: "i8", name: "Pat", status: "pending" },
+      { id: "i7", name: "Old", status: "revoked" },
+    ],
+  });
+  assert.equal(access.owner?.name, "Jason Berry");
+  assert.equal(access.managers[0]?.name, "Melissa Klatt");
+  assert.equal(access.viewers[0]?.sourceInviteId, "i9");
+  assert.equal(access.invites.some((row) => row.status === "revoked"), true);
+  assert.equal(guestInviteReady({ name: "", email: "", phone: "" }), false);
+  assert.equal(guestInviteReady({ name: "Pat", email: "", phone: "" }), true);
+  assert.equal(guestInviteReady({ name: "", email: "pat@example.test", phone: "" }), true);
+  assert.equal(guestInviteReady({ name: "Pat", email: "not-an-email", phone: "" }), false);
+  assert.deepEqual(
+    watchSearchPeopleFrom({
+      people: [{ id: "g1", displayName: "Eduardo Araujo", username: null, handle: null, avatarUrl: "/api/avatars/g1/1", status: "none", canInvite: true, email: "hidden@example.test" }],
+    }),
+    [{ id: "g1", displayName: "Eduardo Araujo", handle: "", avatarUrl: "/api/avatars/g1/1", status: "none", canInvite: true }],
+  );
+  assert.deepEqual(
+    watchInviteTargetsFrom({
+      user: { id: "g1", displayName: "Eduardo Araujo", handle: null, avatarUrl: null },
+      barns: [{ barnId: "b1", barnName: "Supreme Q Racing", role: "owner", status: "none", canInvite: true, inviteId: null }],
+    }).barns[0]?.barnName,
+    "Supreme Q Racing",
+  );
+  assert.equal(watchMemberInviteCreatedFrom({ id: "i3", userId: "g1", name: "Eduardo Araujo", status: "pending", emailSent: false, smsSent: false, notified: true, invitePath: "/barn-watch/invite/member/i3" })?.smsSent, false);
+  assert.equal(watchMemberInvitePreviewFrom({ id: "i3", barnId: "b1", barnName: "Supreme Q Racing", inviterName: "Ada Owner", status: "pending" })?.barnName, "Supreme Q Racing");
   assert.deepEqual(watchInviteCreatedFrom({ id: "i2", copyableLink: "/barn-watch/invite/xyz", emailSent: false, smsSent: false }), {
     id: "i2",
     link: "/barn-watch/invite/xyz",
