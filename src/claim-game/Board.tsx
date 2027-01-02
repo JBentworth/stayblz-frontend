@@ -121,7 +121,10 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const [watch, setWatch] = useState<WatchItem[] | null>(() => peekClaimWatchlist());
   const [watchMissing, setWatchMissing] = useState(false);
   const [error, setError] = useState("");
+  const [savedRefresh, setSavedRefresh] = useState(false);
   const [loading, setLoading] = useState(!storedPicks);
+  const picksRetry = useRef(0);
+  const picksRetryTimer = useRef(0);
   const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState("");
   const [rulesBusy, setRulesBusy] = useState(false);
@@ -172,8 +175,14 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     picksAbort.current?.abort();
     const controller = new AbortController();
     picksAbort.current = controller;
-    const keepShowing = Boolean(picks) || Boolean(peekClaimPicks(nextRules, nextWindow));
+    const cachedPicks = peekClaimPicks(nextRules, nextWindow);
+    const keepShowing = Boolean(picks) || Boolean(cachedPicks);
     if (!keepShowing) setLoading(true);
+    if (keepShowing && cachedPicks && !picks) {
+      setPicks(cachedPicks);
+      setBoard(boardFromWeekly(cachedPicks, nextRules));
+      setPaintedWindow(nextWindow);
+    }
     setError("");
     setSlow(false);
     const slowTimer = window.setTimeout(() => {
@@ -229,13 +238,24 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       setBoard(boardFromWeekly(weekly, nextRules));
       setWeekFallback(fellBack);
       setPaintedWindow(resolvedWindow);
+      setSavedRefresh(false);
+      picksRetry.current = 0;
       setNearDismissedOnEmpty(false);
       if (resolvedWindow === "week" || fellBack) setWeekPool(weekly.pool.length ? weekly.pool : weekly.picks);
     } catch (reason: unknown) {
       if (controller.signal.aborted) {
         if (timedOut) {
-          setError("This is taking too long to load.");
-          setPaintedWindow(nextWindow);
+          const held = picks ?? cachedPicks ?? peekClaimPicks(nextRules, nextWindow);
+          if (held && held.picks.length > 0) {
+            setPicks(held);
+            setBoard(boardFromWeekly(held, nextRules));
+            setPaintedWindow(nextWindow);
+            setSavedRefresh(true);
+            setError("");
+          } else {
+            setError("This is taking too long to load.");
+            setPaintedWindow(nextWindow);
+          }
         }
         return;
       }
@@ -248,8 +268,24 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
         onPayment(href);
         return;
       }
-      setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
-      setPaintedWindow(nextWindow);
+      const held = picks ?? cachedPicks ?? peekClaimPicks(nextRules, nextWindow);
+      if (held && held.picks.length > 0) {
+        setPicks(held);
+        setBoard(boardFromWeekly(held, nextRules));
+        setPaintedWindow(nextWindow);
+        setSavedRefresh(true);
+        setError("");
+        const delay = Math.min(8_000, 1_000 * 2 ** picksRetry.current);
+        picksRetry.current += 1;
+        window.clearTimeout(picksRetryTimer.current);
+        picksRetryTimer.current = window.setTimeout(() => {
+          void loadPicks(nextRules, nextWindow, { refresh: true });
+        }, delay);
+      } else {
+        setSavedRefresh(false);
+        setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
+        setPaintedWindow(nextWindow);
+      }
     } finally {
       window.clearTimeout(slowTimer);
       window.clearTimeout(giveUp);
@@ -682,6 +718,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
         </section>
       ) : (
         <>
+          {savedRefresh ? <p className="cg-copy" role="status">Showing saved picks — refreshing</p> : null}
+          {!savedRefresh && picks?.stale ? <p className="cg-copy" role="status">Updating…</p> : null}
           {rulesOn ? (
             <div className="cg-active-rules gx-glass" aria-label="Active scout rules">
               <p className="cg-match-count" role="status">{matchCountLabel(matchCount)}</p>

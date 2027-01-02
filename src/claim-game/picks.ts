@@ -48,6 +48,8 @@ export type WeeklyPicks = {
   todayPickCount: number | null;
   tomorrowPickCount: number | null;
   weekPickCount: number | null;
+  /** Backend is still refreshing these picks. Show Updating… and keep the cards. */
+  stale: boolean;
   windows: PickWindows | null;
 };
 
@@ -159,6 +161,7 @@ export function emptyWeekly(partial: Partial<WeeklyPicks> = {}): WeeklyPicks {
     tomorrowPickCount: null,
     weekPickCount: null,
     windows: null,
+    stale: false,
     ...partial,
   };
 }
@@ -319,6 +322,7 @@ export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => C
     tomorrowPickCount,
     weekPickCount,
     windows,
+    stale: obj?.stale === true,
   };
 }
 

@@ -2,9 +2,30 @@ import { formatStayblzSexTrack } from "../stayblz/stayblzScore";
 import { claimGameGradeView, formatAgeRunwayPoints } from "../lib/claimGameGrades";
 import type { ClaimEntry } from "./parse";
 import { stayblzScoreViewFor } from "./picks";
-import { factorRowsFor } from "./cardDisplay";
+import { auctionSalesView, blackTypeSummary, factorRowsFor } from "./cardDisplay";
 import { poolRankPhrase } from "./rankDisplay";
 import "../stayblz/stayblz-score.css";
+
+function gradeDetailOnce(id: string, detail: string, damLine: string, saleLines: string[]): string {
+  const text = detail.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  if (id === "blackTypeFamily" && damLine) {
+    const dam = damLine.replace(/\s+/g, " ").trim();
+    const kept = text
+      .split(/\s·\s/)
+      .map((part) => part.trim())
+      .filter((part) => {
+        const bit = part.toLowerCase();
+        const shown = dam.toLowerCase();
+        return bit && bit !== shown && !shown.includes(bit) && !bit.includes(shown.replace(/^first dam:\s*/i, ""));
+      });
+    return kept.join(" · ");
+  }
+  if (id === "auctionMarket" && saleLines.some((line) => sameClaimText(text, line) || text.toLowerCase().includes(line.toLowerCase()) || line.toLowerCase().includes(text.toLowerCase()))) {
+    return "";
+  }
+  return text;
+}
 
 function sameClaimText(left: string, right: string): boolean {
   const a = left.replace(/\s+/g, " ").trim().toLowerCase();
@@ -39,6 +60,8 @@ export default function ClaimGameGradeCard({
 }) {
   const grades = claimGameGradeView(entry);
   if (!grades) return null;
+  const damLine = blackTypeSummary(entry)?.summary ?? "";
+  const saleLines = auctionSalesView(entry)?.lines ?? [];
   const meta = tierFromView(entry);
   const poolRank = poolRankPhrase(rank, poolSize) || meta.poolRank || grades.poolRank;
   const score = grades.score != null ? Math.round(grades.score) : null;
@@ -79,7 +102,9 @@ export default function ClaimGameGradeCard({
                     <span className="cg-grade-label">{category.label}</span>
                     <span className="cg-grade-pill">{category.grade}</span>
                   </div>
-                  <p className="cg-grade-detail">{category.detail}</p>
+                  {gradeDetailOnce(category.id, category.detail, damLine, saleLines) ? (
+                    <p className="cg-grade-detail">{gradeDetailOnce(category.id, category.detail, damLine, saleLines)}</p>
+                  ) : null}
                   <span className="cg-grade-bar" aria-hidden="true">
                     <span className="cg-grade-bar-fill" style={{ width: `${category.bar}%` }} />
                   </span>

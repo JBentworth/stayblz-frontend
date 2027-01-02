@@ -222,6 +222,10 @@ export default function RaceEntries({
           payRef.current(href);
           return;
         }
+        if (boardRef.current) {
+          setError("");
+          return;
+        }
         setBoard(null);
         localRef.current = false;
         setError(reason instanceof Error ? reason.message : "Race entries could not be loaded.");
@@ -335,6 +339,8 @@ export default function RaceEntries({
         <h3 id="cg-entries-title">Race Entries</h3>
         {pending && board ? (
           <p className="cg-copy">Updating race entries…</p>
+        ) : board?.stale ? (
+          <p className="cg-copy" role="status">Updating…</p>
         ) : !loading && view ? (
           <p className="cg-copy">
             {view.total} horse{view.total === 1 ? "" : "s"}

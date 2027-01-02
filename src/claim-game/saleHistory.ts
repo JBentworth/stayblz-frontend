@@ -256,6 +256,20 @@ function bareMoneyLine(line: string): boolean {
   return /^(?:sold\s+)?\$[\d,.]+k?$/i.test(line.trim());
 }
 
+function saleLineKey(line: string): string {
+  return line.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function saleLinesRepeat(left: string, right: string): boolean {
+  const a = saleLineKey(left);
+  const b = saleLineKey(right);
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  const hipA = /\bhip\s*#?\s*(\d+[a-z]?)/i.exec(a)?.[1];
+  const hipB = /\bhip\s*#?\s*(\d+[a-z]?)/i.exec(b)?.[1];
+  return Boolean(hipA && hipB && hipA === hipB);
+}
+
 export function saleHistoryLines(comps: SaleComp[], limit = 3): string[] {
   const ranked = comps.slice().sort((left, right) => {
     const leftBare = bareMoneyLine(formatSaleComp(left)) ? 1 : 0;
@@ -263,14 +277,16 @@ export function saleHistoryLines(comps: SaleComp[], limit = 3): string[] {
     return leftBare - rightBare || right.priceUsd - left.priceUsd;
   });
   const lines: string[] = [];
-  const seen = new Set<string>();
   const prices = new Set<number>();
   for (const comp of ranked) {
     const line = formatSaleComp(comp);
-    const key = line.toLowerCase();
-    if (!line || seen.has(key)) continue;
+    if (!line) continue;
+    const repeatAt = lines.findIndex((held) => saleLinesRepeat(held, line));
+    if (repeatAt >= 0) {
+      if (line.length > lines[repeatAt].length) lines[repeatAt] = line;
+      continue;
+    }
     if (bareMoneyLine(line) && prices.has(comp.priceUsd)) continue;
-    seen.add(key);
     prices.add(comp.priceUsd);
     lines.push(line);
     if (lines.length >= limit) break;

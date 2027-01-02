@@ -4,8 +4,10 @@ import { claimApi } from "./api";
 import { parseBoard, type ClaimBoard } from "./parse";
 import {
   DEFAULT_RACE_ENTRIES_QUERY,
+  EMPTY_RACE_CHOICE,
   raceChoiceFromSearch,
   raceEntriesQuery,
+  raceFilterCount,
   type RaceEntriesQuery,
 } from "./raceEntryRules";
 import { raceEntriesQueryFromView, raceEntriesSearchForReturn, readRaceEntriesView } from "./raceEntrySearch";
@@ -51,8 +53,7 @@ function writeModuleBoard(query: RaceEntriesQuery, board: ClaimBoard) {
   boards.set(raceEntriesCacheKey(query), { at: Date.now(), board });
 }
 
-/** Last good board payload for this query, if the warm cache still holds it. */
-export function peekRaceEntriesBoard(query: RaceEntriesQuery): ClaimBoard | null {
+function peekExactBoard(query: RaceEntriesQuery): ClaimBoard | null {
   const held = readModuleBoard(query);
   if (held) return held;
   const raw = peekApiGet<unknown>(raceEntriesPath(query));
@@ -60,6 +61,28 @@ export function peekRaceEntriesBoard(query: RaceEntriesQuery): ClaimBoard | null
   const parsed = parseBoard(raw);
   if (parsed) writeModuleBoard(query, parsed);
   return parsed;
+}
+
+/** Unfiltered window stored for this page size and sort, used when a filtered key is still empty. */
+function unfilteredQuery(query: RaceEntriesQuery): RaceEntriesQuery {
+  return {
+    ...EMPTY_RACE_CHOICE,
+    limit: query.limit,
+    offset: 0,
+    sort: query.sort,
+  };
+}
+
+/**
+ * Last good board for this filter set. A filtered reload falls back to the
+ * unfiltered cached window so cards can paint while the filtered read runs.
+ * The fallback is not stored under the filtered key.
+ */
+export function peekRaceEntriesBoard(query: RaceEntriesQuery): ClaimBoard | null {
+  const exact = peekExactBoard(query);
+  if (exact) return exact;
+  if (raceFilterCount(query) === 0 && query.offset === 0) return null;
+  return peekExactBoard(unfilteredQuery(query));
 }
 
 export function rememberRaceEntriesBoard(query: RaceEntriesQuery, board: ClaimBoard | null) {
