@@ -89,8 +89,19 @@ test("name-change signature field is an owner spot", () => {
   assert.equal(isSignatureField("visa_es_:signature", "Btn"), false);
 });
 
+test("printed AQHA signature captions become signer spots", async () => {
+  const { isPrintedSignatureLabel } = await import("../src/registry/signSpots.ts");
+  assert.equal(isPrintedSignatureLabel("SELLER/AUTHORIZED AGENT'S SIGNATURE"), true);
+  assert.equal(isPrintedSignatureLabel("PLEASE SIGN HERE"), false);
+  assert.equal(signerOf("SELLER/AUTHORIZED AGENT'S SIGNATURE", "aqha_transfer_report").owner, true);
+  assert.equal(signerOf("CARDHOLDER SIGNATURE", "aqha_transfer_report").who, "Cardholder");
+  assert.equal(signerOf("SIGNATURE of owner of Dam at time of foaling", "aqha_registration_application").owner, true);
+  assert.equal(signerOf("LESSEE/AUTHORIZED AGENT'S SIGNATURE", "aqha_registration_lease_form").owner, false);
+});
+
 test("owner Reply-To prefers the form email, then the account email", () => {
   assert.equal(ownerReplyEmail({ answers: { "Owner email": "owner@example.test" }, accountEmail: "acct@example.test" }), "owner@example.test");
+  assert.equal(ownerReplyEmail({ answers: { "Buyer email address": "buyer@example.test", "Owner email": "owner@example.test" }, accountEmail: "acct@example.test" }), "owner@example.test");
   assert.equal(ownerReplyEmail({ answers: {}, accountEmail: "acct@example.test" }), "acct@example.test");
   assert.equal(ownerReplyEmail({ answers: {}, accountEmail: "" }), "");
 });

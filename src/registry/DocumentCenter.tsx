@@ -39,6 +39,7 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
   const [registry, setRegistry] = useState("");
   const [needBreed, setNeedBreed] = useState(false);
   const [error, setError] = useState("");
+  const [vaultError, setVaultError] = useState("");
   const [open, setOpen] = useState<RegistryForm | null>(null);
   const [vault, setVault] = useState<VaultFile[] | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -52,6 +53,7 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
   function load() {
     let live = true;
     setError("");
+    setVaultError("");
     setHidden(false);
     documentCenterApi
       .list(horse.id)
@@ -77,7 +79,11 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
     documentCenterApi
       .vault(horse.id)
       .then((body) => live && setVault(body.documents ?? []))
-      .catch(() => live && setVault([]));
+      .catch((err) => {
+        if (!live) return;
+        setVault([]);
+        setVaultError(errorText(err, "Horse documents aren't available right now."));
+      });
     papers
       .list(horse.id)
       .then((body) => live && setReturned((body.papers ?? []).filter((paper) => paper.kind === "registration")))
@@ -119,7 +125,12 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
         <p className="care-kicker">Documents</p>
         <h2 id="dc-title">{registry === "AQHA" ? "AQHA forms" : registry === "JC" || registry === "Jockey Club" ? "Jockey Club forms" : "Registry forms"}</h2>
       </div>
-      {error && <p className="cm-error" role="alert">{error}</p>}
+      {error && (
+        <p className="cm-error" role="alert">
+          {error}{" "}
+          <button type="button" className="cm-btn" onClick={() => load()}>Try again</button>
+        </p>
+      )}
       {needBreed && <BreedChoice horse={horse} onSaved={onBreed} />}
       {!needBreed && open && (
         <FormDetail
@@ -202,6 +213,12 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
             load();
           }}
         />
+      )}
+      {vaultError && (
+        <p className="cm-error" role="alert">
+          {vaultError}{" "}
+          <button type="button" className="cm-btn" onClick={() => load()}>Try again</button>
+        </p>
       )}
       <Vault horseId={horse.id} files={vault} onChange={setVault} />
       <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
