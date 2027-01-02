@@ -67,14 +67,15 @@ test("picks, board, and targets show stored auction history instead of Comps pen
   assert.notEqual(commercialValueView(watch![0]!.entry)?.label, "Comps pending");
 });
 
-test("Comps pending stays only when no sale data is on file", () => {
+test("finished no-comps cards say No sale comps on file instead of Comps pending", () => {
   const pending = parseEntry({
     id: "pending",
     horseName: "Thin Card",
     claimingPrice: 12000,
     commercialValueEstimate: null,
+    compCount: 0,
   });
-  assert.equal(commercialValueView(pending!)?.label, "Comps pending");
+  assert.equal(commercialValueView(pending!)?.label, "No sale comps on file");
 });
 
 test("Race Entries minimum score and optional claimers keep server rows when a score is omitted", () => {

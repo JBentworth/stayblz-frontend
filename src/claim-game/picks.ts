@@ -1,6 +1,7 @@
 import { addZoneDays, fmtDay, zoneDateInput } from "../appTime";
 import { parseStayblzScore, STAYBLZ_TIER_LABELS, tierFromStayblzScore } from "../stayblz/stayblzScore";
 import { fixMoneyArticles, pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
+import { formatSaleHistoryText } from "./saleHistory";
 
 export type PickWindow = "today" | "tomorrow" | "week";
 
@@ -467,7 +468,7 @@ export function scoutProse(entry: ClaimEntry): string[] {
     entry.whySummary || entry.whyValue,
     own,
     dam,
-    entry.salesHistoryText || entry.saleNote,
+    formatSaleHistoryText(entry.salesHistoryText || entry.saleNote),
     entry.recordLine,
     brief?.blackTypeNotes ?? "",
     brief?.sireBookNotes ?? "",

@@ -190,7 +190,17 @@ export default function RaceEntries({
       setBoardQuery(query);
       setLoading(false);
       setError("");
-      return;
+      loadRaceEntriesBoard(query, undefined, true)
+        .then((next) => {
+          if (!live || !next) return;
+          if (raceFilterCount(query) === 0 && isWholeWindow(next, pageSize)) localRef.current = true;
+          setBoard(next);
+          setBoardQuery(query);
+        })
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
     }
     if (!boardRef.current) setLoading(true);
     setError("");
