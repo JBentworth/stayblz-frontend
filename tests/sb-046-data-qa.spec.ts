@@ -32,7 +32,7 @@ function meeting(date: string, track: string, slug: string, races = 1) {
   };
 }
 
-async function mock(page: Page, options?: { meetingsDelayMs?: number; meetingsStatus?: number; hangBriefing?: boolean }) {
+async function mock(page: Page, options?: { meetingsDelayMs?: number; meetingsStatus?: number; hangBriefing?: boolean; onBriefing?: () => void }) {
   await page.addInitScript((u) => {
     localStorage.setItem("stayblz.token", "dev-token");
     localStorage.setItem("stayblz.sessionHint", "in");
@@ -95,6 +95,7 @@ async function mock(page: Page, options?: { meetingsDelayMs?: number; meetingsSt
       });
     }
     if (path === "/api/ai/race-briefing") {
+      options?.onBriefing?.();
       if (options?.hangBriefing) return new Promise(() => undefined);
       return json({ title: "Race overview", summary: "A short briefing.", sections: [] });
     }
@@ -131,18 +132,25 @@ test("SB-047: a meeting and race link opens the race dialog", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
 });
 
-test("SB-043: a hung Briefing tab stops and offers Try again", async ({ page }) => {
-  test.setTimeout(40_000);
+test("SB-043: a hung Briefing tab stops and offers Retry", async ({ page }) => {
+  test.setTimeout(70_000);
   const day = todayISO();
-  await mock(page, { hangBriefing: true });
+  let briefingPosts = 0;
+  await mock(page, { hangBriefing: true, onBriefing: () => { briefingPosts += 1; } });
   await page.goto(`/stayblz-data?meeting=${day}-gallops-us-track-${day}-0&race=1`);
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible({ timeout: 8_000 });
   await dialog.getByRole("button", { name: "Briefing" }).click();
   await expect(dialog.getByText("Loading the race briefing…")).toBeVisible({ timeout: 8_000 });
-  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 25_000 });
+  await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible({ timeout: 25_000 });
   await expect(dialog.getByText("Loading the race briefing…")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  const postsBeforeRetry = briefingPosts;
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByText("Loading the race briefing…")).toBeVisible({ timeout: 8_000 });
+  await expect.poll(() => briefingPosts).toBeGreaterThan(postsBeforeRetry);
+  await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible({ timeout: 25_000 });
+  await expect(dialog.getByText("Loading the race briefing…")).toHaveCount(0);
 });
 
 test("SB-056: /account stays up when the saved profile has a bad roles field", async ({ page }) => {

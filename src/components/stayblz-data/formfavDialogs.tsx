@@ -359,6 +359,7 @@ function RaceDialogBody({
         if (attempt !== briefAttempt.current) return;
         if (briefingTimedOut(reason)) {
           setBriefTimedOut(true);
+          setBriefBusy(false);
           try {
             const facts = await aiApi.run("race-briefing", { ...body, factsOnly: true });
             if (attempt !== briefAttempt.current) return;

@@ -458,7 +458,7 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
   expect(runs[1].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20" });
 });
 
-test("a slow briefing keeps a waiting state, then Try again after a timeout sends one more request", async ({ page }) => {
+test("a slow briefing keeps a waiting state, then Retry after a timeout sends one more request", async ({ page }) => {
   let posts = 0;
   const kinds: string[] = [];
   let release: (() => void) | null = null;
