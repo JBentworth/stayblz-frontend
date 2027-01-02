@@ -193,12 +193,22 @@ function feedbackFrom(value: unknown): WatchFeedback {
 
 function reasonFrom(value: unknown): FalseAlarmReason {
   const reason = text(value);
-  return reason === "chores" || reason === "person" || reason === "animal" || reason === "lighting" || reason === "other" ? reason : "";
+  return reason === "chores" ||
+    reason === "person" ||
+    reason === "animal" ||
+    reason === "lighting" ||
+    reason === "other" ||
+    reason === "horse_standing" ||
+    reason === "no_horse" ||
+    reason === "people_in_stall" ||
+    reason === "lighting_or_shadow"
+    ? reason
+    : "";
 }
 
 function alertActionFrom(value: unknown): WatchAlertAction {
   const action = text(value);
-  return action === "cleaning" || action === "normal" || action === "real" || action === "clear_all" ? action : "";
+  return action === "cleaning" || action === "normal" || action === "real" || action === "false_alarm" || action === "clear_all" ? action : "";
 }
 
 function suppressedReasonFrom(value: unknown): WatchSuppressedReason {
@@ -284,6 +294,10 @@ function eventFrom(row: unknown): WatchEvent | null {
       (!snapshotStatus && Boolean(snapshotPath || snapshotUrl)),
     feedback: feedbackFrom(bag.feedback) || feedbackFrom(bag.label),
     feedbackReason: reasonFrom(bag.feedbackReason) || reasonFrom(bag.reason),
+    feedbackNote: text(bag.feedbackNote),
+    feedbackAction: alertActionFrom(bag.feedbackAction),
+    feedbackBy: ackName(bag.feedbackBy) || text(bag.feedbackBy),
+    feedbackAt: text(bag.feedbackAt),
     action: alertActionFrom(bag.action) || alertActionFrom(bag.alertAction),
     actionBy: text(bag.actionBy) || text(bag.alertActionBy),
     actionAt: text(bag.actionAt) || text(bag.alertActionAt),

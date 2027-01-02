@@ -87,10 +87,78 @@ export function isCriticalAlert(event: { type?: string; severity?: string | null
   return severity === "critical" || severity === "high";
 }
 
-export function alertControlErrorMessage(code: string | undefined, fallback: string): string {
+export function alertControlErrorMessage(code: string | undefined, fallback: string, alias?: string): string {
   if (code === "barn_watch_pause_invalid") return "Pause minutes must be 15, 30, or 60.";
   if (code === "barn_watch_alert_action_invalid") return "Choose cleaning, normal, or real.";
+  if (code === "barn_watch_false_alarm_reason_invalid") return "Choose why this alarm was false.";
+  if (
+    code === "barn_watch_alert_note_invalid" ||
+    code === "barn_watch_false_alarm_note_invalid" ||
+    alias === "barn_watch_false_alarm_note_invalid" ||
+    alias === "barn_watch_alert_note_invalid"
+  ) {
+    return "Keep the note to 500 characters.";
+  }
   return fallback;
+}
+
+export function alertNoteErrorAlias(details: Record<string, unknown> | undefined): string | undefined {
+  return typeof details?.alias === "string" ? details.alias : undefined;
+}
+
+export const FALSE_ALARM_CHOICES = [
+  { id: "horse_standing", label: "Horse is standing" },
+  { id: "no_horse", label: "No horse in view" },
+  { id: "people_in_stall", label: "People in the stall" },
+  { id: "lighting_or_shadow", label: "Lighting or shadow" },
+  { id: "other", label: "Something else" },
+] as const;
+
+export function falseAlarmReasonLabel(reason: string): string {
+  if (reason === "horse_standing") return "horse standing";
+  if (reason === "no_horse") return "no horse in view";
+  if (reason === "people_in_stall") return "people in the stall";
+  if (reason === "lighting_or_shadow" || reason === "lighting") return "lighting or shadow";
+  if (reason === "people" || reason === "person") return "people in the stall";
+  if (reason === "chores") return "barn chores";
+  if (reason === "animal") return "another animal";
+  if (reason === "other") return "something else";
+  return reason.replace(/_/g, " ");
+}
+
+export const FEEDBACK_NOTE_MAX = 500;
+
+/** Trim a feedback note. Empty notes are not sent. The field itself stops at 500 characters. */
+export function trimFeedbackNote(value: string): string {
+  return value.trim();
+}
+
+export function markedFalseCopy(reason: string, note = ""): string {
+  const label = falseAlarmReasonLabel(reason);
+  const base = label ? `Marked false: ${label}` : "Marked false alarm";
+  const trimmed = trimFeedbackNote(note);
+  return trimmed ? `${base} — "${trimmed}"` : base;
+}
+
+export function historyFeedbackCopy(event: {
+  feedback?: string;
+  feedbackReason?: string;
+  feedbackNote?: string;
+  feedbackAction?: string;
+  action?: string;
+}): string {
+  const note = trimFeedbackNote(event.feedbackNote ?? "");
+  const action = event.feedbackAction || event.action || "";
+  if (event.feedback === "false_alarm" || action === "false_alarm") return markedFalseCopy(event.feedbackReason ?? "", note);
+  if (event.feedback === "real" || action === "real") return note ? `Marked real — "${note}"` : event.feedback === "real" ? "Marked real" : "";
+  if (action === "cleaning") return note ? `Cleaning — "${note}"` : "";
+  if (action === "normal") return note ? `Normal movement — "${note}"` : "";
+  if (event.feedback === "missed") return "Marked missed";
+  return note ? `"${note}"` : "";
+}
+
+export function falseAlarmToast(critical: boolean): string {
+  return critical ? "Thanks, marked as false alarm" : "Thanks, marked as false alarm · quiet for 1 hour";
 }
 
 export function suppressedReasonLabel(reason: WatchSuppressedReason | string): string {
@@ -124,7 +192,7 @@ export function isPauseLive(pausedUntil: string | null | undefined, now = Date.n
 }
 
 export function actionFeedback(
-  action: "cleaning" | "normal" | "real",
+  action: "cleaning" | "normal" | "real" | "false_alarm",
   event: Pick<WatchEvent, "type" | "cameraName">,
   result: { pausedUntil?: string | null; quietUntil?: string | null },
 ): string {
@@ -133,6 +201,7 @@ export function actionFeedback(
     const until = result.quietUntil ? formatAlertClock(result.quietUntil) : "";
     return until ? `Quiet on ${camera} ${eventTypeWord(event.type)} until ${until}` : `Quiet on ${camera} ${eventTypeWord(event.type)}`;
   }
+  if (action === "false_alarm") return falseAlarmToast(false);
   if (action === "cleaning") {
     const until = result.pausedUntil ? formatAlertClock(result.pausedUntil) : "";
     return until ? `${camera} paused until ${until}` : `${camera} paused`;

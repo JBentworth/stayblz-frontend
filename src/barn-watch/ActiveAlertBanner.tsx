@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import AlertActionButtons from "./AlertActionButtons";
 import AlertSnapshot from "./AlertSnapshot";
+import FeedbackNoteSheet from "./FeedbackNoteSheet";
 import { ackWatchEvent, clearWatchAlerts, listWatchEvents, sendAlertAction } from "./api";
 import {
   actionFeedback,
   alertControlErrorMessage,
+  alertNoteErrorAlias,
+  falseAlarmToast,
+  isCriticalAlert,
   alertGroupLabel,
   alarmsBarLabel,
   clearAllCopy,
@@ -34,6 +39,12 @@ export default function ActiveAlertBanner({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [noteFor, setNoteFor] = useState<{
+    eventIds: string[];
+    action: "cleaning" | "normal" | "real";
+    pauseMinutes?: PauseMinutes;
+  } | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -86,15 +97,16 @@ export default function ActiveAlertBanner({
 
   const actMany = async (
     rows: WatchEvent[],
-    action: "cleaning" | "normal" | "real",
+    action: "cleaning" | "normal" | "real" | "false_alarm",
     pauseMinutes: PauseMinutes | undefined,
     busyKey: string,
+    falseAlarm?: { reason: string; note?: string },
   ) => {
     setBusy(busyKey);
     setError("");
     try {
       let last = null as Awaited<ReturnType<typeof sendAlertAction>> | null;
-      for (const event of rows) last = await sendAlertAction(barnId, event.id, action, pauseMinutes);
+      for (const event of rows) last = await sendAlertAction(barnId, event.id, action, pauseMinutes, falseAlarm);
       const who = user?.displayName || "You";
       const ids = new Set(rows.map((row) => row.id));
       applyRows(
@@ -111,10 +123,16 @@ export default function ActiveAlertBanner({
             : row,
         ),
       );
-      if (last && rows[0]) setFeedback(actionFeedback(action, rows[0], last));
+      if (action === "false_alarm" && rows[0]) {
+        setFeedback(falseAlarmToast(isCriticalAlert(rows[0])));
+        setNoteFor(null);
+      } else if (last && rows[0] && action !== "false_alarm") {
+        setFeedback(actionFeedback(action, rows[0], last));
+        setNoteFor({ eventIds: rows.map((row) => row.id), action, pauseMinutes });
+      }
       if (action === "cleaning" && rows[0]?.cameraId) onCameraPause?.(rows[0].cameraId, last?.pausedUntil ?? null, last?.pausedBy ?? null);
     } catch (caught) {
-      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message, alertNoteErrorAlias(caught.details)) : "The alert could not be updated.");
     } finally {
       setBusy("");
     }
@@ -139,9 +157,39 @@ export default function ActiveAlertBanner({
   return (
     <div className="bw-alerts-stack" data-testid="barn-watch-alarms">
       {feedback ? (
-        <p className="bw-alert-feedback" role="status">
-          {feedback}
-        </p>
+        <BarnWatchToast
+          text={feedback}
+          hold={noteOpen}
+          onAddNote={noteFor ? () => setNoteOpen(true) : undefined}
+          onClose={() => {
+            setFeedback("");
+            setNoteFor(null);
+          }}
+        />
+      ) : null}
+      {noteOpen && noteFor ? (
+        <FeedbackNoteSheet
+          busy={!!busy}
+          onClose={() => setNoteOpen(false)}
+          onSend={(note) => {
+            void (async () => {
+              setBusy("note");
+              setError("");
+              try {
+                for (const eventId of noteFor.eventIds) {
+                  await sendAlertAction(barnId, eventId, noteFor.action, noteFor.pauseMinutes, undefined, note);
+                }
+                setNoteOpen(false);
+                setNoteFor(null);
+                setFeedback("Note saved");
+              } catch (caught) {
+                setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message, alertNoteErrorAlias(caught.details)) : "The note could not be saved.");
+              } finally {
+                setBusy("");
+              }
+            })();
+          }}
+        />
       ) : null}
       {active.length ? (
         <div className="bw-alarm-bar">
@@ -196,7 +244,7 @@ export default function ActiveAlertBanner({
                 <AlertActionButtons
                   event={event}
                   busy={busy === event.id}
-                  onAction={(action, minutes) => void actMany([event], action, minutes, event.id)}
+                  onAction={(action, minutes, falseAlarm) => void actMany([event], action, minutes, event.id, falseAlarm)}
                 />
               ) : (
                 <button type="button" className="bw-alarm-ack" disabled={busy === event.id} onClick={() => void ackMany([event], event.id)}>
@@ -218,7 +266,7 @@ export default function ActiveAlertBanner({
                   <AlertActionButtons
                     event={lead}
                     busy={busy === group.key}
-                    onAction={(action, minutes) => void actMany(group.events, action, minutes, group.key)}
+                    onAction={(action, minutes, falseAlarm) => void actMany(group.events, action, minutes, group.key, falseAlarm)}
                   />
                 ) : (
                   <button
@@ -236,5 +284,42 @@ export default function ActiveAlertBanner({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function BarnWatchToast({
+  text,
+  hold,
+  onAddNote,
+  onClose,
+}: {
+  text: string;
+  hold?: boolean;
+  onAddNote?: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (hold) return;
+    const timer = window.setTimeout(onClose, onAddNote ? 12_000 : 6000);
+    document.body.classList.add("has-bw-toast");
+    return () => {
+      document.body.classList.remove("has-bw-toast");
+      window.clearTimeout(timer);
+    };
+  }, [text, hold, onAddNote, onClose]);
+
+  return createPortal(
+    <div className="bw-toast gx-layer" role="status">
+      <p>{text}</p>
+      {onAddNote ? (
+        <button type="button" className="bw-toast-note" onClick={onAddNote}>
+          Add note
+        </button>
+      ) : null}
+      <button type="button" className="bw-toast-close" aria-label="Dismiss" onClick={onClose}>
+        ×
+      </button>
+    </div>,
+    document.body,
   );
 }
