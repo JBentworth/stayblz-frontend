@@ -89,12 +89,17 @@ export default function FormFav({ view }: { view: View }) {
   }, [attempt, restoring]);
 
   const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(values)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    setParams(next, { replace: options?.replace ?? true });
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const [k, v] of Object.entries(values)) {
+          if (v) next.set(k, v);
+          else next.delete(k);
+        }
+        return next.toString() === current.toString() ? current : next;
+      },
+      { replace: options?.replace ?? true },
+    );
   };
 
   return (
@@ -255,7 +260,12 @@ function MeetingsView({
   const listScrollRef = useRef<number | null>(null);
   const wasMeetingOpenRef = useRef(false);
   const pushedMeetingRef = useRef(false);
+  const meetingClosedRef = useRef(false);
   const pushedRaceRef = useRef(false);
+  const writeParams = (values: Record<string, string>, options?: { replace?: boolean }) => {
+    if (meetingClosedRef.current && values.meeting) return;
+    set(values, options);
+  };
   const prevUrlRaceRef = useRef<string | null>(urlRace);
   const openedUrlRaceRef = useRef(false);
   const holdUrlRaceRef = useRef(false);
@@ -277,17 +287,19 @@ function MeetingsView({
   const openMeetingPanel = (meeting: Meeting) => {
     listScrollRef.current = window.scrollY;
     pushedMeetingRef.current = true;
+    meetingClosedRef.current = false;
     setAutoMeetingKey(null);
-    set({ meeting: meetingPanelKey(meeting), race: "" }, { replace: false });
+    writeParams({ meeting: meetingPanelKey(meeting), race: "" }, { replace: false });
   };
   const closeMeetingPanel = () => {
+    meetingClosedRef.current = true;
+    setAutoMeetingKey(null);
     if (pushedMeetingRef.current) {
       pushedMeetingRef.current = false;
       navigate(-1);
       return;
     }
-    setAutoMeetingKey(null);
-    if (urlMeetingKey) set({ meeting: "", race: "" }, { replace: true });
+    if (urlMeetingKey) writeParams({ meeting: "", race: "" }, { replace: true });
   };
   const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true, briefing = false) => {
     const where = raceWhere(meeting, r);
@@ -299,7 +311,7 @@ function MeetingsView({
     setRace(where);
     if (pushHistory) {
       pushedRaceRef.current = true;
-      set({ race: String(where.race) }, { replace: false });
+      writeParams({ race: String(where.race) }, { replace: false });
     }
   };
   const closeRace = () => {
@@ -345,6 +357,7 @@ function MeetingsView({
       return trackMatch && (!linkDate || item.date === linkDate);
     });
     if (!meeting) return;
+    if (meetingClosedRef.current) return;
     if (linkDate && meeting.date !== linkDate && !urlMeetingKey && !urlRaceId) return;
     const races = Array.isArray(meeting.races) ? meeting.races : [];
     const byId = urlRaceId
@@ -355,9 +368,14 @@ function MeetingsView({
     if (chosen && (urlRaceId || (Number.isInteger(linkRace) && linkRace > 0) || (urlBriefing && !!linkTrack))) {
       openRace(meeting, chosen, false, urlBriefing);
     } else if (urlMeetingKey || (urlBriefing && meeting)) {
-      set({ meeting: meetingPanelKey(meeting) }, { replace: true });
+      const key = meetingPanelKey(meeting);
+      if (urlMeetingKey !== key) writeParams({ meeting: key }, { replace: true });
     }
   }, [data, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
+  useEffect(() => {
+    if (!meetingClosedRef.current || !urlMeetingKey) return;
+    writeParams({ meeting: "", race: "" }, { replace: true });
+  }, [urlMeetingKey]);
   useEffect(() => {
     if (!urlBriefing) return;
     if (race) {
@@ -411,7 +429,7 @@ function MeetingsView({
     if (!data || meetings.loading) return;
     if (urlMeetingKey && !openMeeting) {
       pushedMeetingRef.current = false;
-      set({ meeting: "", race: "" }, { replace: true });
+      writeParams({ meeting: "", race: "" }, { replace: true });
     } else if (autoMeetingKey && !openMeeting) {
       setAutoMeetingKey(null);
     }
