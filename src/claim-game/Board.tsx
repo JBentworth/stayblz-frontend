@@ -50,7 +50,6 @@ import {
   readStoredScoutRules,
   removeScoutRule,
   ruleLabel,
-  sameScoutRules,
   scoutRulesActive,
   writeStoredScoutRules,
   type RankedPick,
@@ -259,10 +258,6 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     let gone = false;
     const boot = new AbortController();
     const local = readStoredScoutRules();
-    const firstPicks = loadPicks(local, dayWindowRef.current, { autoFallback: !userChoseWindow.current });
-    void firstPicks.finally(() => {
-      if (!gone) markRouteReady();
-    });
     (async () => {
       let next = local;
       try {
@@ -277,8 +272,10 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       if (gone || boot.signal.aborted) return;
       setRules(next);
       setDraft(next);
-      if (!sameScoutRules(next, local)) await loadPicks(next, dayWindowRef.current, { autoFallback: !userChoseWindow.current });
-      if (gone || boot.signal.aborted) return;
+      const firstPicks = loadPicks(next, dayWindowRef.current, { autoFallback: !userChoseWindow.current });
+      void firstPicks.finally(() => {
+        if (!gone) markRouteReady();
+      });
       await firstPicks;
       if (gone || boot.signal.aborted) return;
       if (tab === "targets" || tab === "entries") await reloadWatch();

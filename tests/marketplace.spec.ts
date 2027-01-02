@@ -251,7 +251,7 @@ test("listings show every field and filters go to the server in the address", as
     await expect(filters.getByRole("button", { name })).toBeVisible();
   await expect(page.locator(".mp select")).toHaveCount(0);
   await expect(page.locator('.mp input[type="checkbox"]')).toHaveCount(0);
-  await filters.getByRole("searchbox").fill("Ocala");
+  await filters.getByRole("searchbox", { name: "Location" }).fill("Ocala");
   await expect.poll(() => state.queries.at(-1)).toContain("location=Ocala");
   const last = new URLSearchParams(state.queries.at(-1));
   expect(Object.fromEntries(last)).toMatchObject({
@@ -515,7 +515,7 @@ test("a listing with only a video uses its still frame on the card", async ({ pa
   await closeSharePack(page);
   const card = page.getByRole("article", { name: /Only Moving/ });
   const cover = card.locator("img.mkm-card-img");
-  await expect(cover).toHaveAttribute("src", /\/api\/marketplace\/media\/up-\d+\/poster$/);
+  await expect(cover).toHaveAttribute("src", /\/api\/marketplace\/media\/up-\d+\/poster(?:\?w=640)?$/);
   await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(card.locator(".mkm-card-play")).toBeVisible();
 });

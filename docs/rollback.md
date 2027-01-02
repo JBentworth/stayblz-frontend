@@ -1,3 +1,9 @@
+# Jan 2 live-sweep frontend
+
+Before merge, main was `7a6017f1`. After a squash-merge, git revert restores the previous Barn Watch first load, Claim Game picks boot, Nominations shop requests, community sidebar states, Messages media gating, Marketplace browse, Paddock list, nomination detail, phone tab bar margins, and horse-page Add to group sheet. No schema or production data change.
+
+Rollback SHA: `7a6017f1`.
+
 # Barn Office QA money, barn name, and stable load
 
 Before merge, main was `6d64e5f0176d45f84f3a0451abbe0755287cd424`. After a squash-merge, git revert restores the previous dashboard paid-30 total, sidebar barn mismatch on `?stable=`, empty-stable error copy, and the lone Horse profit Ask Anna row. No schema or production data change.

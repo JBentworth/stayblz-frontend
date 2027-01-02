@@ -51,7 +51,7 @@ function marketplaceListingsPath(search: string): string | null {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   if (params.get("tab") === "followed") return null;
   const query = new URLSearchParams();
-  for (const key of ["breed", "discipline", "type", "gender", "color", "priceMin", "priceMax", "ageMin", "ageMax", "heightMin", "heightMax", "location", "sort", "mine"]) {
+  for (const key of ["breed", "discipline", "type", "gender", "color", "priceMin", "priceMax", "ageMin", "ageMax", "heightMin", "heightMax", "location", "q", "sort", "mine"]) {
     const value = (params.get(key) ?? "").trim();
     if (value) query.set(key, value);
   }
@@ -85,9 +85,12 @@ export function prefetchRouteData(href: string) {
     const listings = marketplaceListingsPath(search);
     if (!listings) return;
     once(`marketplace:${listings}`, () => {
-      void api.get(listings).catch(() => undefined);
-      const suffix = listings.includes("?") ? listings.slice(listings.indexOf("?")) : "";
-      void api.get(`/api/public/marketplace${suffix}`).catch(() => undefined);
+      const signedIn = !!cachedUserSnapshot();
+      if (signedIn) void api.get(listings).catch(() => undefined);
+      else {
+        const suffix = listings.includes("?") ? listings.slice(listings.indexOf("?")) : "";
+        void api.get(`/api/public/marketplace${suffix}`).catch(() => undefined);
+      }
     });
     return;
   }
@@ -158,8 +161,8 @@ export function prefetchRouteData(href: string) {
   if (path === "/nominations") {
     const breed = storedBreed();
     once(`nominations:${breed}`, () => {
-      void api.get(`/api/nominations/races?breed=${breed}&limit=100&offset=0`).catch(() => undefined);
       void api.get(`/api/nominations/filters?breed=${breed}`).catch(() => undefined);
+      void api.get("/api/nominations/my-schedule").catch(() => undefined);
     });
   }
 }

@@ -353,16 +353,30 @@ function TopOwners({ title, sort, showEarnings }: { title: string; sort: string;
   );
   const people = load.data;
   if (people && !people.length && !load.error) return null;
+  const showList = !!people?.length && !load.error;
+  const showError = !!load.error && !showList;
+  if (!showEarnings && showError && !load.loading) {
+    return (
+      <section className="cm-card gx-glass">
+        <div className="cm-card-head">
+          <h2>{title}</h2>
+        </div>
+        <LoadNotice loading={false} error={load.error} hasData={false} loadingText={`Loading ${title.toLowerCase()}…`} onRetry={load.retry} />
+      </section>
+    );
+  }
   return (
     <section className="cm-card gx-glass">
       <div className="cm-card-head">
         <h2>{title}</h2>
         <Link className="cm-link" to={`/community?tab=members&sort=${sort}`}>See all</Link>
       </div>
-      <LoadNotice loading={load.loading} error={load.error} hasData={!!people?.length} loadingText={`Loading ${title.toLowerCase()}…`} onRetry={load.retry} />
-      {people && people.length > 0 ? (
+      {showList ? null : (
+        <LoadNotice loading={load.loading} error={showError ? load.error : ""} hasData={false} loadingText={`Loading ${title.toLowerCase()}…`} onRetry={load.retry} />
+      )}
+      {showList ? (
         <ol className="cm-rank">
-          {people.map((p, i) => (
+          {people!.map((p, i) => (
             <li key={p.id}>
               <span className="cm-rank-n">{i + 1}</span>
               <Link to={`/community/people/${p.id}`} className="cm-rank-id">

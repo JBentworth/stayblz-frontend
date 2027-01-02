@@ -270,7 +270,7 @@ export function previewLine(c: {
 }): string {
   const reaction = shownReaction(c.lastReaction);
   if (reaction && (!c.lastMessageAt || toMs(reaction.at) > toMs(c.lastMessageAt))) return reactionLine(reaction);
-  const text = plainText(c.lastMessage);
+  const text = plainText(c.lastMessage).replace(/\*\*/g, "").replace(/__/g, "");
   if (!text) return "No messages yet";
   const who = c.lastMessageMine ? "You" : c.lastSenderName ? firstName(c.lastSenderName) : "";
   const sent = (what: string) => (who ? `${who} sent ${what}.` : `Sent ${what}.`);

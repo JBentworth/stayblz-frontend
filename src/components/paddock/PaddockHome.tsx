@@ -92,7 +92,16 @@ export default function PaddockHome() {
     navigate(`/paddock/${found}`);
   }
 
-  const meetings = useMemo(() => (load.status === "ready" ? load.meetings : []), [load]);
+  const meetings = useMemo(() => {
+    if (load.status !== "ready") return [];
+    const seen = new Set<string>();
+    return load.meetings.filter((meeting) => {
+      const key = meeting.id || meeting.code;
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [load]);
   const live = meetings.filter((m) => m.live.count > 0).sort((a, b) => b.live.count - a.live.count);
   // Every date in view (the week strip and the month), repeating meetings on each of their dates.
   const rangeFrom = Math.min(week, weekStart(month), dayStart(day));
@@ -115,15 +124,16 @@ export default function PaddockHome() {
     for (const o of occurrences) map.set(dayStart(o.at), (map.get(dayStart(o.at)) ?? 0) + 1);
     return map;
   }, [occurrences]);
-  const onDay = occurrences.filter((o) => sameDay(o.at, day));
+  const liveIds = new Set(live.map((meeting) => meeting.id));
+  const onDay = occurrences.filter((o) => sameDay(o.at, day) && !liveIds.has(o.meeting.id));
   const dayUpcoming = onDay.filter((o) => isUpcoming(o.meeting.scheduledFor, o.meeting.durationMinutes, now));
   const dayPast = onDay.filter((o) => !dayUpcoming.includes(o));
   const next = meetings
-    .filter((m) => m.scheduledFor && m.live.count === 0 && startOf(m) > now && !sameDay(startOf(m), day))
+    .filter((m) => m.scheduledFor && m.live.count === 0 && startOf(m) > now && !sameDay(startOf(m), day) && !liveIds.has(m.id))
     .sort((a, b) => startOf(a) - startOf(b))
     .slice(0, 3);
   const recent = meetings
-    .filter((m) => !m.scheduledFor && m.live.count === 0)
+    .filter((m) => !m.scheduledFor && m.live.count === 0 && !liveIds.has(m.id))
     .sort((a, b) => Date.parse(b.lastJoinedAt ?? b.createdAt) - Date.parse(a.lastJoinedAt ?? a.createdAt))
     .slice(0, 8);
   const today = dayStart(now);

@@ -103,22 +103,6 @@ async function loadFirstPage(filter: RaceFilter): Promise<{ races: RaceSummary[]
   };
 }
 
-async function loadEveryPage(filter: RaceFilter): Promise<{ races: RaceSummary[]; total: number | null; rawCount: number }> {
-  let offset = 0;
-  let races: RaceSummary[] = [];
-  let total: number | null = null;
-  let rawCount = 0;
-  for (let guard = 0; guard < 40; guard += 1) {
-    const page = offset === 0 ? await loadFirstPage(filter) : await loadRacePage(filter, offset);
-    races = mergeRaces(races, page.races);
-    total = page.total;
-    rawCount += page.rawCount;
-    if (page.rawCount < RACE_PAGE || (total != null && rawCount >= total) || page.rawCount === 0) break;
-    offset += page.rawCount;
-  }
-  return { races, total, rawCount };
-}
-
 /** Stakes by breed, then state, then track. One list never mixes Quarter Horse and Thoroughbred. */
 export default function StakesDirectory({ fits = {} }: { fits?: Record<string, number> }) {
   const splitOn = useFeatures().stakesUpcomingPast;
@@ -252,7 +236,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     setRaceTotal(null);
     setPageSize(0);
     const filter: RaceFilter = { breed, q: qParam.trim(), state, track, horseId: horse || undefined, status: splitOn ? windowView : undefined };
-    (splitOn ? loadEveryPage(filter) : loadFirstPage(filter))
+    loadFirstPage(filter)
       .then((next) => {
         if (!live) return;
         setRaces(next.races);
@@ -270,7 +254,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     };
   }, [breed, qParam, state, track, horse, attempt, splitOn, windowView]);
 
-  const hasMore = !splitOn && races !== null && pageSize >= RACE_PAGE && (raceTotal == null || pageSize < raceTotal);
+  const hasMore = races !== null && pageSize >= RACE_PAGE && (raceTotal == null || pageSize < raceTotal);
 
   async function loadMore() {
     if (!breed || loadingMore || !races) return;

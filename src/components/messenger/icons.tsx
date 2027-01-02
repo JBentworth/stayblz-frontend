@@ -134,7 +134,7 @@ export function Avatar({
     return (
       <span className={`mx-av mx-av-${size}${group ? " is-group-photo" : ""}`} aria-hidden="true">
         <span className="mx-av-face">
-          <img className="avatar-photo" src={src} alt="" decoding="async" draggable={false} />
+          <img className="avatar-photo" src={src} alt="" decoding="async" draggable={false} loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} />
         </span>
         {dot}
       </span>

@@ -162,6 +162,7 @@ export function DeadlineFacts({
   amountCents,
   amountNote,
   formUrl,
+  hideWhen,
 }: {
   label: string;
   dueOn: string | null;
@@ -174,14 +175,15 @@ export function DeadlineFacts({
   amountCents: number | null;
   amountNote?: string;
   formUrl?: string;
+  hideWhen?: boolean;
 }) {
   const grace = graceLabel(graceDays ?? null, graceNote ?? "");
   const host = formUrl ? siteName(formUrl) : "";
   const basisText = basisLabel(basis ?? "");
   return (
     <div className="nom-facts">
-      <h3>{paymentTitle(label, paymentKind)}</h3>
-      <p>{dueOn ? dayLabel(dueOn) : dueNote || "Due date not stated"}</p>
+      {hideWhen ? null : <h3>{paymentTitle(label, paymentKind)}</h3>}
+      {hideWhen ? null : <p>{dueOn ? dayLabel(dueOn) : dueNote || "Due date not stated"}</p>}
       {basisText || grace ? (
         <p>
           {basisText}

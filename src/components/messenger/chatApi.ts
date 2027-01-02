@@ -43,6 +43,7 @@ export function useChatApi(mode: ChatMode) {
       thread: (id: string, options: { signal?: AbortSignal; before?: string } = {}) =>
         client.get<ThreadResponse>(at(id) + (options.before ? `?before=${encodeURIComponent(options.before)}` : ""), {
           signal: options.signal,
+          priority: "high",
         }),
       /**
        * What changed since `since`. With `v` (from the last answer) the server waits up to `wait` seconds for a change

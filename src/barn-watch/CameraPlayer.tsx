@@ -281,10 +281,13 @@ export default function CameraPlayer({
       setPhase(interrupted ? "interrupted" : "reconnecting");
       reportHealth(interrupted ? "interrupted" : "reconnecting");
       window.clearTimeout(reconnectTimer);
-      const delay = Math.max(
-        reconnectDelayMs(reconnectsRef.current),
-        tokenGateCooldownRemainingMs(Date.now(), barnId, camera.id),
-      );
+      const firstRetry = reconnectsRef.current <= 1;
+      const delay = firstRetry
+        ? 0
+        : Math.max(
+            reconnectDelayMs(reconnectsRef.current),
+            tokenGateCooldownRemainingMs(Date.now(), barnId, camera.id),
+          );
       reconnectTimer = window.setTimeout(() => {
         if (!stopped) setAttempt((n) => n + 1);
       }, delay);

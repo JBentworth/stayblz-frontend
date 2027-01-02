@@ -44,11 +44,25 @@ export default function ChatAvatar({ c, size = "md", presence }: { c: ChatPrevie
   const mediaReady = useContext(ChatMediaReadyContext);
   const photo = useGroupPhoto(c);
   const group = c.kind === "group";
+  const host = photo.host;
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = host.current;
+    if (!el || typeof IntersectionObserver !== "function") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setInView(true);
+    }, { rootMargin: "120px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [host]);
   return (
-    <span ref={photo.host} className="mx-av-host">
+    <span ref={host} className="mx-av-host">
       <Avatar
         name={c.title}
-        id={mediaReady && !group ? c.otherId : null}
+        id={mediaReady && inView && !group ? c.otherId : null}
         group={group}
         people={group ? peopleOf(c) : undefined}
         src={photo.url}
