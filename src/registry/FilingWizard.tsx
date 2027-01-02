@@ -11,7 +11,6 @@ import { aqhaIdFromAnswers, localFormDate, registrationFromAnswers, stampFormFie
 import { ownerReplyEmail } from "./ownerEmail";
 import { PDF_PREP_TIMEOUT_MS } from "./pdfWorker";
 import { useAuth } from "../auth";
-import { GlassDate } from "./DocumentCenter";
 import {
   JOCKEY_CLUB_IR,
   clearDraft,
@@ -20,6 +19,8 @@ import {
   jcSurface,
   mailOvernight,
   mailUsps,
+  officialFormUrl,
+  pdfIsFinal,
   openJockeyClubWindow,
   copyRows,
   filingEmail,
@@ -45,8 +46,8 @@ import {
   describeMarkings,
   passedPhotos,
   patchRegistrationPhotos,
-  resetRegistrationPhotos,
   readMarkingsRecord,
+  resetRegistrationPhotos,
   useRegistrationPhotos,
   type FaceMark,
   type HorseMarkings,
@@ -80,12 +81,19 @@ export default function FilingWizard({
 }) {
   const photos = useRegistrationPhotos(horse.id);
   const { user } = useAuth();
-  const steps = wizardSteps(doc, registry);
+  const steps = wizardSteps(doc, registry, horse);
   const saved = loadDraft(horse.id, doc.key);
   const [index, setIndex] = useState(() => Math.min(saved?.index ?? 0, steps.length - 1));
   const [speed, setSpeed] = useState(saved?.speed ?? "");
   const [payment, setPayment] = useState<"" | "hand" | PaymentMethod>(saved?.payment ?? "");
-  const [answers, setAnswers] = useState<Record<string, string>>(saved?.answers ?? {});
+  const [answers, setAnswers] = useState<Record<string, string>>(() => {
+    const next = { ...(saved?.answers ?? {}) };
+    const registration = String(horse.registrationNumber ?? "").trim();
+    if (registration && !Object.keys(next).some((label) => /registration number/i.test(label) && next[label]?.trim())) {
+      next["Registration number"] = registration;
+    }
+    return next;
+  });
   const [proposedNames, setProposedNames] = useState<string[]>(() => {
     const names = saved?.proposedNames ?? [];
     return [names[0] ?? "", names[1] ?? "", names[2] ?? ""];
@@ -108,7 +116,10 @@ export default function FilingWizard({
   const [pdfPrepError, setPdfPrepError] = useState("");
   const [pdfPrepTick, setPdfPrepTick] = useState(0);
   const [copyValues, setCopyValues] = useState<PrefillValue[] | null>(null);
-  const [discardedNote, setDiscardedNote] = useState("");
+  const [officialUrl, setOfficialUrl] = useState(officialFormUrl(doc));
+  const [pdfFinal, setPdfFinal] = useState(false);
+  const pdfFinalRef = useRef(false);
+  const [markingsNote, setMarkingsNote] = useState("");
   const [inkPrint, setInkPrint] = useState(false);
   const [sendMethod, setSendMethod] = useState<"" | "email" | "mail">("");
   const [emailResult, setEmailResult] = useState<EmailAqhaResult | null>(null);
@@ -142,6 +153,8 @@ export default function FilingWizard({
     setPdfBytes(null);
     setSignedBytes(null);
     setApplySignature(false);
+    pdfFinalRef.current = false;
+    setPdfFinal(false);
     setPdfPrepError("");
   }, [payloadKey]);
 
@@ -185,12 +198,13 @@ export default function FilingWizard({
     setPdfBytes(null);
     setSignedBytes(null);
     setApplySignature(false);
+    setPdfFinal(false);
     setPdfPrepError("");
     setInkPrint(false);
     setCopyValues(null);
     setDiscardOpen(false);
-    setDiscardedNote("Draft discarded.");
     onDiscarded?.();
+    onClose();
   }
 
   function advance() {
@@ -230,14 +244,9 @@ export default function FilingWizard({
   async function acceptMarkings() {
     const description = (photos.chart.description || describeMarkings(photos.chart)).trim();
     if (!description) return;
+    setMarkingsNote("");
     try {
-      const savedMarkings = await api.put<unknown>(`/api/my-horses/${horse.id}/markings/confirm`, {
-        status: "confirmed",
-        description,
-        face: photos.chart.face,
-        legs: photos.chart.legs,
-        markings: { face: photos.chart.face, legs: photos.chart.legs, description },
-      });
+      const savedMarkings = await api.put<unknown>(`/api/my-horses/${horse.id}/markings/confirm`, { description });
       const next = readMarkingsRecord(savedMarkings);
       patchRegistrationPhotos(horse.id, {
         confirmed: true,
@@ -245,8 +254,16 @@ export default function FilingWizard({
         draft: next?.chart.description || description,
         svg: next?.svg || photos.svg,
       });
-    } catch {
-      patchRegistrationPhotos(horse.id, { confirmed: true, draft: description, chart: { ...photos.chart, description } });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 503 && error.code === "schema_pending") {
+        setMarkingsNote("Marking confirmation is not available yet.");
+        return;
+      }
+      if (error instanceof ApiError && error.status === 404) {
+        patchRegistrationPhotos(horse.id, { confirmed: true, draft: description, chart: { ...photos.chart, description } });
+        return;
+      }
+      setMarkingsNote(error instanceof ApiError ? error.message : "Markings could not be confirmed. Try again.");
     }
   }
 
@@ -270,28 +287,34 @@ export default function FilingWizard({
     if (!sign && pdfBytes) return pdfBytes;
     const res = await documentCenterApi.prefill(horse.id, doc.key, payload(sign), signal);
     const type = res.headers.get("content-type") || "";
+    const finalPdf = pdfIsFinal(res.headers);
     if (!type.includes("pdf")) {
-      const body = (await res.json()) as { values?: PrefillValue[]; officialUrl?: string | null; pdfUrl?: string | null };
+      const body = (await res.json()) as { values?: PrefillValue[]; officialUrl?: string | null; officialFormUrl?: string | null; pdfUrl?: string | null };
       setCopyValues(Array.isArray(body.values) ? body.values : []);
+      setOfficialUrl(officialFormUrl(doc, body.officialFormUrl || body.officialUrl || body.pdfUrl));
       setNote("This form is filled on the registry site. The values are ready to copy.");
       setPdfPrepError("");
       return null;
     }
     let bytes = new Uint8Array(await res.arrayBuffer());
-    try {
-      bytes = await stampFormFields(bytes, {
-        registrationNumber: registrationFromAnswers(answers, horse.registrationNumber ?? ""),
-        aqhaId: aqhaIdFromAnswers(answers),
-        date: localFormDate(),
-      });
-    } catch {
-      // Keep the backend PDF if an identity box rejects a stamp. Step 9 still has to open.
-    }
-    if (payment === "card" && card.number) {
+    pdfFinalRef.current = finalPdf;
+    setPdfFinal(finalPdf);
+    if (!finalPdf) {
       try {
-        bytes = await stampCard(bytes, card);
+        bytes = await stampFormFields(bytes, {
+          registrationNumber: registrationFromAnswers(answers, horse.registrationNumber ?? ""),
+          aqhaId: aqhaIdFromAnswers(answers),
+          date: localFormDate(),
+        });
       } catch {
-        // Keep the backend PDF if a card box rejects a stamp. Step 9 still has to open.
+        // Keep the backend PDF if an identity box rejects a stamp. Step 9 still has to open.
+      }
+      if (payment === "card" && card.number) {
+        try {
+          bytes = await stampCard(bytes, card);
+        } catch {
+          // Keep the backend PDF if a card box rejects a stamp. Step 9 still has to open.
+        }
       }
     }
     if (sign) {
@@ -431,17 +454,17 @@ export default function FilingWizard({
         </ol>
       </div>
       <div className="fw-body gx-glass">
-        {discardedNote && <p className="care-note" role="status">{discardedNote}</p>}
         {draftStarted && (
-          <button type="button" className="cm-btn fw-discard" onClick={() => { setDiscardedNote(""); setDiscardOpen(true); }}>Discard draft</button>
+          <button type="button" className="cm-btn fw-discard" onClick={() => setDiscardOpen(true)}>Discard draft</button>
         )}
         <div key={`${step.id}-${step.label}`} className="fw-step-pane">
         {step.id === "photos" && <Photos photos={photos} onFile={addPhoto} />}
-        {step.id === "markings" && <Markings photos={photos} horseId={horse.id} onAccept={() => void acceptMarkings()} />}
+        {step.id === "markings" && <Markings photos={photos} horseId={horse.id} note={markingsNote} onAccept={() => void acceptMarkings()} />}
         {step.id === "details" && (
           <Details
             horse={horse}
             markings={photos.confirmed ? photos.draft : ""}
+            registrationNumber={answers["Registration number"] || horse.registrationNumber || ""}
             onYes={advance}
           />
         )}
@@ -456,6 +479,7 @@ export default function FilingWizard({
             doc={doc}
             label={step.field || step.label}
             certificate={!!step.certificate}
+            optional={!!step.optional}
             value={answers[step.field || step.label] ?? ""}
             onChange={(value) => setAnswers((current) => ({ ...current, [step.field || step.label]: value }))}
             onNext={advance}
@@ -475,10 +499,16 @@ export default function FilingWizard({
         {step.id === "sign" && (
           <>
             {note && <p className={copyValues ? "care-note" : "cm-error"} role={copyValues ? "status" : "alert"}>{note}</p>}
+            {/international/i.test(doc.key) ? (
+              <p className="care-note">
+                Official form:{" "}
+                <a href={officialUrl} target="_blank" rel="noreferrer">Open official AQHA form</a>
+              </p>
+            ) : null}
             {copyValues ? (
               <ValuesSign
                 values={copyValues}
-                officialUrl={doc.officialPageUrl || doc.pdfUrl || doc.onlineUrl}
+                officialUrl={officialUrl}
                 onContinue={() => { setInkPrint(true); advance(); }}
               />
             ) : (
@@ -488,6 +518,8 @@ export default function FilingWizard({
                 prepError={pdfPrepError}
                 onRetryPrep={retryPdfPrep}
                 signaturesRequired={doc.signaturesRequired ?? 1}
+                signatureSpots={doc.signatureSpots}
+                pdfFinal={pdfFinal}
                 onInk={downloadForInk}
                 onUploaded={advance}
                 onStamped={(bytes) => { setSignedBytes(bytes); setApplySignature(true); }}
@@ -495,8 +527,11 @@ export default function FilingWizard({
                 onContinue={advance}
                 onApplySaved={async () => {
                   setApplySignature(true);
-                  void ensurePdf(true);
-                  return null;
+                  if (!pdfFinalRef.current) {
+                    void ensurePdf(true);
+                    return null;
+                  }
+                  return ensurePdf(true);
                 }}
               />
             )}
@@ -534,6 +569,9 @@ export default function FilingWizard({
             method={sendMethod}
             inkPrint={inkPrint}
             replyEmail={doc.replyToEmail || doc.ownerEmail || ownerReplyEmail({ answers, accountEmail: user?.email })}
+            buyerEmail={buyerEmailFromAnswers(answers)}
+            officialUrl={officialUrl}
+            showOfficial={/international/i.test(doc.key)}
             busy={emailBusy}
             error={emailError}
             result={emailResult}
@@ -631,7 +669,7 @@ function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview
   );
 }
 
-function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof useRegistrationPhotos>; horseId: string; onAccept: () => void }) {
+function Markings({ photos, horseId, note = "", onAccept }: { photos: ReturnType<typeof useRegistrationPhotos>; horseId: string; note?: string; onAccept: () => void }) {
   const [leg, setLeg] = useState<LegName>("leftFore");
   const typed = photos.aiOff || !photos.svg;
   const ready = !!describeMarkings(photos.chart).trim() || !!photos.chart.description.trim();
@@ -679,6 +717,12 @@ function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof use
         <span>Notes</span>
         <textarea rows={2} value={photos.chart.description} onChange={(event) => write({ ...photos.chart, description: event.target.value })} />
       </label>
+      {note && (
+        <div className="fw-send-fail" role="alert">
+          <p>{note}</p>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={onAccept}>Try again</button>
+        </div>
+      )}
       <div className="fw-dock">
         <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onAccept}>Looks right</button>
       </div>
@@ -689,6 +733,7 @@ function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof use
 function Details({
   horse,
   markings,
+  registrationNumber = "",
   speed,
   jc,
   rush,
@@ -697,6 +742,7 @@ function Details({
 }: {
   horse: HorseDetail;
   markings: string;
+  registrationNumber?: string;
   speed?: "" | "regular" | "rush";
   jc?: boolean;
   rush?: number;
@@ -709,6 +755,7 @@ function Details({
     ["Sire", horse.sire],
     ["Dam", horse.dam],
     ["Foaled", horse.foaledYear ? String(horse.foaledYear) : ""],
+    ["Registration number", registrationNumber],
     ["Markings", markings],
   ].filter(([, value]) => value);
   const combined = speed !== undefined && onSpeed;
@@ -721,9 +768,9 @@ function Details({
       {combined ? (
         <div className="fw-dock">
           <p className="care-note">Choose a speed. Nothing is selected until you tap.</p>
-          <div className="fw-choice">
-            <button type="button" className="fw-card" aria-pressed={speed === "regular"} onClick={() => onSpeed("regular")}><strong>Regular</strong><small>Standard handling</small></button>
-            <button type="button" className="fw-card" aria-pressed={speed === "rush"} onClick={() => onSpeed("rush")}>
+          <div className="fw-choice" role="radiogroup" aria-label="How fast should it go?">
+            <button type="button" className="fw-card" role="radio" aria-checked={speed === "regular"} aria-pressed={speed === "regular"} onClick={() => onSpeed("regular")}><strong>Regular</strong><small>Standard handling</small></button>
+            <button type="button" className="fw-card" role="radio" aria-checked={speed === "rush"} aria-pressed={speed === "rush"} onClick={() => onSpeed("rush")}>
               <strong>Rush</strong>
               <small>{jc ? "Check the current fee" : rush ? `Extra $${rush}` : "Extra $100"}</small>
             </button>
@@ -785,7 +832,7 @@ function NameChoices({ names, onChange, onNext }: { names: string[]; onChange: (
   );
 }
 
-function FieldQuestion({ doc, label, certificate, value, onChange, onNext }: { doc: RegistryForm; label: string; certificate: boolean; value: string; onChange: (value: string) => void; onNext: () => void }) {
+function FieldQuestion({ doc, label, certificate, optional = false, value, onChange, onNext }: { doc: RegistryForm; label: string; certificate: boolean; optional?: boolean; value: string; onChange: (value: string) => void; onNext: () => void }) {
   const question = questionFor(doc, label);
   const chosen = decodeChoices(value);
   const choice = question.kind === "choice" || question.kind === "checkbox";
@@ -795,7 +842,10 @@ function FieldQuestion({ doc, label, certificate, value, onChange, onNext }: { d
       {certificate ? (
         <p>This stays on the breeder's certificate. Stayblz doesn't change it.</p>
       ) : question.kind === "date" ? (
-        <GlassDate label={label} value={value} onChange={onChange} />
+        <label className="dc-field">
+          <span>{label}</span>
+          <input value={value} inputMode="numeric" placeholder="MM/DD/YYYY" autoComplete="off" onChange={(event) => onChange(event.target.value)} />
+        </label>
       ) : choice ? (
         <div className="fw-choice" role={question.multiple ? "group" : "radiogroup"} aria-label={label}>
           {question.options.map((option) => {
@@ -835,7 +885,7 @@ function FieldQuestion({ doc, label, certificate, value, onChange, onNext }: { d
         </label>
       )}
       <div className="fw-dock">
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!certificate && !value.trim()} onClick={onNext}>Next</button>
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!certificate && !optional && !value.trim()} onClick={onNext}>Next</button>
       </div>
     </div>
   );
@@ -852,7 +902,7 @@ function ValuesSign({ values, officialUrl, onContinue }: { values: PrefillValue[
         ))}
       </ul>
       <div className="fw-dock">
-        {officialUrl && <a className="cm-btn" href={officialUrl} target="_blank" rel="noreferrer">Open official form</a>}
+        {officialUrl && <a className="cm-btn" href={officialUrl} target="_blank" rel="noreferrer">Open official AQHA form</a>}
         <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
       </div>
     </div>
@@ -864,9 +914,9 @@ function Options({ speed, jc, rush, onChoose }: { speed: "" | "regular" | "rush"
     <div className="fw-screen">
       <h3>How fast should it go?</h3>
       <p className="care-note">Tap one. It moves on by itself. Nothing is checked until you choose.</p>
-      <div className="fw-choice fw-dock">
-        <button type="button" className="fw-card" aria-pressed={speed === "regular"} onClick={() => onChoose("regular")}><strong>Regular</strong><small>Standard handling</small></button>
-        <button type="button" className="fw-card" aria-pressed={speed === "rush"} onClick={() => onChoose("rush")}>
+      <div className="fw-choice fw-dock" role="radiogroup" aria-label="How fast should it go?">
+        <button type="button" className="fw-card" role="radio" aria-checked={speed === "regular"} aria-pressed={speed === "regular"} onClick={() => onChoose("regular")}><strong>Regular</strong><small>Standard handling</small></button>
+        <button type="button" className="fw-card" role="radio" aria-checked={speed === "rush"} aria-pressed={speed === "rush"} onClick={() => onChoose("rush")}>
           <strong>Rush</strong>
           <small>{jc ? "Check the current fee" : rush ? `Extra $${rush}` : "Extra $100"}</small>
         </button>
@@ -1004,6 +1054,9 @@ function Send({
   method,
   inkPrint,
   replyEmail,
+  buyerEmail,
+  officialUrl,
+  showOfficial,
   busy,
   error,
   result,
@@ -1033,6 +1086,9 @@ function Send({
   method: "" | "email" | "mail";
   inkPrint: boolean;
   replyEmail: string;
+  buyerEmail: string;
+  officialUrl: string;
+  showOfficial: boolean;
   busy: boolean;
   error: string;
   result: EmailAqhaResult | null;
@@ -1048,7 +1104,7 @@ function Send({
 }) {
   const fee = speed === "rush" ? (rush ? `Rush · extra $${rush}` : "Rush") : "Regular";
   const unsigned = roster.filter((row) => !row.signed).map((row) => row.who);
-  const still = inkPrint ? "You" : unsigned.length ? unsigned.join(", ") : roster.length ? "Signed" : "One owner signature";
+  const still = inkPrint ? "Owner" : unsigned.length ? unsigned.join(", ") : roster.length ? "Signed" : "One owner signature";
   const sheetLabel = inkPrint ? "Form to print & sign" : "Signed form";
   if (result) {
     return (
@@ -1091,7 +1147,14 @@ function Send({
         </div>
       )}
       <p>{email ? "Print the filled and signed PDF, or email it straight to AQHA. Reply-To and CC go to the owner email on the form so AQHA responses land in that inbox." : "Print the filled and signed PDF and mail it to AQHA. This form is not emailed."}</p>
-      {email && replyEmail ? <p>Reply-To and CC: <strong>{replyEmail}</strong></p> : null}
+      {replyEmail ? <p>Reply-To: <strong>{replyEmail}</strong></p> : null}
+      {buyerEmail ? <p>Buyer email: <strong>{buyerEmail}</strong></p> : null}
+      {showOfficial && officialUrl ? (
+        <p>
+          Official form:{" "}
+          <a href={officialUrl} target="_blank" rel="noreferrer">Open official AQHA form</a>
+        </p>
+      ) : null}
       <ul className="fw-summary fw-packet">
         <li><span>Horse</span><strong>{horse.name}</strong></li>
         <li><span>Form</span><strong>{title}</strong></li>
@@ -1132,7 +1195,7 @@ function Send({
       {error && (
         <div className="fw-send-fail" role="alert">
           <p>{error}</p>
-          <button type="button" className="cm-btn cm-btn-primary" onClick={onRetry}>Retry</button>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={onRetry}>Try again</button>
         </div>
       )}
     </div>
@@ -1257,6 +1320,13 @@ function CheckIcon() {
       <path d="M5 12.5 9.5 17 19 7" />
     </svg>
   );
+}
+
+function buyerEmailFromAnswers(answers: Record<string, string>) {
+  for (const [label, value] of Object.entries(answers)) {
+    if (/buyer email/i.test(label) && value.trim().includes("@")) return value.trim();
+  }
+  return "";
 }
 
 function holdThen(run: () => void) {

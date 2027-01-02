@@ -7,7 +7,11 @@ import { filingPayload } from "../src/registry/filingPayload.ts";
 import { aqhaIdFromAnswers, localFormDate, registrationFromAnswers, stampFormFields } from "../src/registry/formStamp.ts";
 import { ownerReplyEmail } from "../src/registry/ownerEmail.ts";
 import { PDF_WORKER_SRC, pdfWorkerSrc } from "../src/registry/pdfWorker.ts";
-import { isSignatureField, signerOf } from "../src/registry/signSpots.ts";
+import { isSignatureField, roleLabel, signerOf } from "../src/registry/signSpots.ts";
+import { isManualSignField } from "../src/registry/filingPayload.ts";
+import { pdfIsFinal, wizardMissing } from "../src/registry/filingWizardUtils.ts";
+import { proposedNameList } from "../src/registry/filingPayload.ts";
+import { questionFor } from "../src/registry/formQuestions.ts";
 
 async function nameChangeCardPdf() {
   const pdf = await PDFDocument.create();
@@ -97,6 +101,44 @@ test("printed AQHA signature captions become signer spots", async () => {
   assert.equal(signerOf("CARDHOLDER SIGNATURE", "aqha_transfer_report").who, "Cardholder");
   assert.equal(signerOf("SIGNATURE of owner of Dam at time of foaling", "aqha_registration_application").owner, true);
   assert.equal(signerOf("LESSEE/AUTHORIZED AGENT'S SIGNATURE", "aqha_registration_lease_form").owner, false);
+  assert.equal(signerOf("SIGNATURE OF OWNER / AUTHORIZED AGENT", "aqha_horse_name_change").who, "Owner");
+  assert.equal(roleLabel("You", "SIGNATURE OF OWNER / AUTHORIZED AGENT", "aqha_horse_name_change"), "Owner");
+  assert.equal(roleLabel("You", "SELLER/AUTHORIZED AGENT'S SIGNATURE", "aqha_transfer_report"), "Seller");
+  assert.equal(roleLabel("Cardholder", "CARDHOLDER SIGNATURE", "aqha_horse_name_change"), "Cardholder");
+  assert.equal(roleLabel("Stallion owner", "SIGNATURE OF RECORDED OWNER/AUTHORIZED AGENT/LESSEE OF STALLION", "aqha_stallion_breeding_report"), "Stallion owner");
+  assert.equal(roleLabel("Dam owner", "SIGNATURE of owner of Dam at time of foaling", "aqha_registration_application"), "Dam owner");
+  assert.equal(signerOf("SIGNATURE OF RECORDED OWNER/AUTHORIZED AGENT/LESSEE OF STALLION AT TIME OF SERVICE", "aqha_stallion_breeding_report").who, "Stallion owner");
+});
+
+test("final PDF header skips client restamping and names keep spaces", () => {
+  assert.equal(pdfIsFinal({ get: (name) => (name.toLowerCase() === "x-stayblz-pdf-final" ? "1" : null) }), true);
+  assert.equal(pdfIsFinal({ get: () => null }), false);
+  assert.deepEqual(proposedNameList(["QA Test star"]), ["QA Test star"]);
+  const genetic = questionFor({
+    key: "aqha_registration_application",
+    title: "REGISTRATION APPLICATION",
+    fields: [{ label: "Genetic testing selections (DNA/PV, panel, HYPP, coat color)", input: "choice", choices: [{ value: "dna/pv", label: "DNA/PV" }, { value: "hypp", label: "HYPP test" }] }],
+  }, "Genetic testing selections (DNA/PV, panel, HYPP, coat color)");
+  assert.equal(genetic.kind, "checkbox");
+  assert.deepEqual(genetic.options, ["DNA/PV", "HYPP test"]);
+  const sale = questionFor({
+    key: "aqha_transfer_report",
+    title: "TRANSFER REPORT",
+    fields: [{ label: "Date of Sale", input: "date" }],
+  }, "Date of Sale");
+  assert.equal(sale.kind, "date");
+});
+
+test("fill-in dates stay wizard questions and required QA inputs are listed", () => {
+  assert.equal(isManualSignField("Date of birth (MM/DD/YYYY)"), false);
+  assert.equal(isManualSignField("Date of sale / date possession of horse actually changed (MM/DD/YYYY)"), false);
+  assert.equal(isManualSignField("Lease dates (from - to)"), false);
+  assert.equal(isManualSignField("Signature of owner / authorized agent"), true);
+  const corrected = wizardMissing({ key: "aqha_corrected_certificate", title: "CORRECTED CERTIFICATE", prefill: { total: 2, filled: 2, missing: [] } });
+  assert.ok(corrected.includes("COLOR - correct horse color"));
+  assert.ok(corrected.includes("GENDER - correct horse gender"));
+  const lease = wizardMissing({ key: "aqha_registration_lease_form", title: "REGISTRATION LEASE FORM", prefill: { total: 1, filled: 0, missing: ["Lease dates (from - to)"] } });
+  assert.deepEqual(lease.filter((label) => /lease/i.test(label)), ["Lease start date", "Lease end date"]);
 });
 
 test("owner Reply-To prefers the form email, then the account email", () => {

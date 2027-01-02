@@ -210,7 +210,9 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   let taps = 0;
   const click = async (name: string | RegExp) => {
     taps += 1;
-    await page.getByRole("button", { name }).click();
+    const button = page.getByRole("button", { name });
+    if (await button.count()) await button.click();
+    else await page.getByRole("radio", { name }).click();
   };
   await expect(fileNext(page)).toBeVisible();
   await page.evaluate(() => {
@@ -368,7 +370,9 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   let desktop = 0;
   const tap = async (name: string | RegExp) => {
     desktop += 1;
-    await page.getByRole("button", { name }).click();
+    const button = page.getByRole("button", { name });
+    if (await button.count()) await button.click();
+    else await page.getByRole("radio", { name }).click();
   };
   const shot = async (name: string) => {
     await settle(page);
@@ -491,7 +495,9 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
   let taps = 0;
   const click = async (name: string | RegExp) => {
     taps += 1;
-    await page.getByRole("button", { name }).click();
+    const button = page.getByRole("button", { name });
+    if (await button.count()) await button.click();
+    else await page.getByRole("radio", { name }).click();
   };
   taps += 1;
   await fileNext(page).click();

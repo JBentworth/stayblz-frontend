@@ -44,6 +44,7 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
   const [vault, setVault] = useState<VaultFile[] | null>(null);
   const [hidden, setHidden] = useState(false);
   const [wizard, setWizard] = useState<RegistryForm | null>(null);
+  const [discardedNote, setDiscardedNote] = useState("");
   const [returned, setReturned] = useState<HorsePaper[]>([]);
   const [jcTick, setJcTick] = useState(0);
   const [params, setParams] = useSearchParams();
@@ -125,6 +126,7 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
         <p className="care-kicker">Documents</p>
         <h2 id="dc-title">{registry === "AQHA" ? "AQHA forms" : registry === "JC" || registry === "Jockey Club" ? "Jockey Club forms" : "Registry forms"}</h2>
       </div>
+      {discardedNote && <p className="care-note" role="status">{discardedNote}</p>}
       {error && (
         <p className="cm-error" role="alert">
           {error}{" "}
@@ -172,7 +174,7 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
                   const form = { ...doc, category: group.category };
                   return (
                     <li key={doc.key}>
-                      <button type="button" className="dc-form" onClick={() => (flags.filingWizard ? setWizard(form) : setOpen(form))}>
+                      <button type="button" className="dc-form" onClick={() => { setDiscardedNote(""); flags.filingWizard ? setWizard(form) : setOpen(form); }}>
                         <span className="dc-form-icon" aria-hidden="true">
                           <DocIcon />
                         </span>
@@ -227,6 +229,8 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
           <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} onDiscarded={() => {
             clearJcProgress(horse.id, wizard.key);
             setJcTick((value) => value + 1);
+            setDiscardedNote("Draft discarded.");
+            setWizard(null);
           }} onJcOpened={() => {
             localStorage.setItem(jcProgressKey(horse.id, wizard.key), "1");
             setWizard(null);

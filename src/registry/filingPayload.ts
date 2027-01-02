@@ -78,6 +78,22 @@ export function answersForApi(answers: Record<string, string>) {
     out[answerKey(label)] = clean;
     if (answerKey(label) !== label) out[label] = clean;
   }
+  const leaseStart = (answers["Lease start date"] ?? "").trim();
+  const leaseEnd = (answers["Lease end date"] ?? "").trim();
+  if (leaseStart || leaseEnd) {
+    const range = [leaseStart, leaseEnd].filter(Boolean).join(" - ");
+    out["Lease dates (from - to)"] = range;
+    out["lease.dates"] = range;
+  }
+  const secondaryName = (answers["Secondary party name"] ?? "").trim();
+  const secondaryAddress = (answers["Secondary party address"] ?? "").trim();
+  if (secondaryName || secondaryAddress) {
+    const combined = [secondaryName, secondaryAddress].filter(Boolean).join(", ");
+    out["Part 1: name and address of secondary party (if given to someone)"] = combined;
+    out["duplicate.secondary"] = combined;
+    if (secondaryName) out["duplicate.secondary_name"] = secondaryName;
+    if (secondaryAddress) out["duplicate.secondary_address"] = secondaryAddress;
+  }
   return out;
 }
 
@@ -140,5 +156,7 @@ export function isNameChoiceField(label: string) {
 }
 
 export function isManualSignField(label: string) {
-  return /signature|\bdate\b/i.test(label);
+  const clean = label.replace(/\s+/g, " ").trim();
+  if (/date of birth|birthdate|date of sale|lease dates|lease start|lease end|foaled/i.test(clean)) return false;
+  return /signature/i.test(clean) || /^(date|date signed)$/i.test(clean);
 }
