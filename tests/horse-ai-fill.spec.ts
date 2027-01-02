@@ -100,7 +100,61 @@ const bundleFill = {
   billing: { billed: true, priceCents: 10, cached: false, complimentary: false },
 };
 
-type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail" | "bundle" | "transient" | "regRoot";
+const storedFallbackFill = {
+  matched: true,
+  partial: false,
+  code: "matched",
+  liveLookupUnavailable: true,
+  source: "stayblz_records",
+  profile: {
+    name: "Bundle Doe",
+    breed: "Quarter Horse",
+    sex: "mare",
+    foaledYear: 2004,
+    color: "Sorrel",
+    sire: "Hennessy",
+    dam: "Oh Whatta Knockout",
+    damSire: "Holland Ease",
+    status: null,
+    trainer: null,
+    location: null,
+    stateBred: null,
+    inFoalTo: null,
+    coverDate: null,
+    description: null,
+    registrationNumber: "4847210",
+  },
+  filledFields: ["breed", "sex", "foaledYear", "color", "sire", "dam", "damSire", "registrationNumber"],
+  missingFields: ["status", "trainer", "location"],
+  sources: ["Stayblz records"],
+  note: "Live lookup unavailable — showing Stayblz data.",
+  providerFailures: [
+    { provider: "gemini", reason: "Gemini returned HTTP 402.", code: "provider_payment_required" },
+    { provider: "xai", reason: "xAI returned HTTP 402.", code: "provider_payment_required" },
+  ],
+  billing: { billed: false, priceCents: 10, cached: false, complimentary: true },
+};
+
+const liveLookupUnavailableFill = {
+  matched: false,
+  partial: false,
+  transient: true,
+  code: "live_lookup_unavailable",
+  liveLookupUnavailable: true,
+  source: "none",
+  profile: {},
+  filledFields: [],
+  missingFields: [],
+  sources: [],
+  note: "Live lookup is unavailable. Try again.",
+  providerFailures: [
+    { provider: "gemini", reason: "Gemini returned HTTP 402.", code: "provider_payment_required" },
+    { provider: "xai", reason: "xAI returned HTTP 402.", code: "provider_payment_required" },
+  ],
+  billing: { billed: false, priceCents: 10, cached: false, complimentary: true },
+};
+
+type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail" | "bundle" | "transient" | "regRoot" | "storedFallback" | "liveUnavailable";
 
 async function install(page: Page, mode: FillMode, lookup?: Record<string, unknown>) {
   const fills: unknown[] = [];
@@ -161,6 +215,8 @@ async function fulfill(
       return json({ matched: false, partial: false, transient: true, profile: {}, filledFields: [], missingFields: [], sources: [], note: "AI Fill could not finish. Try again.", billing: { billed: false, priceCents: 10, cached: false, complimentary: true } });
     }
     if (mode === "bundle") return json(bundleFill);
+    if (mode === "storedFallback") return json(storedFallbackFill);
+    if (mode === "liveUnavailable") return json(liveLookupUnavailableFill);
     if (mode === "regRoot") {
       return json({
         ...bundleFill,
@@ -793,6 +849,68 @@ test("AI Fill fills Registration Number from a root registration_number", async 
   await headerFill(page).click();
   await expect(dialog.getByLabel("Registration Number")).toHaveValue("4847210");
 });
+
+for (const viewport of [
+  { name: "desktop", width: 1280, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`stored-records fallback fills Bundle Doe and shows the live lookup notice on ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await install(page, "storedFallback");
+    await openAddHorse(page);
+    const dialog = page.getByRole("dialog", { name: "Add a horse" });
+    await dialog.getByLabel("Registered name").fill("Bundle Doe");
+    await dialog.locator("#horse-field-sire").fill("Hennesey");
+    await headerFill(page).click();
+    await expect(dialog.locator("#horse-field-sire")).toHaveValue("Hennessy");
+    await expect(dialog.getByLabel("Registration Number")).toHaveValue("4847210");
+    await expect(dialog.locator("#horse-field-foaledYear")).toHaveValue("2004");
+    await expect(dialog.locator("#horse-field-color")).toHaveValue("Sorrel");
+    await expect(dialog.getByRole("radio", { name: "Mare" })).toBeChecked();
+    await expect(dialog.locator("#horse-field-dam")).toHaveValue("Oh Whatta Knockout");
+    await expect(dialog.getByLabel("Dam Sire")).toHaveValue("Holland Ease");
+    const fallbackNotice = page.getByText("Live lookup unavailable — filled from Stayblz records");
+    await expect(fallbackNotice).toBeVisible();
+    await expect(fallbackNotice).toBeInViewport();
+    await expect(page.getByText(/could not finish/i)).toHaveCount(0);
+    await expect(dialog.getByText("No public records found yet")).toHaveCount(0);
+  });
+
+  test(`live lookup unavailable with no records asks for manual entry on ${viewport.name}`, async ({ page }) => {
+    const api = await install(page, "liveUnavailable");
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await openAddHorse(page);
+    const dialog = page.getByRole("dialog", { name: "Add a horse" });
+    await dialog.getByLabel("Registered name").fill("No Stored Payment Horse");
+    await dialog.locator("#horse-field-sire").fill("Unknown Sire");
+    await headerFill(page).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Live lookup is temporarily unavailable. Enter details manually or try again later.",
+    );
+    const tryAgain = page.getByRole("button", { name: "Try again" });
+    await expect(tryAgain).toBeVisible();
+    await expect(tryAgain).toBeInViewport();
+    await expect(page.getByText(/could not finish/i)).toHaveCount(0);
+    await expect(dialog.getByText("No public records found yet")).toHaveCount(0);
+    await expect(dialog.locator("#horse-field-sire")).toHaveValue("Unknown Sire");
+    await expect(dialog.getByLabel("Registration Number")).toHaveValue("");
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => api.fillCalls()).toBe(2);
+  });
+
+  test(`a normal AI Fill match shows no live lookup notice on ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await install(page, "on");
+    await openAddHorse(page);
+    const dialog = page.getByRole("dialog", { name: "Add a horse" });
+    await dialog.getByLabel("Registered name").fill("Perfect Practice");
+    await dialog.locator("#horse-field-sire").fill("One Famous Eagle");
+    await headerFill(page).click();
+    await expect(dialog.locator("#horse-field-breed")).toHaveValue("Quarter Horse");
+    await expect(page.getByText("Live lookup unavailable")).toHaveCount(0);
+    await expect(page.getByText("Live lookup is temporarily unavailable")).toHaveCount(0);
+  });
+}
 
 test("public lookup fills Registration Number when the lookup returns one", async ({ page }) => {
   await install(page, "miss", {

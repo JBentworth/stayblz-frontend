@@ -51,6 +51,13 @@ export type HorseAiFillProfile = {
   registrationNumber: string | null;
 };
 
+export type LiveLookupSource = "stayblz_records" | "public_records" | "none";
+
+export const LIVE_LOOKUP_STAYBLZ_NOTICE = "Live lookup unavailable — filled from Stayblz records";
+export const LIVE_LOOKUP_PUBLIC_NOTICE = "Live lookup unavailable — filled from public records";
+export const LIVE_LOOKUP_UNAVAILABLE_NOTE =
+  "Live lookup is temporarily unavailable. Enter details manually or try again later.";
+
 export type HorseAiFillAnswer = {
   matched: boolean;
   partial: boolean;
@@ -60,6 +67,9 @@ export type HorseAiFillAnswer = {
   missingFields: string[];
   sources: string[];
   note: string | null;
+  liveLookupUnavailable: boolean;
+  source: LiveLookupSource | null;
+  code: string | null;
 };
 
 export type HorseAiFillLocks = {
@@ -213,6 +223,28 @@ function transientFlag(root: Record<string, unknown>, note: string | null): bool
   return Boolean(note && /could not finish/i.test(note));
 }
 
+function liveLookupSource(value: unknown): LiveLookupSource | null {
+  const raw = (text(value, 40) || "").toLowerCase();
+  if (raw === "stayblz_records" || raw === "public_records" || raw === "none") return raw;
+  return null;
+}
+
+/** Notice after a match that used stored or public records because live lookup was down. */
+export function liveLookupFallbackNotice(answer: Pick<HorseAiFillAnswer, "matched" | "liveLookupUnavailable" | "source">): string | null {
+  if (!answer.matched || !answer.liveLookupUnavailable || answer.source === "none") return null;
+  if (answer.source === "public_records") return LIVE_LOOKUP_PUBLIC_NOTICE;
+  return LIVE_LOOKUP_STAYBLZ_NOTICE;
+}
+
+/** True when live lookup failed and nothing was filled. Old backends omit these fields. */
+export function liveLookupUnavailableEmpty(
+  answer: Pick<HorseAiFillAnswer, "matched" | "code" | "source" | "liveLookupUnavailable">,
+): boolean {
+  if (answer.matched) return false;
+  if (answer.code === "live_lookup_unavailable" && (answer.source === "none" || answer.source == null)) return true;
+  return answer.liveLookupUnavailable && answer.source === "none";
+}
+
 /** Read a POST /api/horses/ai-fill payload. An explicit unmatched answer stays unmatched. */
 export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   const root = record(body) ?? {};
@@ -241,15 +273,21 @@ export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   }
   const matched = root.matched === false ? false : root.matched === true || profileHasFacts(profile);
   const note = text(root.note, 400);
+  const code = text(root.code, 80);
+  const source = liveLookupSource(root.source);
+  const liveLookupUnavailable = root.liveLookupUnavailable === true;
   return {
     matched,
     partial: root.partial === true,
-    transient: !matched && transientFlag(root, note),
+    transient: !matched && (transientFlag(root, note) || code === "live_lookup_unavailable" || liveLookupUnavailable),
     profile,
     filledFields: list(root.filledFields),
     missingFields: list(root.missingFields),
     sources: list(root.sources),
     note,
+    liveLookupUnavailable,
+    source,
+    code,
   };
 }
 

@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HorseInput } from "../src/components/community/api.ts";
 import {
+  LIVE_LOOKUP_PUBLIC_NOTICE,
+  LIVE_LOOKUP_STAYBLZ_NOTICE,
   aiFillMissingLabels,
   aiFillReady,
   applyHorseAiFillWrites,
   closeHorseAiFillSpelling,
+  liveLookupFallbackNotice,
+  liveLookupUnavailableEmpty,
   parseHorseAiFill,
   planHorseAiFillWrites,
   sireSpellingNote,
@@ -98,6 +102,49 @@ test("a transient unmatched answer is retryable, not a true miss", () => {
   const live = parseHorseAiFill({ matched: false, profile: {}, note: "AI Fill could not finish. Try again." });
   assert.equal(live.matched, false);
   assert.equal(live.transient, true);
+});
+
+test("live lookup fallback fields are optional and drive the stored-records notice", () => {
+  const oldMatch = parseHorseAiFill({
+    matched: true,
+    profile: { sire: "Hennessy", registrationNumber: "4847210" },
+  });
+  assert.equal(oldMatch.liveLookupUnavailable, false);
+  assert.equal(oldMatch.source, null);
+  assert.equal(liveLookupFallbackNotice(oldMatch), null);
+  assert.equal(liveLookupUnavailableEmpty(oldMatch), false);
+
+  const stored = parseHorseAiFill({
+    matched: true,
+    liveLookupUnavailable: true,
+    source: "stayblz_records",
+    code: "matched",
+    profile: { sire: "Hennessy", registrationNumber: "4847210", foaledYear: 2004 },
+  });
+  assert.equal(stored.matched, true);
+  assert.equal(liveLookupFallbackNotice(stored), LIVE_LOOKUP_STAYBLZ_NOTICE);
+
+  const published = parseHorseAiFill({
+    matched: true,
+    liveLookupUnavailable: true,
+    source: "public_records",
+    code: "matched",
+    profile: { sire: "Hennessy" },
+  });
+  assert.equal(liveLookupFallbackNotice(published), LIVE_LOOKUP_PUBLIC_NOTICE);
+
+  const unavailable = parseHorseAiFill({
+    matched: false,
+    liveLookupUnavailable: true,
+    source: "none",
+    code: "live_lookup_unavailable",
+    profile: {},
+    note: "Live lookup is unavailable. Try again.",
+  });
+  assert.equal(unavailable.matched, false);
+  assert.equal(unavailable.transient, true);
+  assert.equal(liveLookupUnavailableEmpty(unavailable), true);
+  assert.equal(liveLookupFallbackNotice(unavailable), null);
 });
 
 test("a nested or root profile still maps verified fields", () => {
