@@ -173,7 +173,7 @@ export function tileStatusBadge(
   camera: Pick<BarnCamera, "status" | "isTest">,
   input: { stream: boolean; health: PlaybackHealth; idleLabel: string | null },
 ): string {
-  if (input.stream) return playbackBadge(camera, input.health === "idle" ? "live" : input.health);
+  if (input.stream) return playbackBadge(camera, input.health);
   if (input.idleLabel) return input.idleLabel;
   return cameraBadge(camera) === "LIVE" ? "Tap to view" : cameraBadge(camera);
 }

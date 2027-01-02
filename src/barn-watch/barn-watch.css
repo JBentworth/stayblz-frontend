@@ -969,7 +969,7 @@
 
 .bw-tile-meta {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   align-items: center;
   gap: 4px 8px;
   min-width: 0;
@@ -1004,6 +1004,8 @@
   grid-row: 2;
   margin-left: 0;
   justify-self: end;
+  max-width: 100%;
+  min-width: 0;
   min-height: 24px;
   padding: 0 8px;
   font-size: 0.75rem;

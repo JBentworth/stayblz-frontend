@@ -929,7 +929,7 @@ for (const width of [360, 390] as const) {
     await page.screenshot({ path: `${ART}/barn-watch-alert-controls-${width}.png`, fullPage: true });
 
     await page.getByRole("button", { name: "Clear all non-serious alerts", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "1 cleared, 1 serious alerts still need you" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "1 cleared, 1 serious alert still needs you" })).toBeVisible();
     await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible();
     if ((await page.getByRole("button", { name: "1 alarm" }).getAttribute("aria-expanded")) !== "true") {
       await page.getByRole("button", { name: "1 alarm" }).click();
@@ -1520,8 +1520,10 @@ test("barn watch mobile polish keeps controls readable at 390px", async ({ page 
   gate.hold = new Promise<void>((resolve) => {
     releaseHold = resolve;
   });
-  await expect(tile.locator(".bw-badge")).not.toHaveText("LIVE", { timeout: 25_000 });
+  await expect(tile.locator(".bw-badge")).toHaveText("LIVE");
+  await expect(tile.locator(".bw-status-chip")).toHaveText("Buffering…", { timeout: 10_000 });
   await expect(tile.locator(".bw-overlay")).toHaveCount(0);
+  await expect(tile.getByText("Reconnecting…")).toHaveCount(0);
   releaseHold();
   gate.hold = null;
   await expect(tile.locator(".bw-badge")).toHaveText("LIVE", { timeout: 25_000 });
@@ -1704,5 +1706,30 @@ test("1-up layout stacks every camera and keeps phone players capped at 390px", 
   await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
   await expect(page.locator(".bw-tile")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await noHorizontalOverflow(page);
+});
+
+test("reconnecting badges stay inside 4-up tiles at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gate = { hold: new Promise<void>(() => undefined) };
+  await mockBarnWatch(page, {
+    camerasBody: manyCameras(4).map((camera) => ({ ...camera, status: "live", isTest: false })),
+    hlsGate: gate,
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "4", exact: true }).click();
+  await expect(page.locator(".bw-tile")).toHaveCount(4);
+  await expect(page.locator(".bw-tile .bw-badge").first()).toHaveText("Reconnecting…", { timeout: 20_000 });
+  for (const tile of await page.locator(".bw-tile").all()) {
+    const tileBox = await tile.boundingBox();
+    const badgeBox = await tile.locator(".bw-badge").boundingBox();
+    expect(tileBox && badgeBox).toBeTruthy();
+    expect(badgeBox!.x).toBeGreaterThanOrEqual(tileBox!.x - 1);
+    expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(tileBox!.x + tileBox!.width + 1);
+    const badgeFits = await tile.locator(".bw-badge").evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+    expect(badgeFits).toBe(true);
+  }
+  await page.screenshot({ path: `${ART}/barn-watch-badges-4up-390.png` });
   await noHorizontalOverflow(page);
 });
