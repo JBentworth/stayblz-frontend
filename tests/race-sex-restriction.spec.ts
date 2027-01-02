@@ -249,3 +249,126 @@ test("Gulfstream Park cards keep sex pills for codes and Equibase conditions", a
   await expect(colts.locator(".sd-sex-pill")).toHaveText("Colts & Geldings");
   await expect(openRace.locator(".sd-sex-pill")).toHaveText("Open");
 });
+
+async function mockGulfstreamMeetings(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh")
+      return json({ user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } });
+    if (path === "/api/features") return json({});
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path === "/api/ai/status")
+      return json({
+        available: true,
+        configured: true,
+        subscribed: true,
+        complimentary: true,
+        hasConsent: true,
+        hasPaymentMethod: true,
+      });
+    if (path === "/api/health") return json({ ok: true });
+    if (path === "/api/stayblz-data/formfav/status") return json({ enabled: true });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      const date = url.searchParams.get("from") ?? today();
+      return json({
+        from: date,
+        to: url.searchParams.get("to") ?? date,
+        partial: false,
+        meetings: [
+          {
+            date,
+            raceCode: "gallops",
+            timezone: "America/New_York",
+            track: "Gulfstream Park",
+            slug: "gulfstream-park",
+            country: "us",
+            abandoned: false,
+            races: [
+              {
+                number: 1,
+                name: "Gulfstream Fillies",
+                distance: "6f",
+                raceClass: "MSW",
+                abandoned: false,
+                startTime: `${date}T18:00:00Z`,
+                timezone: "America/New_York",
+                runners: 8,
+                purse: 50000,
+                sex_restriction: "F",
+              },
+            ],
+          },
+        ],
+      });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      const date = url.searchParams.get("date") ?? today();
+      return json({
+        form: {
+          date,
+          track: "Gulfstream Park",
+          raceNumber: 1,
+          raceName: "Gulfstream Fillies",
+          distance: "6f",
+          raceClass: "MSW",
+          abandoned: false,
+          startTime: `${date}T18:00:00Z`,
+          timezone: "America/New_York",
+          numberOfRunners: 8,
+          runners: [],
+        },
+        predictions: null,
+        results: null,
+      });
+    }
+    if (path === "/api/ai/race-briefing") return json({ title: "Race overview", summary: "Fillies maiden.", sections: [] });
+    return json({});
+  });
+}
+
+async function openStayblzDataLink(page: Page, href: string) {
+  await page.evaluate((next) => {
+    window.history.pushState(window.history.state, "", next);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, href);
+}
+
+test("browser Forward reopens the Gulfstream meeting after in-app Back", async ({ page }) => {
+  await mockGulfstreamMeetings(page);
+  await page.goto("/stayblz-data");
+  await page.getByRole("button", { name: /Gulfstream Park/ }).first().click();
+  await expect(page.getByRole("button", { name: /R1 Gulfstream Fillies/ })).toBeVisible();
+  await expect(page).toHaveURL(/meeting=/);
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Gulfstream Park/ }).first()).toBeVisible();
+  await expect(page).not.toHaveURL(/meeting=/);
+
+  await page.goForward();
+  await expect(page).toHaveURL(/meeting=/);
+  await expect(page.getByRole("button", { name: /R1 Gulfstream Fillies/ })).toBeVisible();
+  await expect(page.locator(".sd-ff-race-panel")).toBeVisible();
+});
+
+test("a race briefing deep link still opens after in-app Back", async ({ page }) => {
+  await mockGulfstreamMeetings(page);
+  await page.goto("/stayblz-data");
+  await page.getByRole("button", { name: /Gulfstream Park/ }).first().click();
+  await expect(page.getByRole("button", { name: /R1 Gulfstream Fillies/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Gulfstream Park/ }).first()).toBeVisible();
+
+  const date = today();
+  await openStayblzDataLink(
+    page,
+    `/stayblz-data?track=gulfstream-park&race=1&date=${date}&briefing=1`,
+  );
+  const dialog = page.getByRole("dialog", { name: "Gulfstream Park race 1" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
+});

@@ -1,5 +1,7 @@
 /** Parse unified Stayblz AI assistant payloads. Unknown shapes stay unused rather than invented. */
 
+import { parseUsage, type AiUsage } from "./contract";
+
 export type AssistantPersona = "stayblz" | "anna";
 
 export type AssistantPendingRecipient = string | { name: string; amountCents?: number };
@@ -46,7 +48,15 @@ export type AssistantTurn = {
   speaker: string;
   chips: AssistantChip[];
   choices: AssistantChoice[];
+  usage: AiUsage | null;
+  degraded: boolean;
+  notice: string | null;
+  stakesCard: string | null;
 };
+
+export const DEGRADED_STAKES_NOTICE = "Live search unavailable — showing Stayblz data";
+
+const STAKES_CARD_MARK = /(?:these stakes are on the stayblz card|stored stakes(?: card)?|stayblz card for)/i;
 
 export type ReminderList = {
   items: AssistantReminder[];
@@ -77,6 +87,75 @@ function text(value: unknown): string {
 
 function num(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function flag(value: unknown): boolean {
+  if (value === true || value === 1) return true;
+  if (typeof value === "string") return /^(?:true|1|yes|degraded)$/i.test(value.trim());
+  return false;
+}
+
+function firstText(...values: unknown[]): string {
+  for (const value of values) {
+    const next = text(value);
+    if (next) return next;
+  }
+  return "";
+}
+
+/** Read a remaining-quota snapshot from a chat reply. Missing fields stay unused. */
+export function parseAssistantUsage(value: unknown): AiUsage | null {
+  const root = record(value);
+  if (!root) return parseUsage(value);
+  return (
+    parseUsage(root.usage) ??
+    parseUsage(root.quota) ??
+    parseUsage({
+      used: root.used ?? root.creditsUsed ?? root.runsUsed,
+      included: root.included ?? root.includedRuns ?? root.includedCredits,
+      remaining: root.remaining ?? root.remainingRuns ?? root.creditsRemaining ?? root.quotaRemaining,
+      creditsUsed: root.creditsUsed,
+      creditsRemaining: root.creditsRemaining,
+    })
+  );
+}
+
+export function parseAssistantDegraded(value: unknown): { degraded: boolean; notice: string | null; stakesCard: string | null } {
+  const root = record(value);
+  if (!root) return { degraded: false, notice: null, stakesCard: null };
+  const facts = record(root.facts);
+  const degraded =
+    flag(root.degraded) ||
+    flag(root.isDegraded) ||
+    flag(root.searchDegraded) ||
+    flag(root.liveSearchUnavailable) ||
+    flag(facts?.degraded) ||
+    flag(facts?.searchDegraded);
+  const noticeText = firstText(
+    root.notice,
+    root.degradedNotice,
+    root.noticeText,
+    root.degradedMessage,
+    root.degradedReason,
+    facts?.notice,
+    facts?.degradedNotice,
+  );
+  const degradedReply = degraded || Boolean(noticeText);
+  const notice = noticeText || (degradedReply ? DEGRADED_STAKES_NOTICE : "");
+  const stakesCard = firstText(root.stakesCard, root.storedStakes, facts?.stakesCard, facts?.storedStakes) || null;
+  return { degraded: degradedReply, notice: notice || null, stakesCard };
+}
+
+/** Split a stakes reply so a degraded notice can sit above the stored Stayblz card. */
+export function splitStoredStakesCard(reply: string): { before: string; card: string; after: string } | null {
+  const textValue = reply.trim();
+  if (!textValue) return null;
+  const match = STAKES_CARD_MARK.exec(textValue);
+  if (!match || match.index == null) return null;
+  const start = match.index;
+  const before = textValue.slice(0, start).trim();
+  const rest = textValue.slice(start).trim();
+  return { before, card: rest, after: "" };
 }
 
 function pathOf(value: unknown): string | null {
@@ -172,6 +251,7 @@ export function parseAssistantTurn(value: unknown, source: AssistantPendingActio
     : [];
   const facts = record(root.facts);
   const choices = parseAssistantChoices(root.choices ?? root.quickChoices ?? facts?.choices);
+  const degraded = parseAssistantDegraded(root);
   return {
     threadId: text(root.threadId) || text(root.thread_id) || null,
     messageId: text(root.messageId) || text(root.turnId) || text(root.id) || null,
@@ -183,6 +263,10 @@ export function parseAssistantTurn(value: unknown, source: AssistantPendingActio
     speaker: text(root.speaker) || (source === "anna" ? "Anna" : "Stayblz AI"),
     chips: parseAssistantChips(root.chips),
     choices,
+    usage: parseAssistantUsage(root),
+    degraded: degraded.degraded,
+    notice: degraded.notice,
+    stakesCard: degraded.stakesCard,
   };
 }
 
