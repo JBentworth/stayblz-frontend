@@ -45,6 +45,7 @@ type MockOpts = {
   monitoringDelay?: Promise<void>;
   monitoringControl?: { fail: boolean };
   hlsGate?: { hold: Promise<void> | null };
+  hlsLiveLoop?: boolean;
   alertControls?: boolean;
   alertEvents?: Record<string, unknown>[];
   camerasPausedUntil?: string | null;
@@ -279,6 +280,18 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       if (opts.hlsGate?.hold) await opts.hlsGate.hold;
       if (opts.hlsStatus && opts.hlsStatus !== 200) return route.fulfill({ status: opts.hlsStatus, body: "bad gateway" });
       const name = path.split("/").pop() || "index.m3u8";
+      if (opts.hlsLiveLoop && (name === "stream.m3u8" || name.endsWith(".m4s"))) {
+        if (name === "stream.m3u8") {
+          const seq = Math.floor(Date.now() / 1000);
+          const lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:1", `#EXT-X-MEDIA-SEQUENCE:${seq}`, '#EXT-X-MAP:URI="init.mp4"'];
+          for (let i = 0; i < 3; i += 1) {
+            lines.push("#EXTINF:1.000000,", `seg${(seq + i) % 3}.m4s`);
+          }
+          return route.fulfill({ status: 200, contentType: "application/vnd.apple.mpegurl", body: `${lines.join("\n")}\n` });
+        }
+        const index = Number((name.match(/seg(\d+)/) ?? [])[1] ?? 0) % 3;
+        return route.fulfill({ status: 200, contentType: "video/mp4", body: readFileSync(join(fixtureDir, `seg${index}.m4s`)) });
+      }
       const file = join(fixtureDir, name === "index.m3u8" ? "master.m3u8" : name);
       const body = readFileSync(file);
       const type = name.endsWith(".m3u8")
@@ -820,6 +833,7 @@ test("a stalled live feed reuses its token, recovers, and hides LIVE while froze
   const mock = await mockBarnWatch(page, {
     camerasBody: [cameraRow(cameraId, "Foaling stall", true)],
     hlsGate: gate,
+    hlsLiveLoop: true,
   });
   await page.goto(`/workspace/barn-watch/${cameraId}`);
   const player = page.getByTestId("barn-watch-player");
@@ -836,7 +850,8 @@ test("a stalled live feed reuses its token, recovers, and hides LIVE while froze
     releaseHold = resolve;
   });
   await expect(badge).not.toHaveText("LIVE", { timeout: 20_000 });
-  await expect(page.getByText("Reconnecting…").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".bw-status-chip")).toHaveText("Buffering…", { timeout: 10_000 });
+  await expect(page.locator(".bw-overlay")).toHaveCount(0);
   await page.screenshot({ path: `${ART}/barn-watch-stalled-reconnecting.png` });
   expect(mock.tokens.length).toBe(tokensBeforeStall);
 
@@ -1216,4 +1231,85 @@ test("pause and action 400 codes show the backend wording", async ({ page }) => 
   await page.getByRole("button", { name: "1 alarm" }).click();
   await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
   await expect(page.getByText("Choose cleaning, normal, or real.")).toBeVisible();
+});
+
+test("a stalling stream at 390px shows Buffering and does not rebuild before 20s", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gate = { hold: null as Promise<void> | null };
+  const mock = await mockBarnWatch(page, {
+    camerasBody: [cameraRow(cameraId, "Foaling stall", true)],
+    hlsGate: gate,
+    hlsLiveLoop: true,
+  });
+  await page.goto("/workspace/barn-watch");
+  const tile = page.locator(".bw-tile").first();
+  const player = tile.getByTestId("barn-watch-tile-player");
+  await expect(player).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  const masterHitsBefore = mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length;
+  expect(masterHitsBefore).toBeGreaterThan(0);
+
+  let releaseHold!: () => void;
+  gate.hold = new Promise<void>((resolve) => {
+    releaseHold = resolve;
+  });
+  const stalledAt = Date.now();
+  await expect(tile.locator(".bw-badge")).toHaveText("LIVE");
+  await expect(tile.locator(".bw-overlay")).toHaveCount(0);
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
+  while (Date.now() - stalledAt < 4_500) {
+    await page.waitForTimeout(250);
+    await expect(tile.locator(".bw-badge")).toHaveText("LIVE");
+    await expect(tile.locator(".bw-overlay")).toHaveCount(0);
+    await expect(tile.getByText("Reconnecting…")).toHaveCount(0);
+    expect(mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length).toBe(masterHitsBefore);
+  }
+  await expect(tile.locator(".bw-status-chip")).toHaveText("Buffering…", { timeout: 4_000 });
+  while (Date.now() - stalledAt < 8_000) {
+    await page.waitForTimeout(250);
+    await expect(tile.getByText("Reconnecting…")).toHaveCount(0);
+    expect(mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length).toBe(masterHitsBefore);
+  }
+  await page.screenshot({ path: `${ART}/barn-watch-stall-buffering-390.png` });
+  releaseHold();
+  gate.hold = null;
+});
+
+test("1s stalls every 2s keep LIVE with no overlay and no reload", async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gate = { hold: null as Promise<void> | null };
+  const mock = await mockBarnWatch(page, {
+    camerasBody: [cameraRow(cameraId, "Foaling Stall 1", true)],
+    hlsGate: gate,
+    hlsLiveLoop: true,
+  });
+  await page.goto("/workspace/barn-watch");
+  const tile = page.locator(".bw-tile").first();
+  const player = tile.getByTestId("barn-watch-tile-player");
+  await expect(player).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  await expect(tile.locator(".bw-badge")).toHaveText("LIVE", { timeout: 10_000 });
+  const masterHitsBefore = mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length;
+
+  for (let cycle = 0; cycle < 4; cycle += 1) {
+    let releaseHold!: () => void;
+    gate.hold = new Promise<void>((resolve) => {
+      releaseHold = resolve;
+    });
+    await page.waitForTimeout(1_000);
+    await expect(tile.locator(".bw-overlay")).toHaveCount(0);
+    await expect(tile.locator(".bw-status-chip")).toHaveCount(0);
+    await expect(tile.getByText("Reconnecting…")).toHaveCount(0);
+    await expect(tile.locator(".bw-badge")).toHaveText("LIVE");
+    expect(mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length).toBe(masterHitsBefore);
+    releaseHold();
+    gate.hold = null;
+    await page.waitForTimeout(1_000);
+    await expect(tile.locator(".bw-badge")).toHaveText("LIVE");
+    await expect(tile.locator(".bw-overlay")).toHaveCount(0);
+  }
+  expect(mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length).toBe(masterHitsBefore);
+  await page.screenshot({ path: `${ART}/barn-watch-short-stalls-390.png` });
 });

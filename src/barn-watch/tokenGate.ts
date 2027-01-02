@@ -2,20 +2,24 @@ import { ApiError } from "../api";
 import { requestCameraToken } from "./api";
 import type { CameraToken } from "./types";
 
-export const TOKEN_RATE_LIMIT_FALLBACK_MS = 30_000;
+export const TOKEN_RATE_LIMIT_FALLBACK_MS = 8_000;
 /** Stay under the token endpoint's 30 requests per minute per user. */
 export const TOKEN_FETCH_BUDGET = 20;
 export const TOKEN_FETCH_WINDOW_MS = 60_000;
 
 type TokenFetcher = (barnId: string, cameraId: string, signal?: AbortSignal) => Promise<CameraToken>;
 
-let cooldownUntil = 0;
+const tileCooldownUntil = new Map<string, number>();
 let chain: Promise<void> = Promise.resolve();
 const inflight = new Map<string, Promise<CameraToken>>();
 const fetchTimes: number[] = [];
 
-export function resetTokenFetchGate(now = 0): void {
-  cooldownUntil = now;
+function tileKey(barnId: string, cameraId: string): string {
+  return `${barnId}:${cameraId}`;
+}
+
+export function resetTokenFetchGate(_now = 0): void {
+  tileCooldownUntil.clear();
   chain = Promise.resolve();
   inflight.clear();
   fetchTimes.length = 0;
@@ -36,15 +40,24 @@ export function tokenFetchesInWindow(now = Date.now()): number {
   return fetchTimes.length;
 }
 
-export function tokenGateCooldownRemainingMs(now = Date.now()): number {
-  return Math.max(0, cooldownUntil - now);
+export function tokenGateCooldownRemainingMs(now = Date.now(), barnId = "", cameraId = ""): number {
+  if (!barnId || !cameraId) return 0;
+  return Math.max(0, (tileCooldownUntil.get(tileKey(barnId, cameraId)) ?? 0) - now);
 }
 
-/** Honor Retry-After when present; otherwise wait at least 30s. Shared by every tile. */
-export function noteTokenRateLimit(retryAfterSeconds = 0, now = Date.now()): number {
+/** Honor Retry-After when present; otherwise wait 8s. Applies to that camera tile only. */
+export function noteTokenRateLimit(
+  retryAfterSeconds = 0,
+  now = Date.now(),
+  barnId = "",
+  cameraId = "",
+): number {
   const waitMs = retryAfterSeconds > 0 ? Math.ceil(retryAfterSeconds * 1000) : TOKEN_RATE_LIMIT_FALLBACK_MS;
-  cooldownUntil = Math.max(cooldownUntil, now + waitMs);
-  return tokenGateCooldownRemainingMs(now);
+  if (barnId && cameraId) {
+    const key = tileKey(barnId, cameraId);
+    tileCooldownUntil.set(key, Math.max(tileCooldownUntil.get(key) ?? 0, now + waitMs));
+  }
+  return tokenGateCooldownRemainingMs(now, barnId, cameraId);
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -78,7 +91,7 @@ export async function fetchCameraTokenGated(
 
   const run = chain.then(async () => {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    const wait = Math.max(tokenGateCooldownRemainingMs(), tokenFetchBudgetWaitMs());
+    const wait = Math.max(tokenGateCooldownRemainingMs(Date.now(), barnId, cameraId), tokenFetchBudgetWaitMs());
     if (wait > 0) await sleep(wait, signal);
     const budgetWait = tokenFetchBudgetWaitMs();
     if (budgetWait > 0) await sleep(budgetWait, signal);
@@ -87,7 +100,7 @@ export async function fetchCameraTokenGated(
       return await fetcher(barnId, cameraId, signal);
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
-        noteTokenRateLimit(error.retryAfterSeconds);
+        noteTokenRateLimit(error.retryAfterSeconds, Date.now(), barnId, cameraId);
       }
       throw error;
     }

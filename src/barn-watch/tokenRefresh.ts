@@ -27,7 +27,7 @@ export async function runScheduledTokenRefresh(input: {
     const now = input.now ?? Date.now();
     if (tokenStillValid(input.expiresAt, now)) {
       const delayMs = Math.max(
-        tokenGateCooldownRemainingMs(now),
+        tokenGateCooldownRemainingMs(now, input.barnId, input.cameraId),
         reconnectDelayMs(1, input.random ?? Math.random),
       );
       return { action: "retry", delayMs };

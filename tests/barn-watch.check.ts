@@ -18,6 +18,7 @@ import {
   hlsPlaybackMode,
   hlsPlaylistPath,
   isBarnWatchProxyUrl,
+  nativeTokenRefreshAction,
   reconnectDelayMs,
   shouldGiveUpReconnect,
   shouldMintPlaybackToken,
@@ -61,15 +62,23 @@ import { kitForCameraCount } from "../src/barn-watch/kit.ts";
 import {
   bufferedAheadSeconds,
   hlsAuthConfig,
+  hlsCellularLoadPolicy,
   hlsFatalNetworkRecovery,
   hlsLivePlaybackConfig,
   hlsSessionRestart,
 } from "../src/barn-watch/hlsLoader.ts";
 import {
   feedInterrupted,
+  framesAreFrozen,
   hlsErrorNeedsRecovery,
+  liveEdgeSeekTarget,
+  nextRecoveryAction,
   playbackBadge,
   playbackHasStalled,
+  playerStatusChip,
+  shouldRestartAfterResume,
+  showBufferingDot,
+  stallDisplayHealth,
   tileIdleLabel,
 } from "../src/barn-watch/recover.ts";
 
@@ -127,7 +136,10 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
   assert.equal(hlsPlaybackMode(true, "maybe"), "hls");
   assert.equal(hlsPlaybackMode(true, ""), "hls");
   assert.equal(hlsPlaybackMode(false, "maybe"), "native");
+  assert.equal(hlsPlaybackMode(false, "maybe", true), "hls");
   assert.equal(hlsPlaybackMode(false, ""), "unsupported");
+  assert.equal(nativeTokenRefreshAction({ authFailed: false }), "keep-src");
+  assert.equal(nativeTokenRefreshAction({ authFailed: true }), "reload-src");
   assert.equal(snapshotPath("b1", "c1"), "/api/barns/b1/cameras/c1/snapshot.jpg");
   assert.equal(tokenNeedsRefresh("2027-01-01T04:10:00.000Z", Date.parse("2027-01-01T04:00:00.000Z")), false);
   assert.equal(tokenNeedsRefresh("2027-01-01T04:00:30.000Z", Date.parse("2027-01-01T04:00:00.000Z")), true);
@@ -400,13 +412,23 @@ test("hls fetchSetup rewrites playlist requests against a relative production pl
   assert.equal(request.credentials, "include");
 });
 
-test("Barn Watch live HLS stays a few seconds behind the edge", () => {
+test("Barn Watch live HLS stays about one second behind a short go2rtc playlist", () => {
   const config = hlsLivePlaybackConfig();
   assert.equal(config.lowLatencyMode, false);
-  assert.equal(config.liveSyncDuration, 3);
-  assert.equal("liveSyncDurationCount" in config, false);
-  assert.equal(config.maxLiveSyncPlaybackRate, 1.1);
+  assert.equal(config.preferManagedMediaSource, true);
+  assert.equal(config.liveSyncDurationCount, 2);
+  assert.equal("liveSyncDuration" in config, false);
+  assert.equal(config.maxLiveSyncPlaybackRate, 1.05);
   assert.equal(config.backBufferLength, 10);
+  assert.equal(config.fragLoadingTimeOut, 30_000);
+  assert.equal(config.manifestLoadingTimeOut, 20_000);
+  assert.equal(config.levelLoadingTimeOut, 20_000);
+  assert.equal(config.fragLoadingMaxRetry, 6);
+  assert.equal(config.manifestLoadingMaxRetry, 4);
+  assert.equal(config.levelLoadingMaxRetry, 6);
+  const policy = hlsCellularLoadPolicy();
+  assert.equal(policy.default.maxLoadTimeMs, 30_000);
+  assert.equal(policy.default.timeoutRetry.maxNumRetry, 6);
   assert.equal(bufferedAheadSeconds({ length: 0, end: () => 0 }, 0), 0);
   assert.equal(bufferedAheadSeconds({ length: 1, end: () => 2.4 }, 0.9), 1.5);
 });
@@ -428,14 +450,15 @@ test("fatal manifest network errors reload the playlist instead of startLoad", (
 
 test("reconnect uses jittered exponential backoff and keeps retrying", () => {
   const mid = () => 0.5;
-  assert.equal(reconnectDelayMs(1, mid), 3000);
-  assert.equal(reconnectDelayMs(2, mid), 6000);
-  assert.equal(reconnectDelayMs(3, mid), 12_000);
-  assert.equal(reconnectDelayMs(8, mid), 45_000);
-  assert.equal(reconnectDelayMs(1, () => 0), 2250);
-  assert.equal(reconnectDelayMs(1, () => 1), 3750);
-  assert.ok(reconnectDelayMs(1, () => 0) >= 2000 && reconnectDelayMs(1, () => 1) <= 5000);
-  assert.ok(reconnectDelayMs(20, () => 1) <= 60_000);
+  assert.equal(reconnectDelayMs(1, mid), 1000);
+  assert.equal(reconnectDelayMs(2, mid), 2000);
+  assert.equal(reconnectDelayMs(3, mid), 4000);
+  assert.equal(reconnectDelayMs(4, mid), 8000);
+  assert.equal(reconnectDelayMs(8, mid), 8000);
+  assert.equal(reconnectDelayMs(1, () => 0), 750);
+  assert.equal(reconnectDelayMs(1, () => 1), 1250);
+  assert.ok(reconnectDelayMs(1, () => 0) >= 750 && reconnectDelayMs(1, () => 1) <= 1250);
+  assert.ok(reconnectDelayMs(20, () => 1) <= 10_000);
   assert.equal(shouldGiveUpReconnect(3), false);
   assert.equal(shouldGiveUpReconnect(4), false);
   assert.equal(shouldGiveUpReconnect(40), false);
@@ -443,8 +466,8 @@ test("reconnect uses jittered exponential backoff and keeps retrying", () => {
 
 test("backoff resets only after sustained advancing playback", () => {
   assert.equal(shouldResetBackoff(0, 20_000), false);
-  assert.equal(shouldResetBackoff(1_000, 12_999), false);
-  assert.equal(shouldResetBackoff(1_000, 13_000), true);
+  assert.equal(shouldResetBackoff(1_000, 5_999), false);
+  assert.equal(shouldResetBackoff(1_000, 6_000), true);
 });
 
 test("a still-valid token is reused until 401, 403, or near expiry", () => {
@@ -458,12 +481,14 @@ test("a still-valid token is reused until 401, 403, or near expiry", () => {
   assert.equal(shouldMintPlaybackToken({ token: "tok", expiresAt: "2027-01-01T04:00:30.000Z", now }), true);
 });
 
-test("a shared 429 cooldown honors Retry-After and otherwise waits 30s", () => {
+test("a 429 cooldown stays on that camera tile and honors Retry-After", () => {
   resetTokenFetchGate(1_000);
-  assert.equal(noteTokenRateLimit(12, 1_000), 12_000);
-  assert.equal(tokenGateCooldownRemainingMs(5_000), 8_000);
+  assert.equal(noteTokenRateLimit(12, 1_000, "b1", "c1"), 12_000);
+  assert.equal(tokenGateCooldownRemainingMs(5_000, "b1", "c1"), 8_000);
+  assert.equal(tokenGateCooldownRemainingMs(5_000, "b1", "c2"), 0);
   resetTokenFetchGate(1_000);
-  assert.equal(noteTokenRateLimit(0, 1_000), 30_000);
+  assert.equal(noteTokenRateLimit(0, 1_000, "b1", "c1"), 8_000);
+  assert.equal(tokenGateCooldownRemainingMs(1_000, "b1", "c2"), 0);
   resetTokenFetchGate(0);
 });
 
@@ -491,7 +516,8 @@ test("token fetches for one camera are de-duplicated and 429 starts the shared c
       }),
     (error: unknown) => error instanceof ApiError && error.status === 429,
   );
-  assert.ok(tokenGateCooldownRemainingMs() >= 11_000);
+  assert.ok(tokenGateCooldownRemainingMs(Date.now(), "b1", "c2") >= 11_000);
+  assert.equal(tokenGateCooldownRemainingMs(Date.now(), "b1", "c1"), 0);
   resetTokenFetchGate(0);
 });
 
@@ -584,24 +610,90 @@ test("16 failing tiles stay well under 30 token requests per minute", () => {
 });
 
 test("a stuck camera recovers after stalls, fatal errors, or failed playlist responses", () => {
-  assert.equal(playbackHasStalled(1_000, 10_999), false);
-  assert.equal(playbackHasStalled(1_000, 11_000), true);
+  assert.equal(playbackHasStalled(1_000, 9_999), false);
+  assert.equal(playbackHasStalled(1_000, 10_000), true);
+  assert.equal(framesAreFrozen(1_000, 5_999), false);
+  assert.equal(framesAreFrozen(1_000, 6_000), true);
+  assert.equal(showBufferingDot(1_999), false);
+  assert.equal(showBufferingDot(2_000), true);
+  assert.equal(showBufferingDot(5_000), false);
   assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 2 }), false);
-  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 3 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 3 }), false);
   assert.equal(hlsErrorNeedsRecovery({ fatal: true, details: "manifestLoadError", stallCount: 0 }), true);
   assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 401, stallCount: 0 }), true);
   assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 403, stallCount: 0 }), true);
   assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "levelLoadError", status: 404, stallCount: 0 }), true);
-  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 429, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 429, stallCount: 0 }), false);
   assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 503, stallCount: 0 }), true);
   assert.equal(feedInterrupted(1_000, 60_999), false);
   assert.equal(feedInterrupted(1_000, 61_000), true);
+});
+
+test("recovery waits, then soft-recovers, then rebuilds", () => {
+  assert.equal(nextRecoveryAction({ stalledMs: 8_999, softRecoverTried: false, rebuilding: false }), "wait");
+  assert.equal(nextRecoveryAction({ stalledMs: 9_000, softRecoverTried: false, rebuilding: false }), "soft-recover");
+  assert.equal(nextRecoveryAction({ stalledMs: 9_000, softRecoverTried: true, rebuilding: false }), "rebuild");
+  assert.equal(nextRecoveryAction({ stalledMs: 12_000, softRecoverTried: true, rebuilding: true }), "wait");
+  assert.equal(liveEdgeSeekTarget(12.5), 12.5);
+  assert.equal(liveEdgeSeekTarget(null), null);
+  assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 2_000, advancing: true }), false);
+  assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 7_000, advancing: false }), true);
+});
+
+test("status chip keeps the last frame and names buffering, reconnecting, and frozen stalls", () => {
+  assert.equal(
+    playerStatusChip({ health: "live", rebuilding: false, frozenMs: 1_000, interrupted: false, connecting: false }),
+    null,
+  );
+  assert.equal(
+    playerStatusChip({ health: "live", rebuilding: false, frozenMs: 3_000, interrupted: false, connecting: false }),
+    null,
+  );
+  assert.equal(
+    playerStatusChip({ health: "buffering", rebuilding: false, frozenMs: 6_000, interrupted: false, connecting: false }),
+    "Buffering…",
+  );
+  assert.equal(
+    playerStatusChip({ health: "reconnecting", rebuilding: true, frozenMs: 9_000, interrupted: false, connecting: false }),
+    "Reconnecting…",
+  );
+  assert.equal(
+    playerStatusChip({ health: "interrupted", rebuilding: false, frozenMs: 60_000, interrupted: true, connecting: false }),
+    "Feed interrupted",
+  );
+});
+
+test("1s stalls every 2s keep LIVE and never rebuild", () => {
+  const live = { status: "live" as const, isTest: false };
+  let lastAdvanceAt = 0;
+  let reloads = 0;
+  for (let cycle = 0; cycle < 4; cycle += 1) {
+    const stallStart = cycle * 2_000;
+    lastAdvanceAt = stallStart;
+    for (const frozenMs of [0, 500, 1_000]) {
+      const now = stallStart + frozenMs;
+      assert.equal(playbackHasStalled(lastAdvanceAt, now), false);
+      assert.equal(nextRecoveryAction({ stalledMs: now - lastAdvanceAt, softRecoverTried: false, rebuilding: false }), "wait");
+      assert.equal(
+        stallDisplayHealth({ frozenMs, rebuilding: false, interrupted: false, live: true }),
+        "live",
+      );
+      assert.equal(playbackBadge(live, "live"), "LIVE");
+      assert.equal(
+        playerStatusChip({ health: "live", rebuilding: false, frozenMs, interrupted: false, connecting: false }),
+        null,
+      );
+    }
+    lastAdvanceAt = stallStart + 1_000;
+  }
+  assert.equal(reloads, 0);
 });
 
 test("LIVE shows only while frames are advancing", () => {
   const live = { status: "live" as const, isTest: false };
   assert.equal(playbackBadge(live, "live"), "LIVE");
   assert.equal(playbackBadge(live, "reconnecting"), "Reconnecting…");
+  assert.equal(playbackBadge(live, "buffering"), "Buffering…");
   assert.equal(playbackBadge(live, "interrupted"), "Feed interrupted");
   assert.equal(playbackBadge(live, "idle"), "Reconnecting…");
   assert.equal(cameraBadge(live), "LIVE");

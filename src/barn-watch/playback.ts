@@ -80,14 +80,24 @@ export function tokenStillValid(expiresAt: string, now = Date.now()): boolean {
 }
 
 /**
- * Prefer hls.js whenever Media Source Extensions can play the stream.
+ * Prefer hls.js whenever Media Source Extensions or ManagedMediaSource can play the stream.
  * Desktop Chrome reports native HLS as "maybe", but that pipeline fails on this fMP4 feed.
- * Native `video.src` is only for browsers without MSE, such as iOS Safari.
+ * iOS Safari with ManagedMediaSource uses hls.js so token refresh can update later requests
+ * without resetting `video.src`. Native `video.src` is only for browsers without MSE/MMS.
  */
-export function hlsPlaybackMode(hlsSupported: boolean, nativeHls: string): "hls" | "native" | "unsupported" {
-  if (hlsSupported) return "hls";
+export function hlsPlaybackMode(
+  hlsSupported: boolean,
+  nativeHls: string,
+  managedMediaSource = false,
+): "hls" | "native" | "unsupported" {
+  if (hlsSupported || managedMediaSource) return "hls";
   if (nativeHls) return "native";
   return "unsupported";
+}
+
+/** Native HLS keeps the current `src` across a healthy token refresh. */
+export function nativeTokenRefreshAction(input: { authFailed: boolean }): "keep-src" | "reload-src" {
+  return input.authFailed ? "reload-src" : "keep-src";
 }
 
 /** True when the playback token is inside the refresh window or already expired. */
@@ -97,13 +107,13 @@ export function tokenNeedsRefresh(expiresAt: string, now = Date.now(), skewMs = 
   return expires - now <= skewMs;
 }
 
-export const RECONNECT_BASE_MS = 3_000;
-export const RECONNECT_MAX_MS = 45_000;
+export const RECONNECT_BASE_MS = 1_000;
+export const RECONNECT_MAX_MS = 8_000;
 export const RECONNECT_JITTER = 0.25;
 /** Reset reconnect backoff only after this much continuous advancing playback. */
-export const BACKOFF_RESET_MS = 12_000;
+export const BACKOFF_RESET_MS = 5_000;
 
-/** attempt is 1 for the first retry. Backoff starts near 3s, caps at 45s, and adds ±25% jitter. */
+/** attempt is 1 for the first retry. Backoff is 1s, 2s, 4s, then 8s max, with ±25% jitter. */
 export function reconnectDelayMs(
   attempt: number,
   random: () => number = Math.random,
