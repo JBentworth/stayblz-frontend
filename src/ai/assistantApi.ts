@@ -77,6 +77,10 @@ function stableHeaders(stableId?: string): Record<string, string> | undefined {
   return stableId ? { "X-Stayblz-Stable": stableId } : undefined;
 }
 
+function actionBody(stableId: string | undefined, extra: Record<string, unknown> = {}) {
+  return stableId ? { ...extra, stableId, barnId: stableId } : extra;
+}
+
 function readLocalReminders(): AssistantReminder[] {
   try {
     const raw = sessionStorage.getItem(LOCAL_REMINDERS);
@@ -183,28 +187,46 @@ export const assistantApi = {
 
 
   confirm: async (pending: { id: string; source: "assistant" | "anna" }, stableId?: string) => {
+    const body = actionBody(stableId, { confirm: true });
+    const headers = stableHeaders(stableId);
     if (pending.source === "anna" && stableId) {
-      return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/confirm`, {}, { headers: stableHeaders(stableId) });
+      return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/confirm`, body, { headers });
     }
     try {
-      return await api.post(`/api/ai/assistant/actions/${pending.id}/confirm`, { confirm: true });
+      return await api.post(`/api/ai/assistant/actions/${pending.id}/confirm`, body, { headers });
     } catch (error) {
       if (stableId && missing(error)) {
-        return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/confirm`, {}, { headers: stableHeaders(stableId) });
+        return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/confirm`, body, { headers });
       }
       throw error;
     }
   },
 
-  cancel: async (pending: { id: string; source: "assistant" | "anna" }, stableId?: string) => {
+  approve: async (pending: { id: string; source: "assistant" | "anna" }, stableId?: string) => {
+    const body = actionBody(stableId, { id: pending.id, actionId: pending.id, confirm: true });
+    const headers = stableHeaders(stableId);
     if (pending.source === "anna" && stableId) {
-      return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/cancel`, {}, { headers: stableHeaders(stableId) });
+      return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/confirm`, body, { headers });
     }
     try {
-      return await api.post(`/api/ai/assistant/actions/${pending.id}/cancel`, {});
+      return await api.post("/api/ai/assistant/confirm", body, { headers });
+    } catch (error) {
+      if (missing(error)) return assistantApi.confirm(pending, stableId);
+      throw error;
+    }
+  },
+
+  cancel: async (pending: { id: string; source: "assistant" | "anna" }, stableId?: string) => {
+    const body = actionBody(stableId);
+    const headers = stableHeaders(stableId);
+    if (pending.source === "anna" && stableId) {
+      return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/cancel`, body, { headers });
+    }
+    try {
+      return await api.post(`/api/ai/assistant/actions/${pending.id}/cancel`, body, { headers });
     } catch (error) {
       if (stableId && missing(error)) {
-        return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/cancel`, {}, { headers: stableHeaders(stableId) });
+        return api.post(`/api/workspace/billing/assistant/actions/${pending.id}/cancel`, body, { headers });
       }
       throw error;
     }

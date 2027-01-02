@@ -42,23 +42,61 @@ const TTS_TIMEOUT_MS = 12_000;
 const PREFERRED_VOICE = /samantha|ava|allison|google us english|natural|neural|online|premium/i;
 const LOW_QUALITY_VOICE = /compact|novelty|whisper|zarvox|trinoids|bad news|good news|bells|cellos|boing|bubbles|deranged|hysterical/i;
 
-const MUTE_KEY = "stayblz.ai.orb-mute";
+export const MUTE_KEY = "stayblz.ai.orb-mute";
+
+function readStoredMute(): string | null {
+  try {
+    const local = localStorage.getItem(MUTE_KEY);
+    if (local === "1" || local === "0") return local;
+  } catch {
+    /* Private mode can block localStorage. */
+  }
+  try {
+    const savedMute = sessionStorage.getItem(MUTE_KEY);
+    if (savedMute === "1" || savedMute === "0") {
+      try {
+        localStorage.setItem(MUTE_KEY, savedMute);
+      } catch {
+        /* Keep the earlier stored value if localStorage is blocked. */
+      }
+      return savedMute;
+    }
+  } catch {
+    /* Storage blocked: mute stays in memory for this page. */
+  }
+  return null;
+}
 
 export function readMuted(): boolean {
-  try {
-    return sessionStorage.getItem(MUTE_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return readStoredMute() === "1";
 }
 
 export function writeMuted(muted: boolean) {
   speechMuted = muted;
+  const value = muted ? "1" : "0";
   try {
-    sessionStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+    localStorage.setItem(MUTE_KEY, value);
   } catch {
     /* Storage blocked: mute stays in memory for this page. */
   }
+  try {
+    sessionStorage.setItem(MUTE_KEY, value);
+  } catch {
+    /* Session storage is optional once localStorage holds the choice. */
+  }
+}
+
+export function subscribeMuted(onChange: (muted: boolean) => void) {
+  if (typeof window === "undefined") return () => undefined;
+  const hear = (event: StorageEvent) => {
+    if (event.key !== MUTE_KEY && event.key !== null) return;
+    const next = readMuted();
+    speechMuted = next;
+    if (next) cancelSpeechPlayback();
+    onChange(next);
+  };
+  window.addEventListener("storage", hear);
+  return () => window.removeEventListener("storage", hear);
 }
 
 function playbackMuted() {

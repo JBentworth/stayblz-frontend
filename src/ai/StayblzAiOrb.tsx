@@ -12,7 +12,7 @@ import { afterShellBadgeIdle } from "../shellIdle";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
 import { captureVideoFrame, compressImageFile, type AssistantImageAttachment } from "./assistantAttach";
 import { cameraErrorMessage, startCamera, stopCamera, type CameraFacing } from "./assistantCamera";
-import AssistantMarkdown, { stripAssistantReplyFences } from "./assistantMarkdown";
+import AssistantMarkdown, { replyAsksRetry, stripAssistantReplyFences } from "./assistantMarkdown";
 import { chipsForRoute, reminderKindLabel, type AssistantChip, type AssistantChoice, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
 import {
   defaultReminderDueAt,
@@ -34,6 +34,7 @@ import {
   speakReply,
   speechSupported,
   startListening,
+  subscribeMuted,
   takeCompleteSentences,
   unlockSpeech,
   writeMuted,
@@ -174,6 +175,7 @@ export default function StayblzAiOrb() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [failedAsk, setFailedAsk] = useState("");
+  const [failedAction, setFailedAction] = useState<"confirm" | "cancel" | null>(null);
   const [walkthroughHelp, setWalkthroughHelp] = useState("");
   const [muted, setMuted] = useState(() => readMuted());
   const [reminders, setReminders] = useState<AssistantReminder[]>([]);
@@ -207,6 +209,11 @@ export default function StayblzAiOrb() {
     setSpeechMuted(muted);
     if (muted) setError((current) => (current === VOICE_PLAYBACK_ERROR ? "" : current));
   }, [muted]);
+
+  useEffect(() => subscribeMuted((next) => {
+    mutedRef.current = next;
+    setMuted(next);
+  }), []);
 
   const due = reminders.filter((item) => item.status === "due");
   const personaAnna = barnOffice;
@@ -749,6 +756,7 @@ export default function StayblzAiOrb() {
     setBusy(true);
     setError("");
     setFailedAsk("");
+    setFailedAction(null);
     setWalkthroughHelp("");
     setLiveStatus("Thinking…");
     setState("thinking");
@@ -856,6 +864,7 @@ export default function StayblzAiOrb() {
     setSettled(null);
     setError("");
     setFailedAsk("");
+    setFailedAction(null);
     setWalkthroughHelp("");
     setLiveStatus("Thinking…");
     setLiveCaption(turn.reply);
@@ -879,6 +888,7 @@ export default function StayblzAiOrb() {
     confirmLock.current = true;
     setBusy(true);
     setError("");
+    setFailedAction(null);
     try {
       if (personaAnna && !pricingHeld) {
         if (paidFailed) {
@@ -887,8 +897,9 @@ export default function StayblzAiOrb() {
         }
         if (!(await ensurePaid())) return;
       }
-      await assistantApi.confirm(pending, active?.id);
+      await assistantApi.confirm(pending, actionStableId());
       setSettled({ action: pending, outcome: "confirmed" });
+      setFailedAction(null);
       setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null, done: true }]);
       setPending(null);
     } catch (caught) {
@@ -896,19 +907,22 @@ export default function StayblzAiOrb() {
         const ok = await openConsentFromBlock(caught);
         if (ok && pending) {
           try {
-            await assistantApi.confirm(pending, active?.id);
+            await assistantApi.confirm(pending, actionStableId());
             setSettled({ action: pending, outcome: "confirmed" });
+            setFailedAction(null);
             setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null, done: true }]);
             setPending(null);
             return;
           } catch (retryCaught) {
             setError(retryCaught instanceof Error ? retryCaught.message : "That confirm didn't go through.");
+            setFailedAction("confirm");
             return;
           }
         }
         return;
       }
       setError(caught instanceof Error ? caught.message : "That confirm didn't go through.");
+      setFailedAction("confirm");
     } finally {
       confirmLock.current = false;
       setBusy(false);
@@ -918,14 +932,23 @@ export default function StayblzAiOrb() {
   async function cancelPending() {
     if (!pending || confirmLock.current) return;
     confirmLock.current = true;
+    setError("");
     try {
-      await assistantApi.cancel(pending, active?.id).catch(() => undefined);
+      await assistantApi.cancel(pending, actionStableId());
       setSettled({ action: pending, outcome: "canceled" });
+      setFailedAction(null);
       setPending(null);
       setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Cancelled. Nothing was sent.", messageId: null, done: true }]);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "That cancel didn't go through.");
+      setFailedAction("cancel");
     } finally {
       confirmLock.current = false;
     }
+  }
+
+  function actionStableId() {
+    return (billing.stableId || active?.id || "").trim() || undefined;
   }
 
   function syncDraft(value: string) {
@@ -1236,6 +1259,10 @@ export default function StayblzAiOrb() {
   const composerLabel = personaAnna ? "Ask Anna" : "Ask Stayblz AI";
   const canSend = !!draft.trim() || pendingPhotos.length > 0;
   const lastAssistant = [...lines].reverse().find((line) => line.role === "assistant");
+  const remainingIncluded = ai.usage?.included ?? ai.status?.includedRuns ?? null;
+  const remainingRuns =
+    ai.usage?.remaining ??
+    (ai.usage?.used != null && remainingIncluded != null ? Math.max(0, remainingIncluded - ai.usage.used) : null);
 
   const launcher = (
     <button
@@ -1614,6 +1641,9 @@ export default function StayblzAiOrb() {
                         </section>
                       ) : (
                         <>
+                          {remainingRuns != null ? (
+                            <p className="ai-orb-quota">{remainingRuns} included runs left</p>
+                          ) : null}
                           {personaAnna && !pricingHeld && paidFeature && !paidFeature.approved ? (
                             <p className="anna-price-link">
                               <button type="button" className="bl-link" onClick={() => setShowPricing(true)}>
@@ -1690,9 +1720,14 @@ export default function StayblzAiOrb() {
                                   </div>
                                 ) : (
                                   <div className="ai-orb-line">
-                                    <AssistantMarkdown text={line.text} />
+                                    <AssistantMarkdown text={line.text} streaming={line.done === false} />
                                   </div>
                                 )}
+                                {finishedAssistant(line) && replyAsksRetry(line.text) ? (
+                                  <button type="button" className="ai-go ai-orb-reply-retry" onClick={() => retryLine(line)} disabled={busy}>
+                                    Retry
+                                  </button>
+                                ) : null}
                                 {line.role === "assistant" && line.choices?.length ? (
                                   <div className="ai-orb-choice-pills" role="group" aria-label="Quick choices">
                                     {line.choices.map((choice) => (
@@ -1889,6 +1924,15 @@ export default function StayblzAiOrb() {
                               <p>{error}</p>
                               {failedAsk ? (
                                 <button type="button" className="ai-go" onClick={() => void send(failedAsk, true, pendingSend.current)} disabled={busy}>
+                                  Retry
+                                </button>
+                              ) : failedAction ? (
+                                <button
+                                  type="button"
+                                  className="ai-go"
+                                  onClick={() => void (failedAction === "cancel" ? cancelPending() : confirm())}
+                                  disabled={busy}
+                                >
                                   Retry
                                 </button>
                               ) : null}

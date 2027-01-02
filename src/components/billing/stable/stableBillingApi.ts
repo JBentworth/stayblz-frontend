@@ -289,6 +289,17 @@ export interface AnnaTurn {
 
 const BASE = "/api/workspace/billing";
 
+/** Read a Barn Office list from `{ clients }`, `{ horses }`, `{ items }`, or a bare array. */
+export function billingList<T>(body: unknown, key: string): T[] {
+  if (Array.isArray(body)) return body as T[];
+  if (body && typeof body === "object") {
+    const row = body as Record<string, unknown>;
+    if (Array.isArray(row[key])) return row[key] as T[];
+    if (Array.isArray(row.items)) return row.items as T[];
+  }
+  return [];
+}
+
 export function useStableBilling() {
   const { active } = useWorkspace();
   const stableId = active?.id ?? "";
