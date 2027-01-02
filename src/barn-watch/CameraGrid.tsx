@@ -2,13 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CameraTile from "./CameraTile";
 import {
   GRID_LAYOUTS,
-  LIVE_TILE_CAP,
+  STACK_GRACE_MS,
+  STACK_VISIBLE_RATIO,
   camerasForGrid,
   defaultGridLayout,
   gridColumns,
+  liveTileCap,
   pageCount,
   pageSlice,
   preferThumbnails,
+  readStoredGridLayout,
+  writeStoredGridLayout,
 } from "./grid";
 import type { BarnCamera, CameraModeState, GridLayout } from "./types";
 
@@ -40,12 +44,17 @@ export default function CameraGrid({
   paused?: boolean;
 }) {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
-  const [layout, setLayout] = useState<GridLayout>(() => defaultGridLayout(typeof window === "undefined" ? 1280 : window.innerWidth));
+  const [layout, setLayout] = useState<GridLayout>(() =>
+    readStoredGridLayout(barnId, defaultGridLayout(typeof window === "undefined" ? 1280 : window.innerWidth)),
+  );
   const [page, setPage] = useState(0);
   const [thumbnails, setThumbnails] = useState(() => preferThumbnails());
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
+  const [heldIds, setHeldIds] = useState<string[]>([]);
   const swipeX = useRef<number | null>(null);
   const mounted = useRef(true);
+  const liveRef = useRef<string[]>([]);
+  const heldTimers = useRef(new Map<string, number>());
 
   useEffect(() => {
     mounted.current = true;
@@ -61,14 +70,55 @@ export default function CameraGrid({
   }, []);
 
   const ordered = useMemo(() => camerasForGrid(cameras, alarmIds), [alarmIds, cameras]);
-  const pages = pageCount(ordered.length, layout);
+  const stacked = layout === 1;
+  const pages = stacked ? 1 : pageCount(ordered.length, layout);
   const safePage = Math.min(page, pages - 1);
-  const visible = pageSlice(ordered, safePage, layout);
+  const visible = stacked ? ordered : pageSlice(ordered, safePage, layout);
   const columns = gridColumns(layout, width);
+  const cap = liveTileCap(layout, width);
 
   useEffect(() => {
     setPage(0);
   }, [layout, cameras.length]);
+
+  useEffect(() => {
+    writeStoredGridLayout(barnId, layout);
+  }, [barnId, layout]);
+
+  useEffect(() => {
+    const timers = heldTimers.current;
+    if (!stacked) {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+      setHeldIds([]);
+      return;
+    }
+    const onScreen = new Set(visibleIds);
+    for (const id of liveRef.current) {
+      if (onScreen.has(id) || timers.has(id)) continue;
+      setHeldIds((current) => (current.includes(id) ? current : [...current, id]));
+      const timer = window.setTimeout(() => {
+        timers.delete(id);
+        if (mounted.current) setHeldIds((current) => current.filter((held) => held !== id));
+      }, STACK_GRACE_MS);
+      timers.set(id, timer);
+    }
+    for (const id of visibleIds) {
+      const timer = timers.get(id);
+      if (timer == null) continue;
+      window.clearTimeout(timer);
+      timers.delete(id);
+      setHeldIds((current) => current.filter((held) => held !== id));
+    }
+  }, [stacked, visibleIds]);
+
+  useEffect(() => {
+    const timers = heldTimers.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const onVisibleChange = useCallback((cameraId: string, visible: boolean) => {
     if (!mounted.current) return;
@@ -82,10 +132,20 @@ export default function CameraGrid({
   const foalingIds = visible
     .filter((camera) => {
       const mode = modeStates[camera.id];
-      return mode?.status === "ready" && mode.mode === "foaling";
+      if (mode?.status !== "ready" || mode.mode !== "foaling") return false;
+      return stacked ? visibleIds.includes(camera.id) : true;
     })
     .map((camera) => camera.id);
-  const liveIds = paused || thumbnails ? [] : [...new Set([...foalingIds, ...visibleIds])].slice(0, LIVE_TILE_CAP);
+  const onScreenIds = stacked ? visibleIds.filter((id) => visible.some((camera) => camera.id === id)) : visibleIds;
+  const heldLiveIds = stacked ? heldIds.filter((id) => !onScreenIds.includes(id)) : [];
+  const liveIds =
+    paused || thumbnails
+      ? []
+      : [...new Set([...foalingIds, ...onScreenIds, ...heldLiveIds])].slice(0, cap);
+
+  useEffect(() => {
+    liveRef.current = liveIds;
+  }, [liveIds]);
   const pagerName =
     visible.length === 1
       ? visible[0]!.name
@@ -146,6 +206,8 @@ export default function CameraGrid({
             thumbnails={thumbnails}
             alarm={alarmIds.has(camera.id)}
             canStream={liveIds.includes(camera.id)}
+            stacked={stacked}
+            visibilityThreshold={stacked ? STACK_VISIBLE_RATIO : 0.2}
             modeState={modeStates[camera.id] ?? { status: "loading" }}
             canManage={canManage}
             alertControls={alertControls}
@@ -159,7 +221,7 @@ export default function CameraGrid({
         ))}
       </div>
 
-      {pages > 1 && (
+      {!stacked && pages > 1 && (
         <div className="bw-pager">
           <button
             type="button"

@@ -1490,10 +1490,11 @@ test("barn watch mobile polish keeps controls readable at 390px", async ({ page 
   expect(pageBox!.x).toBeLessThanOrEqual(20);
   expect(390 - (pageBox!.x + pageBox!.width)).toBeLessThanOrEqual(20);
 
-  await expect(page.getByRole("button", { name: "Previous cameras" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "More cameras" })).toBeVisible();
-  await expect(page.locator(".bw-pager-label")).toContainText("Foaling Stall 2");
-  await expect(page.getByRole("button", { name: "Previous cameras" })).not.toHaveText("Previous cameras");
+  await expect(page.locator(".bw-tile")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Previous cameras" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More cameras" })).toHaveCount(0);
+  await expect(page.locator(".bw-tile-meta span").filter({ hasText: /^Foaling Stall 2$/ })).toBeVisible();
+  await expect(page.locator(".bw-tile-meta span").filter({ hasText: /^Stall 2$/ })).toBeVisible();
 
   const nameBox = await tile.locator(".bw-tile-meta span").first().boundingBox();
   const badge = tile.locator(".bw-badge");
@@ -1609,5 +1610,99 @@ test("stall names, order, and playing overlay stay stable at 390px", async ({ pa
   const { writeFileSync } = await import("node:fs");
   writeFileSync(`${ART}/barn-watch-console-after.txt`, consoleLines.length ? consoleLines.join("\n") : "No console warnings, errors, or page errors.\n");
   expect(reactOrStall, reactOrStall.join("\n")).toEqual([]);
+  await noHorizontalOverflow(page);
+});
+
+test("1-up layout stacks every camera and keeps phone players capped at 390px", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rows = [
+    cameraRow("dddddddd-dddd-4ddd-8ddd-000000000010", "Stall 10", true),
+    cameraRow(stall2, "Stall 2", true),
+    cameraRow(cameraId, "Foaling Stall 2", true),
+    cameraRow("dddddddd-dddd-4ddd-8ddd-000000000001", "Foaling Stall 1", true),
+    cameraRow("dddddddd-dddd-4ddd-8ddd-000000000003", "Stall 3", true),
+    cameraRow("dddddddd-dddd-4ddd-8ddd-000000000004", "Stall 4", true),
+  ].map((row) => ({
+    ...row,
+    hasSnapshot: true,
+    snapshotPath: `/api/barns/${stable}/cameras/${row.id}/snapshot.jpg`,
+  }));
+  await mockBarnWatch(page, { alertControls: true, camerasBody: rows, foalingIds: [rows[3]!.id] });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1", exact: true }).click();
+  const grid = page.getByTestId("barn-watch-grid");
+  await expect(grid).toHaveAttribute("data-layout", "1");
+  await expect(page.locator(".bw-tile")).toHaveCount(6);
+  await expect(page.locator(".bw-tile-meta span:first-child")).toHaveText([
+    "Foaling Stall 1",
+    "Foaling Stall 2",
+    "Stall 2",
+    "Stall 3",
+    "Stall 4",
+    "Stall 10",
+  ]);
+  await expect(page.getByRole("button", { name: "Previous cameras" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More cameras" })).toHaveCount(0);
+  await expect(page.locator(".bw-pager")).toHaveCount(0);
+
+  const first = page.locator(".bw-tile").first();
+  const media = first.locator(".bw-tile-media");
+  const mediaBox = await media.boundingBox();
+  const gridBox = await grid.boundingBox();
+  expect(mediaBox && gridBox).toBeTruthy();
+  expect(Math.abs(mediaBox!.width / mediaBox!.height - 16 / 9)).toBeLessThan(0.08);
+  expect(mediaBox!.width).toBeGreaterThan(gridBox!.width - 24);
+
+  await expect.poll(() => page.locator('.bw-tile[data-live="true"]').count()).toBeGreaterThan(0);
+  expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThanOrEqual(2);
+  await expect(first).toHaveAttribute("data-foaling", "true");
+  await expect(first).toHaveAttribute("data-live", "true");
+  await expect(first.locator(".bw-badge")).toHaveText("LIVE", { timeout: 20_000 });
+  await expect(first.getByRole("button", { name: "History" })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Pause alerts for Foaling Stall 1" })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Settings for Foaling Stall 1" })).toBeVisible();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${ART}/barn-watch-stack-390-light-top.png` });
+
+  const last = page.locator(".bw-tile").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('.bw-tile[data-live="true"]').count()).toBeLessThanOrEqual(2);
+  await page.waitForTimeout(5_500);
+  expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThanOrEqual(2);
+  await expect(first).toHaveAttribute("data-live", "false");
+  await expect(first.locator("video")).toHaveCount(0);
+  await expect(first.locator(".bw-tile-shot")).toBeVisible();
+  await expect(first.getByText("Tap to view")).toBeVisible();
+  await expect(first.getByText("Reconnecting…")).toHaveCount(0);
+
+  await last.getByRole("button", { name: "Pause alerts for Stall 10" }).scrollIntoViewIfNeeded();
+  const pauseBox = await last.getByRole("button", { name: "Pause alerts for Stall 10" }).boundingBox();
+  const navBox = await page.getByRole("navigation").boundingBox();
+  expect(pauseBox && navBox).toBeTruthy();
+  expect(pauseBox!.y + pauseBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
+  await expect(last.locator(".bw-badge")).toHaveText("LIVE", { timeout: 20_000 });
+  await page.screenshot({ path: `${ART}/barn-watch-stack-390-light-bottom.png` });
+
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(async () => page.locator(".gx-shell").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(8, 23, 15)");
+  await expect(last.locator(".bw-badge")).toHaveText("LIVE", { timeout: 20_000 });
+  await page.screenshot({ path: `${ART}/barn-watch-stack-390-dark-bottom.png` });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(first.locator(".bw-badge")).toHaveText("LIVE", { timeout: 20_000 });
+  await expect.poll(async () => page.locator(".gx-shell").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(8, 23, 15)");
+  await page.screenshot({ path: `${ART}/barn-watch-stack-390-dark-top.png` });
+
+  await last.locator(".bw-tile-open").click();
+  await expect(page.getByTestId("barn-watch-fullscreen")).toBeVisible();
+  await page.getByTestId("barn-watch-fullscreen").getByRole("button", { name: "All cameras" }).click();
+
+  await page.reload();
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await expect(page.locator(".bw-tile")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
   await noHorizontalOverflow(page);
 });

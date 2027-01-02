@@ -911,6 +911,14 @@
   min-width: 0;
 }
 
+.bw-live-grid[data-layout="1"] .bw-tile {
+  width: 100%;
+}
+
+.bw-live-grid[data-layout="1"] .bw-tile-media {
+  aspect-ratio: 16 / 9;
+}
+
 .bw-tile {
   display: flex;
   flex-direction: column;

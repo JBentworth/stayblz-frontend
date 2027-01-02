@@ -2,7 +2,44 @@ import type { BarnCamera, GridLayout, WatchEvent } from "./types";
 
 export const GRID_LAYOUTS: GridLayout[] = [1, 4, 9, 16];
 export const LIVE_TILE_CAP = 16;
+/** Phones keep at most two live players so a stacked 1-up list cannot stampede HLS. */
+export const PHONE_LIVE_CAP = 2;
+export const PHONE_STACK_WIDTH = 720;
+export const STACK_VISIBLE_RATIO = 0.25;
+export const STACK_GRACE_MS = 5_000;
 export const SNAPSHOT_REFRESH_MS = 4_000;
+
+export function layoutStorageKey(barnId: string): string {
+  return `bw-layout:${barnId}`;
+}
+
+export function parseGridLayout(value: string | null): GridLayout | null {
+  const layout = Number(value);
+  return GRID_LAYOUTS.includes(layout as GridLayout) ? (layout as GridLayout) : null;
+}
+
+export function readStoredGridLayout(barnId: string, fallback: GridLayout): GridLayout {
+  if (!barnId || typeof localStorage === "undefined") return fallback;
+  try {
+    return parseGridLayout(localStorage.getItem(layoutStorageKey(barnId))) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStoredGridLayout(barnId: string, layout: GridLayout): void {
+  if (!barnId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(layoutStorageKey(barnId), String(layout));
+  } catch {
+    // Private mode can refuse storage. The in-memory choice still applies.
+  }
+}
+
+export function liveTileCap(layout: GridLayout, width: number): number {
+  if (layout === 1 && width < PHONE_STACK_WIDTH) return PHONE_LIVE_CAP;
+  return LIVE_TILE_CAP;
+}
 
 type ConnectionInfo = { saveData?: boolean; type?: string; effectiveType?: string };
 

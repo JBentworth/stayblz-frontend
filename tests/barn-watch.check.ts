@@ -39,7 +39,7 @@ import {
   tokenGateCooldownRemainingMs,
 } from "../src/barn-watch/tokenGate.ts";
 import { ApiError } from "../src/api.ts";
-import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
+import { camerasForGrid, defaultGridLayout, liveTileCap, parseGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import {
   actionFeedback,
@@ -151,6 +151,11 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
 test("grid defaults and stall names sort in natural order", () => {
   assert.equal(defaultGridLayout(390), 4);
   assert.equal(defaultGridLayout(1440), 16);
+  assert.equal(liveTileCap(1, 390), 2);
+  assert.equal(liveTileCap(4, 390), 16);
+  assert.equal(liveTileCap(1, 1440), 16);
+  assert.equal(parseGridLayout("1"), 1);
+  assert.equal(parseGridLayout("3"), null);
   assert.equal(preferThumbnails({ type: "cellular" }), true);
   assert.equal(preferThumbnails({ saveData: true }), true);
   assert.equal(preferThumbnails({ type: "wifi" }), false);
