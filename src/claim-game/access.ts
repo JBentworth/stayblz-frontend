@@ -30,9 +30,18 @@ export function paymentRequired(error: unknown): string | null {
   return billingHref(ret);
 }
 
+export function subscriptionRequired(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const row = error as AccessError;
+  if (row.status !== 402) return false;
+  if (consentRequired(error)) return false;
+  return errorCode(row) === "SUBSCRIPTION_REQUIRED";
+}
+
 /** Free-mode 402s must not strand an active Claim Game user on Retry. */
-export function claimAccessBlocked(error: unknown): "consent" | "payment" | null {
+export function claimAccessBlocked(error: unknown): "consent" | "payment" | "subscription" | null {
   if (consentRequired(error)) return "consent";
   if (paymentRequired(error)) return "payment";
+  if (subscriptionRequired(error)) return "subscription";
   return null;
 }

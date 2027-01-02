@@ -8,7 +8,7 @@ import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
 import { compareBoardRank } from "./rankDisplay";
 import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { markRouteReady } from "../routeReady";
-import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
+import { claimApi, consentRequired, isMissingRoute, paymentRequired, subscriptionRequired } from "./api";
 import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
 import PickCard from "./PickCard";
 import RaceEntries from "./RaceEntries";
@@ -104,7 +104,7 @@ function isPastRace(entry: ClaimEntry, today = zoneDateInput()): boolean {
   return Boolean(day && day < today);
 }
 
-export default function Board({ onPayment, onConsentRequired }: { onPayment: (href: string) => void; onConsentRequired?: () => void }) {
+export default function Board({ onPayment, onConsentRequired, onLocked }: { onPayment: (href: string) => void; onConsentRequired?: () => void; onLocked?: () => void }) {
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
@@ -238,6 +238,10 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
         onConsentRequired?.();
         return;
       }
+      if (subscriptionRequired(reason)) {
+        onLocked?.();
+        return;
+      }
       const href = paymentRequired(reason);
       if (href) {
         onPayment(href);
@@ -293,7 +297,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       boot.abort();
       picksAbort.current?.abort();
     };
-  }, [onPayment, onConsentRequired]);
+  }, [onPayment, onConsentRequired, onLocked]);
 
   useEffect(() => {
     setWatch((current) => (current ? attachWatchPicks(current, pickSources()) : current));
@@ -657,7 +661,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
           )}
         </section>
       ) : tab === "entries" ? (
-        <RaceEntries watch={watch} busy={busy} onWatch={onWatch} onPayment={onPayment} onConsentRequired={onConsentRequired} />
+        <RaceEntries watch={watch} busy={busy} onWatch={onWatch} onPayment={onPayment} onConsentRequired={onConsentRequired} onLocked={onLocked} />
       ) : loading || !showPicks ? (
         <StayblzLoading label={slow ? "Still loading this week's picks…" : "Loading this week's picks…"} />
       ) : error ? (

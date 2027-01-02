@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { CLAIM_GAME_FREE, CLAIM_GAME_FREE_COPY } from "./parse";
+import { CLAIM_GAME_FREE_COPY } from "./parse";
 
 type Benefit = {
   title: string;
@@ -53,16 +53,16 @@ const BENEFITS: Benefit[] = [
   },
 ];
 
-export default function ValueExplainer({ price, showPrice = true, complimentary = false }: { price: string; showPrice?: boolean; complimentary?: boolean }) {
+export default function ValueExplainer({ price, showPrice = true, complimentary = false, free = true }: { price: string; showPrice?: boolean; complimentary?: boolean; free?: boolean }) {
   return (
     <section className="cg-value gx-glass" aria-labelledby="cg-value-title">
       <div className="cg-value-head">
-        <p className="cg-micro">{CLAIM_GAME_FREE ? "Free while we refine it" : showPrice ? "Stayblz subscription" : "Included"}</p>
+        <p className="cg-micro">{free ? "Free while we refine it" : showPrice ? "Stayblz subscription" : "Included"}</p>
         <h2 id="cg-value-title">
           What's Included in Claim Game
-          {showPrice ? <span className="cg-price">{CLAIM_GAME_FREE ? "Free" : price}</span> : null}
+          {showPrice ? <span className="cg-price">{free ? "Free" : price}</span> : null}
         </h2>
-        {CLAIM_GAME_FREE ? (
+        {free ? (
           <p className="cg-copy">{CLAIM_GAME_FREE_COPY}</p>
         ) : showPrice ? (
           <p className="cg-copy">Cancel anytime. {price} is the full price, billed by Stayblz.</p>
@@ -93,7 +93,7 @@ export default function ValueExplainer({ price, showPrice = true, complimentary 
   );
 }
 
-export function IncludedToggle({ price, complimentary }: { price: string; complimentary: boolean }) {
+export function IncludedToggle({ price, complimentary, free = true }: { price: string; complimentary: boolean; free?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   return (
@@ -109,7 +109,7 @@ export function IncludedToggle({ price, complimentary }: { price: string; compli
       </button>
       {open ? (
         <div id={panelId}>
-          <ValueExplainer price={price} showPrice={false} complimentary={complimentary} />
+          <ValueExplainer price={price} showPrice={false} complimentary={complimentary} free={free} />
         </div>
       ) : null}
     </div>
