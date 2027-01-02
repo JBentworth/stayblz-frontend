@@ -4,7 +4,7 @@ import { inkNote, signatureMode } from "./aqhaSignature";
 import { bytesFromDataUrl } from "./dataUrlBytes";
 import { documentCenterApi, type SavedSignature } from "./documentCenterApi";
 import { loadPdfJs, PDF_RENDER_TIMEOUT_MS, withTimeout } from "./pdfWorker";
-import { drawSignatures, isSignatureField, signerOf, type PdfRect } from "./signSpots";
+import { drawSignatures, isPrintedSignatureLabel, isSignatureField, printedSignatureRect, signerOf, spotsOverlap, type PdfRect } from "./signSpots";
 
 type Spot = {
   id: string;
@@ -150,15 +150,18 @@ export default function SignHere({
           return;
         }
       }
-      if (saved?.method === "drawn" && saved.pngBase64 && shown) {
-        const data = saved.pngBase64.startsWith("data:") ? saved.pngBase64 : `data:image/png;base64,${saved.pngBase64}`;
-        const raw = bytesFromDataUrl(data);
+      const drawn = saved?.method === "drawn" && saved.pngBase64
+        ? (saved.pngBase64.startsWith("data:") ? saved.pngBase64 : `data:image/png;base64,${saved.pngBase64}`)
+        : png || (saved?.typedName ? typedSignaturePng(saved.typedName) : "");
+      if (drawn && shown && ownerSpots.length) {
+        const raw = bytesFromDataUrl(drawn);
         const next = await drawSignatures(shown, ownerSpots.map((spot) => spot.rect), raw);
         setShown(next);
         setPlaced(ownerSpots.map((spot) => spot.id));
         onStamped(next);
-      } else if (png) {
-        await placeAll();
+        if (onApplySaved) void onApplySaved();
+      } else {
+        setSignNote("The saved signature is still loading. Try again in a moment.");
       }
     } catch (error) {
       setSignNote(error instanceof ApiError ? error.message : "The saved signature could not be applied.");
@@ -178,6 +181,7 @@ export default function SignHere({
       if (!row) return;
       setSchemaPending(row.pending);
       setSaved(row.signature);
+      if (row.signature) setSignNote("Signature saved. You can tap Sign with saved signature on the next form.");
     } catch (error) {
       if (error instanceof ApiError && error.code === "schema_pending") {
         setSchemaPending(true);
@@ -206,7 +210,7 @@ export default function SignHere({
   const dock = mode === "digital" ? (
     <div className="fw-dock">
       {saved && !ready ? (
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={busy} onClick={() => void applySaved()}>Sign with saved signature</button>
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={busy || ownerSpots.length === 0} onClick={() => void applySaved()}>Sign with saved signature</button>
       ) : null}
       {!ready ? (
         <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!png || busy || ownerSpots.length === 0} onClick={() => void placeAll()}>Sign all my spots</button>
@@ -394,6 +398,42 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { byte
             rect: { page: number, x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) },
           });
         });
+        const text = await page.getTextContent();
+        text.items.forEach((item, index) => {
+          if (!("str" in item) || !isPrintedSignatureLabel(item.str)) return;
+          const pdfRect = printedSignatureRect({
+            label: item.str,
+            page: number,
+            x: item.transform[4],
+            y: item.transform[5],
+            width: item.width || 180,
+            height: item.height || 10,
+          });
+          const signer = signerOf(item.str, formKey);
+          const existing = found.find((spot) => spotsOverlap(spot.rect, pdfRect));
+          if (existing) {
+            existing.who = signer.who;
+            existing.owner = signer.owner;
+            existing.name = item.str;
+            return;
+          }
+          const [vx1, vy1] = cssViewport.convertToViewportPoint(pdfRect.x, pdfRect.y);
+          const [vx2, vy2] = cssViewport.convertToViewportPoint(pdfRect.x + pdfRect.width, pdfRect.y + pdfRect.height);
+          found.push({
+            id: `${number}-printed-${index}`,
+            name: item.str,
+            who: signer.who,
+            owner: signer.owner,
+            page: number,
+            left: Math.min(vx1, vx2),
+            top: Math.min(vy1, vy2),
+            width: Math.abs(vx2 - vx1),
+            height: Math.abs(vy2 - vy1),
+            pageWidth: cssViewport.width,
+            pageHeight: cssViewport.height,
+            rect: pdfRect,
+          });
+        });
       }
       if (!cancel) {
         if (found.length || spotsRef.current.length === 0) {
@@ -517,7 +557,7 @@ function SignaturePad({ initialTyped, onChange, onTyped }: { initialTyped?: stri
       onChange(saved);
     };
     image.src = saved;
-  }, [onChange]);
+  }, [initialTyped, onChange]);
 
   function emit() {
     const canvas = canvasRef.current;
@@ -682,6 +722,22 @@ function cropInk(canvas: HTMLCanvasElement) {
   out.height = sh;
   out.getContext("2d")?.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
   return out.toDataURL("image/png");
+}
+
+function typedSignaturePng(name: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 800;
+  canvas.height = 280;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !name.trim()) return "";
+  ctx.fillStyle = "#14332c";
+  ctx.save();
+  ctx.translate(28, canvas.height / 2 + 18);
+  ctx.transform(1, -0.04, -0.22, 1, 0, 0);
+  ctx.font = "italic 72px \"Liberation Serif\", \"DejaVu Serif\", serif";
+  ctx.fillText(name, 0, 0);
+  ctx.restore();
+  return cropInk(canvas);
 }
 
 function pngHasInk(canvas: HTMLCanvasElement) {

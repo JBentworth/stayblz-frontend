@@ -62,6 +62,12 @@ export type RegistryForm = {
   rush?: { amountUsd?: number; label?: string } | null;
   cardSurcharge?: string | null;
   prefill?: { total: number; filled: number; missing?: string[] } | null;
+  questions?: { label?: string; kind?: string; type?: string; input?: string; options?: Array<string | { value?: string; label?: string }>; choices?: Array<string | { value?: string; label?: string }>; multiple?: boolean }[];
+  fields?: { label?: string; kind?: string; type?: string; input?: string; options?: Array<string | { value?: string; label?: string }>; choices?: Array<string | { value?: string; label?: string }>; multiple?: boolean }[];
+  mailOnly?: boolean;
+  paymentRequired?: boolean;
+  ownerEmail?: string | null;
+  replyToEmail?: string | null;
   filing?: RegistryFiling | null;
   foaledYear?: number | null;
   originalCertificateRequired?: boolean;
