@@ -766,11 +766,11 @@ export default function StayblzTV() {
       <div className={`tvg-stage${showTodayCard ? " has-card" : ""}${liveSideCompact ? " is-live-side" : ""}`}>
         <section
           ref={screenRef}
-          className={`tvg-screen${watching || preview ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
+          className={`tvg-screen${watching || preview ? " is-replay has-bar" : live || upcoming ? " is-live has-bar" : " is-billboard"}`}
           aria-label={`${TV_NAME} player`}
         >
           <span className="tvg-scan" aria-hidden="true" />
-          {watching || live || preview ? (
+          {watching || live || preview || upcoming ? (
             // A strip above the video, not on it: YouTube's player keeps its own controls at the
             // top corners (unmute top left, volume/captions/settings top right).
             <div className="tvg-screen-bar">
@@ -779,10 +779,15 @@ export default function StayblzTV() {
                   <ReplayIcon />
                   Replay
                 </span>
-              ) : (
+              ) : live ? (
                 <span className="tvg-onscreen is-live">
                   <span className="tvg-dot" aria-hidden="true" />
                   Live
+                </span>
+              ) : (
+                <span className="tvg-onscreen is-upcoming">
+                  <span className="tvg-dot" aria-hidden="true" />
+                  Coming up
                 </span>
               )}
                 <span className="tvg-bar-title">
@@ -1492,7 +1497,7 @@ function ChannelPicker({
 /** A past YouTube broadcast, in the same card format as race replays. */
 function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVideo; channel: string; playing: boolean; onWatch: () => void }) {
   const rows: [string, string][] = [
-    ...(v.races !== null ? [["Races", String(v.races)] as [string, string]] : []),
+    ...(v.races != null && v.races > 0 ? [["Races", String(v.races)] as [string, string]] : []),
     ...(v.firstPost ? [["First post", v.firstPost] as [string, string]] : []),
     ...(v.kind === "preview" ? [["Show", "Preview & handicapping"] as [string, string]] : []),
     ...(v.views !== null ? [["Views", new Intl.NumberFormat().format(v.views)] as [string, string]] : []),
@@ -1518,7 +1523,7 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
       <div className="tvg-card-body">
         <div className="tvg-card-title">
           <h3>{replayCardTitle(v)}</h3>
-          {v.races !== null && <span className="tvg-race-no">{v.races} races</span>}
+          {v.races != null && v.races > 0 && <span className="tvg-race-no">{v.races} {v.races === 1 ? "race" : "races"}</span>}
         </div>
         <p className="tvg-meta">
           {broadcastDate(v)} · <span className="tvg-nowrap">YouTube</span>
@@ -1558,7 +1563,7 @@ function WatchingPanel({ video: v, channel, backLabel, onBack }: { video: YouTub
       <p className="tvg-side-time">{broadcastDate(v)}</p>
       <dl className="tvg-facts tvg-side-facts">
         <div><dt>Channel</dt><dd>{channel}</dd></div>
-        {v.races !== null && <div><dt>Races</dt><dd>{v.races}</dd></div>}
+        {v.races != null && v.races > 0 && <div><dt>Races</dt><dd>{v.races}</dd></div>}
         {v.firstPost && <div><dt>First post</dt><dd>{v.firstPost}</dd></div>}
         {videoLength(v.durationSec) && <div><dt>Length</dt><dd>{videoLength(v.durationSec)}</dd></div>}
         {views && <div><dt>Views</dt><dd>{views.replace(/ views?$/, "")}</dd></div>}

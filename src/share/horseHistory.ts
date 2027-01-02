@@ -5,6 +5,7 @@
  */
 import { parsePedigreeLinks, type PedigreeLinks } from "./pedigreeLinks";
 import { displayDistance } from "./horseDisplay";
+import { displayTrackSlug } from "../trackSlug";
 import { zoneDateInput } from "../appTime";
 import { friendlySourceName } from "./sourceLabel";
 const money = (cents: number) =>
@@ -456,7 +457,7 @@ function entryStatus(row: Record<string, unknown>): "Entered" | "Scratched" {
 export function parseHistoryEntry(value: unknown): HorseHistoryEntry | null {
   const row = rec(value);
   if (!row) return null;
-  const track = text(pick(row, ["track", "trackName", "track_name"]));
+  const track = displayTrackSlug(text(pick(row, ["track", "trackName", "track_name", "slug", "trackSlug", "track_slug"])));
   const raceNumber = num(pick(row, ["raceNumber", "race_number", "race"]));
   const date = text(pick(row, ["date", "raceDate", "race_date"]));
   if (!track && raceNumber == null && !date) return null;
@@ -494,7 +495,7 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
   const row = rec(value);
   if (!row) return null;
   const date = text(pick(row, ["date", "raceDate", "race_date"]));
-  const track = text(pick(row, ["track", "trackName", "track_name"]));
+  const track = displayTrackSlug(text(pick(row, ["track", "trackName", "track_name", "slug", "trackSlug", "track_slug"])));
   const raceNumber = num(pick(row, ["raceNumber", "race_number", "race"]));
   if (!date && !track && raceNumber == null) return null;
   const finish = num(pick(row, ["finish", "position", "finishPosition", "finish_position", "place"]));

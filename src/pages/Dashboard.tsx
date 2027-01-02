@@ -23,6 +23,7 @@ import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
 import { fmtTime, zoneDateInput } from "../appTime";
+import { staleUpdatedLabel } from "../racingStale";
 import { upcomingRaces } from "../components/overview/upcomingRaces";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
@@ -356,21 +357,22 @@ export default function Dashboard() {
   };
 
   const updated = data?.updatedAt ? fmtTime(data.updatedAt, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : null;
+  const staleUpdated = staleUpdatedLabel(data?.updatedAt || data?.savedAt || null);
   const statusError = raceTimedOut || (!data && !!race.error) || (disabled && !data);
   const savedNote = savedRacingNote(data);
   const statusText = savedNote
-    ? savedNote
+    ? `${savedNote}${staleUpdated ? ` · ${staleUpdated}` : ""}`
     : disabled
     ? "Race data isn't available right now."
     : raceTimedOut
       ? "Race data is taking too long to load."
       : race.error
-        ? `${race.error}${data ? " Showing the last race data loaded." : ""}`
+        ? `${race.error}${data ? " Showing the last race data loaded." : ""}${staleUpdated ? ` · ${staleUpdated}` : ""}`
         : !data
           ? "Loading US & Canada race data…"
           : data.building
             ? "Race data is loading on the server for the first time…"
-            : `US & Canada race data${updated ? ` · Updated ${updated}` : ""}`;
+            : `US & Canada race data${staleUpdated ? ` · ${staleUpdated}` : updated ? ` · Updated ${updated}` : ""}`;
   const trackOptions = data?.tracks ?? [];
 
   return (

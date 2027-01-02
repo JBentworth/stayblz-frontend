@@ -25,6 +25,7 @@ import {
 } from "../../share/horseHistory";
 import type { HorseSharePreview } from "../../share/horseLinks";
 import type { HorseWorkout } from "../../share/horseProfile";
+import { displayTrackSlug } from "../../trackSlug";
 
 export type CommunityHorseFact = { label: string; value: string };
 
@@ -71,6 +72,7 @@ export type CommunityHorseView = {
   record: string;
   winRate: string;
   earnings: string;
+  peakFigure: number | null;
   inTheMoney: number | null;
   facts: CommunityHorseFact[];
   about: string;
@@ -110,6 +112,14 @@ function finishLabel(finish: number | null, scratched: boolean): string {
 function recordLabel(wins: number | null, places: number | null, shows: number | null): string {
   if (wins == null || places == null || shows == null) return "—";
   return `${wins}-${places}-${shows}`;
+}
+
+/** Peak figure from the stored profile career, then the career year row. One field for About and Race data. */
+export function peakFigureFromHistory(history: HorseHistory | null): number | null {
+  const stored = history?.profile?.career?.bestFigure;
+  if (stored != null) return stored;
+  const careerYear = history?.profile?.yearStats.find((row) => row.year === "career")?.bestFigure;
+  return careerYear ?? null;
 }
 
 function shareWindow(history: HorseHistory | null, horse: HorseSharePreview): HorseSharePreview["statsWindow"] {
@@ -184,7 +194,7 @@ function historyRaceRow(race: HorseHistoryRace): CommunityHorseRaceRow {
     dateLabel: race.date ? dayLabel(race.date) : "—",
     raceName,
     raceMeta: meta || (race.raceNumber != null ? `Race ${race.raceNumber}` : "Race"),
-    track: race.track || "—",
+    track: displayTrackSlug(race.track) || "—",
     distance: displayDistance(race.distance) || "—",
     surface: surfaceLabel(race.surface) || "—",
     finish: race.finish,
@@ -247,10 +257,22 @@ export function viewFromPublicHorse(input: {
   const stored = resolveStoredCareerRecord(horse, history, claim, { preferLoadedHistory: true });
   const career = history?.careerStats ?? horse.careerStats;
   const starts = stored.starts ?? verifiedStarts(claim, knownNumber(career?.starts), counted?.starts ?? null, horse, history);
-  const wins = stored.wins ?? verifiedWins(starts, claim, knownNumber(career?.wins), counted?.wins ?? null, horse.wins);
-  const places = stored.places ?? knownNumber(claim?.places) ?? counted?.places ?? null;
-  const shows = stored.shows ?? knownNumber(claim?.shows) ?? counted?.shows ?? null;
+  // Keep wins/places/shows on the same source as starts. A short log must not paint 0-0-0 beside a fuller start count.
+  const logMatches = stored.starts != null && counted?.starts === stored.starts;
+  const wins =
+    stored.starts != null
+      ? stored.wins ?? (logMatches ? counted?.wins ?? null : null)
+      : stored.wins ?? verifiedWins(starts, claim, knownNumber(career?.wins), counted?.wins ?? null, horse.wins);
+  const places =
+    stored.starts != null
+      ? stored.places ?? (logMatches ? counted?.places ?? null : null)
+      : stored.places ?? knownNumber(claim?.places) ?? counted?.places ?? null;
+  const shows =
+    stored.starts != null
+      ? stored.shows ?? (logMatches ? counted?.shows ?? null : null)
+      : stored.shows ?? knownNumber(claim?.shows) ?? counted?.shows ?? null;
   const earnings = moneyUsd(stored.earnings) || moneyUsd(claim?.earnings) || moneyUsd(career?.earnings) || moneyUsd(horse.earnings);
+  const peakFigure = peakFigureFromHistory(history);
   const sire = horse.sire || history?.sire || claimPedigree.sire || card?.sire || "";
   const dam = horse.dam || history?.dam || claimPedigree.dam || card?.dam || "";
   const damSire = history?.damSire || horse.damSire || claimPedigree.damSire || card?.damSire || "";
@@ -308,6 +330,7 @@ export function viewFromPublicHorse(input: {
     record: recordLabel(wins, places, shows),
     winRate: winRateLabel(starts, wins),
     earnings: earnings || "—",
+    peakFigure,
     inTheMoney: inTheMoneyPct(starts, wins, places, shows),
     facts: factsFrom([
       ["Breed", breed],
@@ -346,7 +369,7 @@ function startRaceRow(start: Start): CommunityHorseRaceRow {
     dateLabel: start.date ? dayLabel(start.date) : "—",
     raceName,
     raceMeta: [`Race ${start.race}`, type && type !== raceName ? type : ""].filter(Boolean).join(" · "),
-    track: start.track || start.trackCode || "—",
+    track: displayTrackSlug(start.track || start.trackCode || "") || "—",
     distance: start.distance || "—",
     surface: surfaceLabels[start.surface] || "—",
     finish: start.finish,
@@ -366,7 +389,7 @@ function historyStartRow(row: HistoryStart, index: number): CommunityHorseRaceRo
     dateLabel: row.date ? dayLabel(row.date) : "—",
     raceName: row.name || row.type || (row.race != null ? `Race ${row.race}` : "Race"),
     raceMeta: [row.race != null ? `Race ${row.race}` : "", row.type].filter(Boolean).join(" · ") || "Race",
-    track: row.track || row.trackCode || "—",
+    track: displayTrackSlug(row.track || row.trackCode || "") || "—",
     distance: row.distance || "—",
     surface: row.surface ? surfaceLabel(row.surface) : "—",
     finish: row.finish,
@@ -427,6 +450,7 @@ export function viewFromRacingHorse(input: {
     record: recordLabel(wins, places, shows),
     winRate: winRateLabel(startCount, wins),
     earnings: earnings || "—",
+    peakFigure: null,
     inTheMoney: inTheMoneyPct(startCount, wins, places, shows),
     facts: factsFrom([
       ["Breed", breed],

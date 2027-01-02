@@ -228,10 +228,11 @@ export default function CommunityHorseProfile({
           </section>
         </div>
         <aside className="ch-side">
-          {view.about ? (
+          {view.about || view.peakFigure != null ? (
             <section className="cm-card gx-glass">
               <h2>About {view.name}</h2>
-              <p className="cm-prose">{view.about}</p>
+              {view.about ? <p className="cm-prose">{view.about}</p> : null}
+              {view.peakFigure != null ? <p className="cm-prose">Peak figure {view.peakFigure}</p> : null}
             </section>
           ) : null}
           <section className="cm-card gx-glass ch-race-data" aria-labelledby="ch-race-data">
@@ -247,6 +248,7 @@ export default function CommunityHorseProfile({
             ) : (
               <p>No upcoming race entry is on file for {view.name}.</p>
             )}
+            {view.peakFigure != null ? <p>Peak figure {view.peakFigure}</p> : null}
             {view.raceContext ? <p>{view.raceContext}</p> : <p>Public racing figures appear here when a stored record is available.</p>}
           </section>
         </aside>

@@ -408,7 +408,7 @@ input, select { font: inherit; }
 .page-head h1 {
   font-size: 28px; font-weight: 800; letter-spacing: -0.02em;
 }
-.page-head .sub { color: var(--ink-soft); margin-top: 4px; font-size: 14.5px; }
+.page-head .sub { color: var(--gx-text-2, var(--ink-soft)); margin-top: 4px; font-size: 14.5px; }
 .eyebrow {
   font-family: var(--mono);
   font-size: 12px;

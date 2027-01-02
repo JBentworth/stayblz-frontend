@@ -62,7 +62,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
     let gone = false;
     setPhase((current) => (current === "ready" || current === "missing" || current === "error" ? current : "loading"));
     setError("");
-    const stopIdle = afterShellBadgeIdle(() => {
+    const startStatus = () => {
     if (gone) return;
     aiApi
       .status()
@@ -112,12 +112,14 @@ export function AiProvider({ children }: { children: ReactNode }) {
         setError(reason instanceof Error ? reason.message : "Stayblz AI could not be opened.");
         setPhase("error");
       });
-    });
+    };
+    // First open of the panel should not wait on the shell idle timer.
+    const stopIdle = drawer ? (startStatus(), () => undefined) : afterShellBadgeIdle(startStatus);
     return () => {
       gone = true;
       stopIdle();
     };
-  }, [tick]);
+  }, [tick, drawer]);
 
   useEffect(() => {
     if (!hasSuite(status)) return;

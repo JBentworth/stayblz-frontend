@@ -1,4 +1,5 @@
 import type { ClaimCareerRecord, HorseHistory } from "../share/horseHistory";
+import { peakFigureFromHistory } from "../components/horses/communityHorseModel";
 import { currentTrainerName, reconcileFamilySummary, resolveStoredCareerRecord } from "../share/horseHistory";
 import type { HorseSharePreview } from "../share/horseLinks";
 import { resolvePedigreeHrefs, type PedigreeHrefs } from "../share/pedigreeLinks";
@@ -198,7 +199,7 @@ export default function HorseProfileFacts({
           value={career.starts != null ? record(career.starts, career.wins, career.places, career.shows) : "Not on file"}
         />
         <Fact label="Earnings" value={career.earnings || money(profile.career?.earnings)} />
-        <Fact label="Best figure" value={dash(profile.career?.bestFigure)} />
+        <Fact label="Best figure" value={dash(peakFigureFromHistory(history))} />
         <Fact label="Sales" value={dash(profile.sales)} />
       </div>
       {careerNote ? <p className="ph-quiet-note">{careerNote}</p> : null}

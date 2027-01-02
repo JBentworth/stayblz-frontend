@@ -81,9 +81,31 @@ function validOverview(value: unknown): value is RacingOverview {
 }
 
 let overviewMemory: RacingOverview | null = null;
+let overviewInflight: Promise<RacingOverview> | null = null;
 onAccountChange(() => {
   overviewMemory = null;
+  overviewInflight = null;
 });
+
+/** One shared GET so two mounts (or StrictMode) do not call racing-overview twice. */
+function loadRacingOverview(manual: boolean, background: boolean): Promise<RacingOverview> {
+  if (!manual && overviewInflight) return overviewInflight;
+  const pending = api
+    .get<unknown>("/api/public/racing-overview", {
+      background,
+      cache: manual ? "reload" : undefined,
+    })
+    .then((response) => {
+      if (!validOverview(response)) throw new Error("Racing data could not be loaded.");
+      overviewMemory = response;
+      return response;
+    })
+    .finally(() => {
+      if (overviewInflight === pending) overviewInflight = null;
+    });
+  if (!manual) overviewInflight = pending;
+  return pending;
+}
 
 export default function useRacingOverview(options?: { background?: boolean }) {
   const background = options?.background === true;
@@ -132,15 +154,8 @@ export default function useRacingOverview(options?: { background?: boolean }) {
       setRefreshing(true);
       let delay = 60000;
       try {
-        const response = await api.get<unknown>("/api/public/racing-overview", {
-          signal: requestController.signal,
-          background,
-          cache: manual ? "reload" : undefined,
-        });
-        if (!validOverview(response))
-          throw new Error("Racing data could not be loaded.");
+        const response = await loadRacingOverview(manual, background);
         if (disposed) return;
-        overviewMemory = response;
         setData(response);
         setError("");
         failures = 0;

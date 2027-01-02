@@ -23,6 +23,7 @@ import { viewingChat } from "./viewing";
 import { onPresenceChange, presenceState } from "./presence";
 import { claimUnreadPoll, releaseUnreadPoll, setUnreadPollAbort, unreadPollIsOwner } from "./unreadPoll";
 import { afterShellBadgeIdle } from "../shellIdle";
+import { clearUnreadCountsMemory, readUnreadCountsMemory, writeUnreadCountsMemory } from "./unreadCountsMemory";
 
 /**
  * Notifications for the whole site: Stayblz Chat (messages, mentions, replies, reactions, requests, friends, groups),
@@ -179,10 +180,10 @@ function chatAppAlert(a: ChatAlert, previews: boolean, categories?: Notification
 }
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const signedIn = !!user && !user.passwordSetupRequired;
-  const [counts, setCounts] = useState<UnreadCounts>(EMPTY);
+  const [counts, setCounts] = useState<UnreadCounts>(() => readUnreadCountsMemory());
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [categories, setCategories] = useState<NotificationCategory[]>([]);
   const [push, setPushInfo] = useState<PushInfo | null>(null);
@@ -381,7 +382,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   // alerts reach you (notifications on, browser allowed, no push on this device).
   useEffect(() => {
     if (!signedIn) {
+      // A slow session check must not hide the last known Messages badge.
+      if (authLoading) return;
       setCounts(EMPTY);
+      clearUnreadCountsMemory();
       return;
     }
     const pollOwner = claimUnreadPoll();
@@ -427,7 +431,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         // another device…) even if it brought no alert.
         const woke = longPoll && typeof data.uv === "number" && data.uv !== uv;
         uv = typeof data.uv === "number" ? data.uv : null;
-        setCounts({ personal: data.personal, requests: data.requests, team: data.team });
+        const nextCounts = { personal: data.personal, requests: data.requests, team: data.team };
+        setCounts(nextCounts);
+        writeUnreadCountsMemory(nextCounts);
         const items = Array.isArray(data.alerts) ? data.alerts : (data.incoming ?? []).map(fromIncoming);
         const fresh = items.filter((i) => !seen.has(`${i.id}:${i.at}`));
         fresh.forEach((i) => seen.add(`${i.id}:${i.at}`));
@@ -499,7 +505,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("stayblz:chat-read", onRead);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [signedIn, user?.id, handleIncoming]);
+  }, [signedIn, authLoading, user?.id, handleIncoming]);
 
   // A page notification (no service worker) was tapped: open its page here.
   useEffect(() => {

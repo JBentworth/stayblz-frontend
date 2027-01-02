@@ -1022,35 +1022,56 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
     padding: 1rem;
   }
   .modal.sd-modal.hp-modal.sd-race-modal {
-    width: min(760px, calc(100vw - 2rem));
-    max-width: min(760px, calc(100vw - 2rem));
+    width: min(960px, calc(100vw - 2rem));
+    max-width: min(960px, calc(100vw - 2rem));
   }
   .sd-race-modal .sd-modal-body {
-    padding: 16px 18px 18px;
-    gap: 12px;
+    padding: 18px 22px 20px;
+    gap: 14px;
+    font-size: 1rem;
+  }
+  .sd-race-modal .sd-eq-name,
+  .sd-race-modal .sd-eq-row .cm-link {
+    font-size: 1rem;
+  }
+  .sd-race-modal .sd-eq-sub {
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .sd-race-modal .sd-eq-head {
+    font-size: 0.75rem;
   }
 }
 
 @media (max-width: 560px) {
   .modal-overlay:has(.modal.sd-race-modal.hp-modal) {
-    place-items: end stretch;
-    align-items: end;
-    padding: var(--safe-top, env(safe-area-inset-top, 0px)) 0 0;
+    place-items: stretch;
+    align-items: stretch;
+    padding: 0;
   }
   .modal.sd-modal.hp-modal.sd-race-modal {
     width: 100%;
     max-width: none;
-    height: min(92dvh, calc(var(--vvh, 100dvh) - var(--safe-top, env(safe-area-inset-top, 0px)) - 8px));
-    max-height: min(92dvh, calc(var(--vvh, 100dvh) - var(--safe-top, env(safe-area-inset-top, 0px)) - 8px));
-    border-radius: 18px 18px 0 0;
-    border-bottom: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
   }
   .sd-race-modal .sd-modal-body {
-    padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px));
-    gap: 10px;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
+    font-size: 1rem;
+  }
+  .sd-race-modal .sd-eq-name,
+  .sd-race-modal .sd-eq-row .cm-link {
+    font-size: 1rem;
+  }
+  .sd-race-modal .sd-eq-sub {
+    font-size: 0.9rem;
+    line-height: 1.45;
   }
   .sd-race-modal .sd-saved {
-    border-radius: 14px;
+    border-radius: 0;
   }
   .sd-race-modal .sd-eq-row {
     padding: 8px 10px;
