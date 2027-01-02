@@ -54,12 +54,14 @@ export default function HorseAiFill({
   initialStatus,
   onForm,
   onMatched,
+  onTransient,
 }: {
   form: HorseInput;
   locks: HorseAiFillLocks;
   initialStatus: HorseStatus;
   onForm: (next: HorseInput) => void;
   onMatched?: () => void;
+  onTransient?: () => void;
 }) {
   const flags = useFeatures();
   const location = useLocation();
@@ -75,8 +77,6 @@ export default function HorseAiFill({
   const [filled, setFilled] = useState<HorseAiFillWrite[]>([]);
   const [sources, setSources] = useState<string[]>([]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [wrap, setWrap] = useState<HTMLElement | null>(null);
-  const [popPos, setPopPos] = useState({ top: 120, right: 16, width: 380 });
   const formRef = useRef(form);
   const abortRef = useRef<AbortController | null>(null);
   const runId = useRef(0);
@@ -91,8 +91,6 @@ export default function HorseAiFill({
 
   useEffect(() => {
     setSlot(document.getElementById(SLOT_ID));
-    const sheet = document.querySelector(".cm-sheet-wrap");
-    setWrap(sheet instanceof HTMLElement ? sheet : null);
   }, []);
 
   useEffect(() => {
@@ -112,25 +110,6 @@ export default function HorseAiFill({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-
-  useEffect(() => {
-    if (!open || !wrap) return;
-    const place = () => {
-      const head = wrap.querySelector(".cm-ed-head");
-      const box = wrap.getBoundingClientRect();
-      const headBox = head instanceof HTMLElement ? head.getBoundingClientRect() : box;
-      const phone = box.width <= 640;
-      const width = phone ? Math.max(0, box.width - 24) : Math.min(380, box.width - 32);
-      setPopPos({
-        top: Math.max(12, headBox.bottom - box.top + 8),
-        right: phone ? 12 : 16,
-        width,
-      });
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [open, wrap]);
 
   useEffect(() => {
     if (!open) return;
@@ -242,6 +221,7 @@ export default function HorseAiFill({
       }
       setFilled([]);
       setSources([]);
+      onTransient?.();
       setError(fillError(reason));
     } finally {
       if (id === runId.current) {
@@ -258,6 +238,12 @@ export default function HorseAiFill({
       setFilled([]);
       setCompact(false);
       setSireNote("");
+      if (answer.transient) {
+        onTransient?.();
+        setError(answer.note || "AI Fill could not finish. Try again.");
+        setNotice("");
+        return;
+      }
       setNotice(
         answer.note ||
           "Stayblz could not verify this horse from public records. You can fill in the details yourself.",
@@ -331,15 +317,13 @@ export default function HorseAiFill({
   );
 
   const popover = open ? (
-    <div className="haf-pop-layer">
-      <section
-        id="haf-pop"
-        className="haf haf-pop gx-glass"
-        role="dialog"
-        aria-labelledby="haf-title"
-        aria-modal="false"
-        style={{ top: popPos.top, right: popPos.right, width: popPos.width }}
-      >
+    <section
+      id="haf-pop"
+      className="haf haf-pop"
+      role="dialog"
+      aria-labelledby="haf-title"
+      aria-modal="false"
+    >
         <div className="haf-pop-head">
           <div>
             <p className="haf-kicker">Stayblz AI</p>
@@ -453,7 +437,6 @@ export default function HorseAiFill({
         ) : null}
         <p className="haf-manual">You can fill in the form yourself at any time.</p>
       </section>
-    </div>
   ) : null;
 
   const compactBar = compact && !open ? (
@@ -486,7 +469,7 @@ export default function HorseAiFill({
   return (
     <>
       {slot ? createPortal(headerButton, slot) : null}
-      {wrap && popover ? createPortal(popover, wrap) : popover}
+      {popover}
       {compactBar}
     </>
   );

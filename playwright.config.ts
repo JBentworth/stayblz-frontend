@@ -7,6 +7,7 @@ process.env.TZ = 'America/Denver';
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: ['**/live/**'],
   // Keep local browser QA modest on the shared development PC.
   workers: 1,
   // Stayblz shows Utah (Mountain) time on every device; the browsers run on a Utah clock like the runner above.

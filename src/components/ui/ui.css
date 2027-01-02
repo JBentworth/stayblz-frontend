@@ -70,6 +70,10 @@
   animation: sb-fade-in var(--dur) ease both;
   padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
 }
+/* Horse editor sheets sit at z-index 80; keep confirmations such as Discard above them. */
+.modal-overlay:has(> .dlg-confirm-modal) {
+  z-index: 120;
+}
 .modal {
   border: 1px solid var(--line);
   animation: sb-dialog-in var(--dur-slow) var(--ease-out) both;

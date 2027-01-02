@@ -92,8 +92,9 @@ const same = (a: HorseInput, b: HorseInput) => (Object.keys(a) as (keyof HorseIn
 /** An API that has not shipped damSire yet must not receive the field on an empty save. */
 function pedigreeBody(input: HorseInput, damSireKnown: boolean): HorseInput {
   const next = { ...input };
-  // Community horse save does not store registrationNumber yet; keep it on the form only.
-  delete next.registrationNumber;
+  const registration = (next.registrationNumber ?? "").trim();
+  if (registration) next.registrationNumber = registration;
+  else delete next.registrationNumber;
   if (damSireKnown || (next.damSire ?? "").trim()) return next;
   const { damSire: _omit, ...rest } = next;
   return rest;
@@ -547,6 +548,7 @@ function DetailsForm({
           setSent(false);
         }}
         onMatched={() => lookup.dismissQuietNote()}
+        onTransient={() => lookup.dismissQuietNote()}
       />
       {horse?.mine ? (
         <PublicFactsFill

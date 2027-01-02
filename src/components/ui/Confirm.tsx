@@ -47,7 +47,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           key={request.id}
           label={request.title}
           role="alertdialog"
-          className="modal-sm gx-layer"
+          className="modal-sm gx-layer dlg-confirm-modal"
           describedBy={request.message ? "dlg-confirm-text" : undefined}
           onClose={() => answer(false)}
         >

@@ -54,6 +54,7 @@ export type HorseAiFillProfile = {
 export type HorseAiFillAnswer = {
   matched: boolean;
   partial: boolean;
+  transient: boolean;
   profile: HorseAiFillProfile;
   filledFields: string[];
   missingFields: string[];
@@ -200,6 +201,15 @@ function profileSource(root: Record<string, unknown>): Record<string, unknown> |
   return record(root.profile) ?? record(root.horse) ?? record(record(root.data)?.profile) ?? record(root.data);
 }
 
+function transientFlag(root: Record<string, unknown>, note: string | null): boolean {
+  if (root.transient === true || root.retryable === true) return true;
+  const code = (text(root.code, 80) || "").toLowerCase();
+  if (code.includes("transient") || code.includes("timeout") || code.includes("unavailable")) return true;
+  const status = (text(root.status ?? root.lookupStatus ?? root.lookup_status, 40) || "").toLowerCase();
+  if (status === "transient" || status === "unavailable" || status === "timeout") return true;
+  return Boolean(note && /could not finish/i.test(note));
+}
+
 /** Read a POST /api/horses/ai-fill payload. An explicit unmatched answer stays unmatched. */
 export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   const root = record(body) ?? {};
@@ -209,14 +219,16 @@ export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
     profile.registrationNumber = text(root.registrationNumber ?? root.registration_number ?? root.registration, 40);
   }
   const matched = root.matched === false ? false : root.matched === true || profileHasFacts(profile);
+  const note = text(root.note, 400);
   return {
     matched,
     partial: root.partial === true,
+    transient: !matched && transientFlag(root, note),
     profile,
     filledFields: list(root.filledFields),
     missingFields: list(root.missingFields),
     sources: list(root.sources),
-    note: text(root.note, 400),
+    note,
   };
 }
 
