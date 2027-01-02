@@ -4,7 +4,7 @@
  */
 import { api } from "./api";
 import { cachedUserSnapshot } from "./sessionHint";
-import { lastKnownFeatures } from "./features/flags";
+import { lastKnownFeatures, loadFeatures } from "./features/flags";
 import { todayISO } from "./components/racing/format";
 import {
   STAYBLZ_DATA_MEETINGS_TIMEOUT_MS,
@@ -71,6 +71,28 @@ export function prefetchRouteData(href: string) {
     const cut = href.indexOf("?");
     path = cut >= 0 ? href.slice(0, cut) : href;
     search = cut >= 0 ? href.slice(cut) : "";
+  }
+
+  if (path === "/dashboard" || path === "/") {
+    once("dashboard", () => {
+      void loadFeatures().catch(() => undefined);
+      void api.get("/api/dashboard/growth").catch(() => undefined);
+      void api.get("/api/claim-game/status", { priority: "high" }).catch(() => undefined);
+      void api.get("/api/claim-game/picks?limit=20", { priority: "high" }).catch(() => undefined);
+      const userId = cachedUserSnapshot()?.id;
+      if (userId) void api.get(`/api/avatars/lookup?ids=${encodeURIComponent(userId)}`).catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path === "/workspace/billing" || path.startsWith("/workspace/billing/")) {
+    const headers = cachedStableHeaders();
+    if (!headers) return;
+    once(`workspace-billing:${headers["X-Stayblz-Stable"]}`, () => {
+      void api.get("/api/workspace/billing/overview", { headers }).catch(() => undefined);
+      void api.get("/api/workspace/billing/payments", { headers }).catch(() => undefined);
+    });
+    return;
   }
 
   if (path === "/billing" || path.startsWith("/billing/")) {
@@ -146,12 +168,20 @@ export function prefetchRouteData(href: string) {
     const isDefaultMeetings = (!tab || tab === "meeting" || tab === "races" || tab === "formfav") && params.get("ff") !== "stats" && params.get("view") !== "results";
     if (!isDefaultMeetings) return;
     if (params.get("from") || params.get("to") || params.get("codes") || params.get("tz") || params.get("country")) return;
-    const entriesAhead = Boolean(lastKnownFeatures()?.entriesAhead);
-    const meetingsPath = buildDefaultMeetingsPrefetchPath(todayISO(), entriesAhead);
-    once(`stayblz-data:${meetingsPath}`, () => {
-      void api.get("/api/stayblz-data/formfav/status", { timeoutMs: STAYBLZ_DATA_STATUS_TIMEOUT_MS, background: true }).catch(() => undefined);
-      void api.get(meetingsPath, { timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, background: true }).catch(() => undefined);
-    });
+    const startMeetings = (entriesAhead: boolean) => {
+      const meetingsPath = buildDefaultMeetingsPrefetchPath(todayISO(), entriesAhead);
+      once(`stayblz-data:${meetingsPath}`, () => {
+        void api.get("/api/stayblz-data/formfav/status", { timeoutMs: STAYBLZ_DATA_STATUS_TIMEOUT_MS, background: true }).catch(() => undefined);
+        void api.get(meetingsPath, { timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, background: true }).catch(() => undefined);
+      });
+    };
+    const known = lastKnownFeatures();
+    if (known) startMeetings(Boolean(known.entriesAhead));
+    else {
+      void loadFeatures()
+        .then((flags) => startMeetings(Boolean(flags.entriesAhead)))
+        .catch(() => startMeetings(false));
+    }
     return;
   }
 

@@ -9,6 +9,7 @@ import { useStableBilling, type Client, type StableOverviewData } from "./stable
 import { followUpHref, followUpRows, isBrandNewBarn, needsFirstInvoice } from "./barnOfficeHome";
 import { bounds, dayOf, inSpan, isoDate, monthKeys, priorBounds, utahToday, type PeriodId } from "./financeMath";
 import { collectedInclFeeLabel, paymentNetCents, sumCardFees, sumCharged, sumNetPaid } from "./collectedTotals";
+import { billingPaymentsVisitKey, peekVisit, rememberVisit } from "../../../visitCache";
 import "./finance.css";
 
 const PERIODS: { id: PeriodId; label: string }[] = [
@@ -35,7 +36,8 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
   const bankOn = flags.bankLink;
   const [period, setPeriod] = useState<PeriodId>("30");
   const [invoices, setInvoices] = useState<Invoice[] | null>(null);
-  const [payments, setPayments] = useState<Payment[] | null>(null);
+  const paymentsKey = billingPaymentsVisitKey(billing.stableId);
+  const [payments, setPayments] = useState<Payment[] | null>(() => peekVisit<Payment[]>(paymentsKey) ?? null);
   const [clients, setClients] = useState<Client[] | null>(null);
   const [accounts, setAccounts] = useState<BankAccount[] | null>(null);
   const [items, setItems] = useState<BankItem[]>([]);
@@ -53,12 +55,13 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
       if (gone) return;
       setInvoices(nextInvoices);
       setPayments(nextPayments);
+      rememberVisit(paymentsKey, nextPayments);
       setClients(nextClients);
     }).catch(() => {
       if (!gone) setListError("Invoices and payments couldn't be loaded. The totals above still use the billing summary.");
     });
     return () => { gone = true; };
-  }, [billing.stableId]);
+  }, [billing.stableId, paymentsKey]);
 
   useEffect(() => {
     if (!bankOn) {

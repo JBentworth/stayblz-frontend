@@ -24,7 +24,7 @@ import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
 import HorsePnl from "../components/billing/stable/HorsePnl";
 import { useFeatureGate } from "../features/flags";
-import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
+import { billingOverviewVisitKey, billingPaymentsVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
 import "../components/billing/stable/anna.css";
 
@@ -174,6 +174,14 @@ export default function StableBilling() {
     [billing.stableId, allowed, overviewKey],
     () => (allowed ? peekVisit(overviewKey) ?? null : null),
   );
+  const paymentsKey = billingPaymentsVisitKey(billing.stableId);
+  useEffect(() => {
+    if (!allowed || !billing.stableId) return;
+    void billing
+      .payments()
+      .then((body) => rememberVisit(paymentsKey, body.payments))
+      .catch(() => undefined);
+  }, [allowed, billing, paymentsKey]);
 
   // Links from alerts carry ?stable=<id>: open that stable if it's one of yours.
   const wanted = params.get("stable");

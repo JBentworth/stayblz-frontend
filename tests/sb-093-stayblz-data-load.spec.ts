@@ -193,7 +193,7 @@ test("SB-093: Track Bias detail error offers working Try again", async ({ page }
   await page.getByRole("button", { name: /Santa Anita Park/i }).first().click();
   await page.getByRole("button", { name: /Santa Anita Opener/i }).first().click();
   await page.getByRole("button", { name: /Track bias/i }).first().click();
-  const tryAgain = page.getByRole("button", { name: "Try again" });
+  const tryAgain = page.getByRole("dialog").getByRole("button", { name: "Try again" });
   await expect(tryAgain).toBeVisible({ timeout: 6_000 });
   await tryAgain.click();
   await expect(page.getByText(/42 races/i)).toBeVisible({ timeout: 6_000 });

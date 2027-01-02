@@ -50,6 +50,10 @@ export function billingOverviewVisitKey(stableId: string) {
   return `billing.overview.${stableId}`;
 }
 
+export function billingPaymentsVisitKey(stableId: string) {
+  return `billing.payments.${stableId}`;
+}
+
 export function billingSetupVisitKey(stableId: string) {
   return `billing.setup.${stableId}`;
 }

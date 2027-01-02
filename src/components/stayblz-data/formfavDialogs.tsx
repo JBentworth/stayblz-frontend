@@ -8,7 +8,8 @@ import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode,
 import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, mergeDistanceSplits, mergeSplitRows, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, mergeDistanceSplits, mergeSplitRows, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
+import { UpdatedStamp } from "../UpdatedStamp";
 import { splitConditionRows } from "./conditionSplits";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
@@ -446,11 +447,7 @@ function RaceDialogBody({
             </p>
           </header>
 
-          {savedRacingNote(data) && (
-            <p className={`sd-saved gx-glass${savedRacingWarns(data) ? " is-warn" : ""}`} role="status">
-              {savedRacingNote(data)}
-            </p>
-          )}
+          <UpdatedStamp data={{ savedAt: data?.savedAt, updatedAt: data?.updatedAt, saved: data?.saved, stale: data?.stale, raceUpdatedAt: data?.results?.updatedAt }} />
 
           <nav className="cm-seg" aria-label="Race views">
             <button type="button" aria-pressed={view === "form"} onClick={() => setView("form")}>
@@ -617,11 +614,7 @@ export function PersonStatsView({
             FormFav career: {n(career.totalStarts)} {career.totalStarts === 1 ? "start" : "starts"} · {n(career.totalWins)} {career.totalWins === 1 ? "win" : "wins"} · {pct(career.winRate)} win · {pct(career.placeRate)} place
           </p>
         )}
-        {savedRacingNote(data) && (
-          <p className={`sd-saved gx-glass${savedRacingWarns(data) ? " is-warn" : ""}`} role="status">
-            {savedRacingNote(data)}
-          </p>
-        )}
+        <UpdatedStamp data={data} />
         {data?.noStats && <p className="sd-facts">No career stats are on file for this person. Counts below are from races Stayblz already saved.</p>}
         {data?.countryConfirmed === false && <span className="sd-pill">Where this person rides is not confirmed</span>}
         {bestLine && <p className="sd-facts">{bestLine}</p>}

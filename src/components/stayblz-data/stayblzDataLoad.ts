@@ -45,6 +45,7 @@ export function meetingsLoadKey(
   return `meetings:${query}`;
 }
 
+
 /**
  * True while MeetingsView is waiting on startup restore, the bounded feature gate, or the
  * pre-effect frame before useTimedLoad starts fetching (prevents flashing an error before load).
@@ -59,9 +60,8 @@ export function showMeetingsLoading(
 ): boolean {
   if (hasData) return false;
   if (restoring) return true;
-  if (!featuresReady && !featuresFallbackReady) return true;
   if (hasError) return false;
-  return loading || (!hasData && !hasError);
+  return loading || (!hasData && !hasError) || (!featuresReady && !featuresFallbackReady);
 }
 
 /**

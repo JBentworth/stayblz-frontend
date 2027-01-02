@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { claimApi } from "../../claim-game/api";
@@ -13,7 +14,7 @@ import {
 
 type StandoutsLoad = { status: ClaimStatus | null; rows: ClaimEntry[] };
 
-export default function ClaimStandouts() {
+export default function ClaimStandouts({ onRows }: { onRows?: (rows: ClaimEntry[]) => void }) {
   const { restoring } = useAuth();
   const load = useTimedLoad<StandoutsLoad>(
     claimStandoutsLoadKey(restoring),
@@ -31,6 +32,12 @@ export default function ClaimStandouts() {
     CLAIM_STANDOUTS_TIMEOUT_MS,
   );
 
+  const status = load.data?.status ?? null;
+  const rows = load.data?.rows ?? null;
+  useEffect(() => {
+    if (rows) onRows?.(rows);
+  }, [rows, onRows]);
+
   if (showClaimStandoutsLoading(restoring, load.loading, !!load.data, !!load.error)) {
     return (
       <p className="gd-empty" role="status">
@@ -38,9 +45,6 @@ export default function ClaimStandouts() {
       </p>
     );
   }
-
-  const status = load.data?.status ?? null;
-  const rows = load.data?.rows ?? null;
 
   if (load.error && !load.data) {
     return (

@@ -1,7 +1,7 @@
 import { restoreWindowScroll } from "./scrollRestore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Empty, Icon } from "../community/ui";
+import { Empty, Icon, Skeletons } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
@@ -51,9 +51,9 @@ import {
   listParam,
   listValue,
   regionName,
-  savedRacingNote,
   type StatsTarget,
 } from "./formfavUi";
+import { UpdatedStamp } from "../UpdatedStamp";
 
 /**
  * Stayblz Data (FormFav, US + Canada): Meeting (meetings → race form, predictions, results), Horses (A–Z) and Stats
@@ -353,7 +353,7 @@ function MeetingsView({
     [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
-  const data = meetings.data ? normalizeMeetingsPayload(meetings.data) : null;
+  const data = useMemo(() => (meetings.data ? normalizeMeetingsPayload(meetings.data) : null), [meetings.data]);
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
@@ -377,6 +377,10 @@ function MeetingsView({
     const chosen = byId ?? (raceNumber != null ? races.find((item) => item.number === raceNumber) : undefined);
     if (chosen && (urlRaceId || (Number.isInteger(linkRace) && linkRace > 0) || (urlBriefing && !!linkTrack))) {
       openRace(linkedMeeting, chosen, false, urlBriefing);
+    } else if (urlMeetingKey || (urlBriefing && linkedMeeting)) {
+      const key = meetingPanelKey(linkedMeeting);
+      // Keep the current query when this meeting is already open, so a race param stays put.
+      if (urlMeetingKey !== key) set({ meeting: key }, { replace: true });
     }
   }, [data, linkedMeeting, linkTrack, linkRace, linkDate, urlBriefing, urlMeetingKey, urlRaceId]);
   useEffect(() => {
@@ -587,6 +591,7 @@ function MeetingsView({
         </label>
       </div>
 
+      {isLoadingMeetings && !data ? <Skeletons kind="card" count={6} /> : null}
       {pageTimedOut && !data ? (
         <div className="gx-load gx-glass" role="alert">
           <p>This is taking too long to load.</p>
@@ -637,11 +642,7 @@ function MeetingsView({
       ) : null}
       {!data || briefingNeedsPick ? null : (
         <>
-          {savedRacingNote(data) && (
-            <p className={`sd-saved gx-glass${data.stale ? " is-warn" : ""}`} role="status">
-              {savedRacingNote(data)}
-            </p>
-          )}
+          <UpdatedStamp data={data} />
           {data.partial && (
             <p className="cm-error" role="alert">
               Some meetings couldn't be loaded, so this list may be incomplete.{" "}
@@ -888,6 +889,7 @@ function RaceRow({
           className="sd-ff-race-open"
           onClick={() => onRace(race)}
           onPointerEnter={() => onPrefetch(race)}
+          onPointerDown={() => onPrefetch(race)}
           onFocus={() => onPrefetch(race)}
           disabled={race.number === null}
         >
@@ -934,6 +936,7 @@ function RaceRow({
             aria-label={`Open race ${race.number}`}
             onClick={() => onRace(race)}
             onPointerEnter={() => onPrefetch(race)}
+            onPointerDown={() => onPrefetch(race)}
             onFocus={() => onPrefetch(race)}
             disabled={race.number === null}
           >

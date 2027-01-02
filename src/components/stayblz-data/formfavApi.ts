@@ -44,6 +44,7 @@ export interface SavedMark {
   stale?: boolean;
   /** When Stayblz stored this copy. Null when the clock time was not kept. */
   savedAt?: string | null;
+  updatedAt?: string | null;
   source?: string;
 }
 export interface Meetings extends SavedMark {

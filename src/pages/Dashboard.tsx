@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { RacingRecord } from "../components/landing/useRacingOverview";
 import YourHorsesPanel from "../components/overview/YourHorsesPanel";
@@ -6,6 +6,10 @@ import { useFormFavOverview } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
 import { clock, pct, regionName, savedRacingNote } from "../components/stayblz-data/formfavUi";
+import { racingFreshnessLabel } from "../components/UpdatedStamp";
+import { claimStandoutsSubtitle } from "../components/overview/claimStandoutsDay";
+import { armAvatarLookups } from "../components/account/avatars";
+import { loadFeatures } from "../features/flags";
 import { RaceMoneyPills } from "../components/stayblz-data/RaceMoneyPills";
 import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
@@ -22,7 +26,7 @@ import WhenVisible from "../components/overview/WhenVisible";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
-import { fmtTime, zoneDateInput } from "../appTime";
+import { zoneDateInput } from "../appTime";
 import { upcomingRaces } from "../components/overview/upcomingRaces";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
@@ -125,6 +129,11 @@ export default function Dashboard() {
   const [stakes, setStakes] = useState<DeskView>("upcoming");
   const [note, setNote] = useState<RacingRecord | null>(null);
   const [dialog, setDialog] = useState<DashOpen | null>(null);
+  const [claimRows, setClaimRows] = useState<{ raceDate?: string | null }[]>([]);
+  useEffect(() => {
+    void loadFeatures().catch(() => undefined);
+    armAvatarLookups();
+  }, []);
 
   const data = race.data;
   const has = (...values: (string | null | undefined)[]) =>
@@ -355,7 +364,7 @@ export default function Dashboard() {
     );
   };
 
-  const updated = data?.updatedAt ? fmtTime(data.updatedAt, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : null;
+  const updated = racingFreshnessLabel(data);
   const statusError = raceTimedOut || (!data && !!race.error) || (disabled && !data);
   const savedNote = savedRacingNote(data);
   const statusText = savedNote
@@ -370,7 +379,7 @@ export default function Dashboard() {
           ? "Loading US & Canada race data…"
           : data.building
             ? "Race data is loading on the server for the first time…"
-            : `US & Canada race data${updated ? ` · Updated ${updated}` : ""}`;
+            : `US & Canada race data${updated ? ` · ${updated}` : ""}`;
   const trackOptions = data?.tracks ?? [];
 
   return (
@@ -487,10 +496,10 @@ export default function Dashboard() {
               );
             if (id === "claim-game")
               return (
-                <Section key={id} id="claim-game" number={number} title="Claim Game" subtitle="Value standouts from today's claiming races" link="/claim-game">
+                <Section key={id} id="claim-game" number={number} title="Claim Game" subtitle={claimStandoutsSubtitle(claimRows)} link="/claim-game">
                   <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading Claim Game…</p>}>
                     <Suspense fallback={<p className="gd-empty" role="status">Loading Claim Game…</p>}>
-                      <ClaimStandouts />
+                      <ClaimStandouts onRows={setClaimRows} />
                     </Suspense>
                   </WhenVisible>
                 </Section>

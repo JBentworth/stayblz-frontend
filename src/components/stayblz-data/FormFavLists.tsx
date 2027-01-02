@@ -13,6 +13,7 @@ import HorseProfileBody from "./HorseProfileBody";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
 import { Career } from "./CareerLookup";
 import { COUNTRIES, Toggles, listParam, listValue, n, pct, regionName, savedRacingNote, type StatsTarget } from "./formfavUi";
+import { UpdatedStamp } from "../UpdatedStamp";
 import PagedList from "./PagedList";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
@@ -107,20 +108,23 @@ function Coverage({
   const to = latestEntryDate && latestEntryDate > meta.coverage.to ? latestEntryDate : meta.coverage.to;
   const source = entriesOn ? `${noun} from US and Canada race cards and upcoming entries` : `${noun} from US and Canada race cards`;
   return (
-    <p className="sd-ff-coverage" role="note">
-      {savedRacingNote(meta) ? (
-        savedRacingNote(meta)
-      ) : meta.building ? (
-        <>
-          Still gathering the last 30 days of racing, so this list may be short.{" "}
-          <button type="button" className="cm-link" onClick={onRefresh}>
-            Refresh
-          </button>
-        </>
-      ) : (
-        `${source}, ${shortDay(meta.coverage.from)} – ${shortDay(to)}. A–Z.`
-      )}
-    </p>
+    <>
+      <p className="sd-ff-coverage" role="note">
+        {savedRacingNote(meta) ? (
+          savedRacingNote(meta)
+        ) : meta.building ? (
+          <>
+            Still gathering the last 30 days of racing, so this list may be short.{" "}
+            <button type="button" className="cm-link" onClick={onRefresh}>
+              Refresh
+            </button>
+          </>
+        ) : (
+          `${source}, ${shortDay(meta.coverage.from)} – ${shortDay(to)}. A–Z.`
+        )}
+      </p>
+      {!meta.saved && !meta.stale ? <UpdatedStamp data={meta} /> : null}
+    </>
   );
 }
 

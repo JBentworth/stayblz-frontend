@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { API_BASE } from "../api";
 import { Avatar } from "../components/messenger/icons";
 import { useNotifications, type AppAlert } from "./NotificationsContext";
+import { rememberShellPromptDismissed, shellPromptDismissed } from "./promptSlot";
 import NotificationSetup from "./NotificationSetup";
 import BriefNotice from "../components/ui/BriefNotice";
 import { maskSecrets } from "./maskSecrets";
@@ -165,7 +166,7 @@ export function NotificationPrompt() {
     window.addEventListener("stayblz-push-prompt", sync);
     return () => window.removeEventListener("stayblz-push-prompt", sync);
   }, []);
-  const quiet = inCall || onAlertSettings || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname) || pushPrompt;
+  const quiet = inCall || onAlertSettings || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname) || pushPrompt || shellPromptDismissed();
   useEffect(() => {
     if (!shouldPrompt || quiet || setupOpen) return;
     const t = window.setTimeout(() => setReady(true), 3500);
@@ -176,7 +177,10 @@ export function NotificationPrompt() {
       {ready && shouldPrompt && !quiet && !setupOpen && (
         <NotificationNote
           pathname={pathname}
-          onClose={dismissPrompt}
+          onClose={() => {
+            rememberShellPromptDismissed();
+            dismissPrompt();
+          }}
           onSetup={() => {
             setFromNote(true);
             openSetup();

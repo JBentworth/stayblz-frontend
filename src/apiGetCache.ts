@@ -38,6 +38,9 @@ const DASHBOARD_PREFIXES = [
   "/api/claim-game/picks",
   "/api/claim-game/watchlist",
   "/api/claim-game/board",
+  "/api/stayblz-data/formfav/meetings",
+  "/api/workspace/billing/overview",
+  "/api/workspace/billing/payments",
 ];
 
 /** Claim Game board payloads survive a hard reload so Race Entries can paint stored rows at once. */

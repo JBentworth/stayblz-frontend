@@ -17,6 +17,7 @@ import {
   signupPromptDue,
 } from "./alertContract";
 import { alertsApi } from "./alertsApi";
+import { markShellPrompt, rememberShellPromptDismissed, shellPromptDismissed } from "../notifications/promptSlot";
 import { offerPushPrompt, onPushPrompt, PROMPT_BENEFIT, promptTitle, sheetHorseName, type PushPromptRequest } from "./alertPrompt";
 import "./alert-settings.css";
 
@@ -67,6 +68,7 @@ export function PushOptInPrompt() {
   const pushOff = fallback || blocked;
 
   function canAsk(next: PushPromptRequest) {
+    if (shellPromptDismissed()) return false;
     if (!flags.alertSettings || n.pushState === "on") return false;
     if (!pushFirst && pushPermissionDenied()) return false;
     if (next.reason === "enable-push") return pushFirst ? promptGapOpen() : true;
@@ -151,12 +153,15 @@ export function PushOptInPrompt() {
   useEffect(() => {
     if (!request) {
       delete document.body.dataset.pushPrompt;
+      markShellPrompt(false);
       return;
     }
     document.body.dataset.pushPrompt = "1";
+    markShellPrompt(true);
     window.dispatchEvent(new Event("stayblz-push-prompt"));
     return () => {
       delete document.body.dataset.pushPrompt;
+      markShellPrompt(false);
       window.dispatchEvent(new Event("stayblz-push-prompt"));
     };
   }, [request]);
@@ -210,6 +215,7 @@ export function PushOptInPrompt() {
 
   function dismiss() {
     rememberPromptDismissed();
+    rememberShellPromptDismissed();
     setRequest(null);
   }
 
