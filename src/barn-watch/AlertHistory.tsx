@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { API_BASE, ApiError } from "../api";
+import { ApiError } from "../api";
 import AlertActionButtons from "./AlertActionButtons";
+import AlertSnapshot from "./AlertSnapshot";
 import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
 import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
 import { formatBarnTime, severityLabel } from "./parse";
@@ -163,13 +164,12 @@ export default function AlertHistory({
       {events.length === 0 ? <p className="bw-muted">No alerts for this camera yet.</p> : null}
       <ul className="bw-history">
         {events.map((event) => {
-          const shot = event.snapshotPath || event.snapshotUrl;
           const when = formatBarnTime(event.at || event.createdAt, event.timezone);
           const quiet = suppressedReasonLabel(event.suppressedReason);
           const grouped = rollupCopy(event);
           return (
             <li key={event.id} className="bw-alert-card">
-              {shot ? <img src={`${API_BASE}${shot}`} alt={`Snapshot for ${eventHeading(event)}`} /> : <div className="bw-preview">No snapshot</div>}
+              <AlertSnapshot barnId={barnId} event={event} stallName={event.cameraName || camera.name} />
               <div className="bw-alert-copy">
                 <strong>{eventHeading(event)}</strong>
                 <span className="bw-muted">

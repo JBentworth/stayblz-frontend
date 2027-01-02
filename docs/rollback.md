@@ -1,8 +1,15 @@
 # Claim Game filtered cache, saved picks on 503, and card dedupe
 
-Before merge, main was `390010a414fa8349c78e06ec7210c1a9a30bc864` after #684. After a squash-merge, git revert restores filtered Race Entries reloads that wait with no cached cards, a hard picks error when a refresh 503s, and repeated dam and auction-sale lines. Claim Game stays free. No schema or production data change.
+Before merge, main was `1b6d7e17626efe57e5c706351dc53260739cf890` after #690. After a squash-merge, git revert restores filtered Race Entries reloads that wait with no cached cards, a hard picks error when a refresh 503s, and repeated dam and auction-sale lines. Claim Game stays free. No schema or production data change.
 
-Rollback SHA: `390010a414fa8349c78e06ec7210c1a9a30bc864`.
+Rollback SHA: `1b6d7e17626efe57e5c706351dc53260739cf890`.
+
+# Barn Watch alert snapshots
+
+Before merge, main was `0d443deffea7f3f88333aa1eb8580dba87f3036f`. After a squash-merge, git revert restores alert history images that pointed at the snapshot URL and the previous No snapshot placeholder. No schema or production data change. The UI matches backend `#648` snapshot fields and stays backward compatible if those fields are missing. #671 phone polish stays.
+
+Rollback SHA: `0d443deffea7f3f88333aa1eb8580dba87f3036f`.
+>>>>>>> origin/main
 
 # Claim Game Jan 1 QA (crash, cache-first paint, comps copy, sale dicts, picks URL)
 

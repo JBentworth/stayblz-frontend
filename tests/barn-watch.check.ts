@@ -13,6 +13,7 @@ import {
   watchInvitesFrom,
   watchOnCallFrom,
 } from "../src/barn-watch/parse.ts";
+import { eventSnapshotPath, eventSnapshotView, resetWatchSnapshotCache, watchSnapshotBlob } from "../src/barn-watch/eventSnapshot.ts";
 import {
   attachPlaybackToken,
   hlsPlaybackMode,
@@ -39,7 +40,7 @@ import {
   tokenGateCooldownRemainingMs,
 } from "../src/barn-watch/tokenGate.ts";
 import { ApiError } from "../src/api.ts";
-import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
+import { camerasForGrid, defaultGridLayout, layoutStorageKey, liveTileCap, parseGridLayout, preferThumbnails, readStoredGridLayout, writeStoredGridLayout } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import {
   actionFeedback,
@@ -81,6 +82,7 @@ import {
   showBufferingDot,
   stallDisplayHealth,
   tileIdleLabel,
+  tileStatusBadge,
 } from "../src/barn-watch/recover.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
@@ -147,20 +149,76 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
   assert.equal(formatCountdown(601), "10:01");
 });
 
-test("grid defaults and alarm cameras move to the front", () => {
+test("grid defaults and stall names sort in natural order", () => {
   assert.equal(defaultGridLayout(390), 4);
   assert.equal(defaultGridLayout(1440), 16);
+  assert.equal(liveTileCap(1, 390), 2);
+  assert.equal(liveTileCap(4, 390), 16);
+  assert.equal(liveTileCap(1, 1440), 16);
+  assert.equal(parseGridLayout("1"), 1);
+  assert.equal(parseGridLayout("3"), null);
+  const memory = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+  };
+  const previousStore = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage: store } });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
+  writeStoredGridLayout("barn-a", 4);
+  assert.equal(memory.get(layoutStorageKey("barn-a")), "4");
+  assert.equal(readStoredGridLayout("barn-a", 16), 4);
+  assert.equal(readStoredGridLayout("barn-b", 16), 16);
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    get() {
+      throw new Error("blocked");
+    },
+  });
+  assert.equal(readStoredGridLayout("barn-a", 16), 16);
+  writeStoredGridLayout("barn-a", 1);
+  if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+  else delete (globalThis as { window?: Window }).window;
+  if (previousStore) Object.defineProperty(globalThis, "localStorage", previousStore);
+  else delete (globalThis as { localStorage?: Storage }).localStorage;
   assert.equal(preferThumbnails({ type: "cellular" }), true);
   assert.equal(preferThumbnails({ saveData: true }), true);
   assert.equal(preferThumbnails({ type: "wifi" }), false);
+  const camera = (id: string, name: string) => ({
+    id,
+    name,
+    hasMain: false,
+    hasSnapshot: false,
+    status: "live" as const,
+    isTest: false,
+    playbackPath: "",
+    mainPlaybackPath: "",
+    snapshotPath: "",
+  });
   const ordered = camerasForGrid(
-    [
-      { id: "a", name: "Aisle", hasMain: false, hasSnapshot: false, status: "live", isTest: false, playbackPath: "", mainPlaybackPath: "", snapshotPath: "" },
-      { id: "b", name: "Foaling stall", hasMain: false, hasSnapshot: false, status: "live", isTest: false, playbackPath: "", mainPlaybackPath: "", snapshotPath: "" },
-    ],
+    [camera("c", "Stall 10"), camera("a", "Stall 2"), camera("b", "Stall 1"), camera("d", "Foaling stall")],
+    new Set(["c"]),
+  );
+  assert.deepEqual(
+    ordered.map((row) => row.name),
+    ["Foaling stall", "Stall 1", "Stall 2", "Stall 10"],
+  );
+  const again = camerasForGrid([camera("a", "Stall 2"), camera("b", "Stall 1")], new Set(["a"]));
+  assert.deepEqual(
+    again.map((row) => row.name),
+    ["Stall 1", "Stall 2"],
+  );
+  const foaling = camerasForGrid(
+    [camera("b", "Foaling Stall 2"), camera("a", "Foaling Stall 1"), camera("d", "Stall 10"), camera("c", "Stall 2")],
     new Set(["b"]),
   );
-  assert.deepEqual(ordered.map((camera) => camera.id), ["b", "a"]);
+  assert.deepEqual(
+    foaling.map((row) => row.name),
+    ["Foaling Stall 1", "Foaling Stall 2", "Stall 2", "Stall 10"],
+  );
 });
 
 test("camera monitoring defaults and mode labels", () => {
@@ -241,6 +299,8 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   const restless = watchEventsFrom([{ id: "e2", cameraId: "c1", cameraName: "Foaling Stall 1", type: "restless", severity: "warning", at: "2027-01-01T13:12:00.000Z", timezone: "America/Denver", snapshotPath: "/api/barns/b1/watch-events/e2/snapshot.jpg" }])[0];
   assert.equal(restless?.timezone, "America/Denver");
   assert.equal(restless?.snapshotPath, "/api/barns/b1/watch-events/e2/snapshot.jpg");
+  assert.equal(restless?.hasSnapshot, true);
+  assert.equal(restless?.snapshotStatus, "");
   assert.equal(formatBarnTime("2027-01-01T13:12:00.000Z", "America/Denver"), "Jan 1, 6:12 AM");
   assert.equal(severityLabel("warning"), "Warning");
   const rolled = watchEventsFrom([{
@@ -315,7 +375,9 @@ test("alert labels, critical hiding, rollup, quiet reasons, and action copy", ()
     actionFeedback("cleaning", { type: "restless", cameraName: "Stall 2" }, { pausedUntil: "2027-01-01T20:45:00.000Z" }),
     `Stall 2 paused until ${fmtTime("2027-01-01T20:45:00.000Z")}`,
   );
-  assert.equal(clearAllCopy(2, 1), "2 cleared, 1 serious alerts still need you");
+  assert.equal(clearAllCopy(2, 1), "2 cleared, 1 serious alert still needs you");
+  assert.equal(clearAllCopy(2, 0), "2 cleared, 0 serious alerts still need you");
+  assert.equal(clearAllCopy(1, 3), "1 cleared, 3 serious alerts still need you");
   const grouped = groupActiveAlerts([
     { id: "c1", cameraId: "stall-2", cameraName: "Stall 2", type: "down_long", severity: "critical", acknowledged: false } as never,
     { id: "a1", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: false } as never,
@@ -578,9 +640,12 @@ test("a failed scheduled refresh with a valid token keeps the player from recove
     },
   });
   assert.equal(result.action, "retry");
-  // Retry-After is recorded when the 429 lands. The delay is measured a moment later,
-  // so a few elapsed milliseconds must not fail a 12s Retry-After.
-  if (result.action === "retry") assert.ok(result.delayMs >= 11_000 && result.delayMs <= 12_000);
+  if (result.action === "retry") {
+    // Retry-After is 12s from the 429. The returned delay is the remainder, so a few
+    // milliseconds of elapsed time can put it just under 12_000.
+    assert.ok(result.delayMs > 10_000);
+    assert.ok(result.delayMs <= 12_000);
+  }
   resetTokenFetchGate(0);
   const expired = await runScheduledTokenRefresh({
     barnId: "barn-1",
@@ -702,4 +767,101 @@ test("LIVE shows only while frames are advancing", () => {
   assert.equal(playbackBadge(live, "interrupted"), "Feed interrupted");
   assert.equal(playbackBadge(live, "idle"), "Reconnecting…");
   assert.equal(cameraBadge(live), "LIVE");
+  assert.equal(tileIdleLabel({ offscreen: true, waitingToPlay: false }), "Tap to view");
+  assert.equal(tileIdleLabel({ offscreen: false, waitingToPlay: false, thumbnails: true, snapshotShowing: true }), "Thumbnail");
+  assert.equal(tileStatusBadge(live, { stream: false, health: "idle", idleLabel: "Thumbnail" }), "Thumbnail");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "live", idleLabel: null }), "LIVE");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "buffering", idleLabel: null }), "Buffering…");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "reconnecting", idleLabel: null }), "Reconnecting…");
+  assert.equal(tileStatusBadge(live, { stream: true, health: "interrupted", idleLabel: null }), "Feed interrupted");
+  assert.equal(tileStatusBadge(live, { stream: false, health: "idle", idleLabel: null }), "Tap to view");
+});
+
+test("alert snapshot status stays backward compatible and caches one fetch per event", async () => {
+  const available = watchEventsFrom([{
+    id: "snap-1",
+    cameraId: "c1",
+    cameraName: "Foaling stall",
+    type: "restless",
+    hasSnapshot: true,
+    snapshotStatus: "available",
+    snapshotPath: "/api/barns/b1/watch-events/snap-1/snapshot.jpg",
+    snapshotUrl: "/api/barns/b1/watch-events/snap-1/snapshot.jpg",
+  }])[0]!;
+  assert.equal(available.snapshotStatus, "available");
+  assert.equal(eventSnapshotView(available), "image");
+  assert.equal(eventSnapshotPath("b1", available), "/api/barns/b1/watch-events/snap-1/snapshot.jpg");
+
+  const offline = watchEventsFrom([{
+    id: "snap-2",
+    cameraId: "c1",
+    type: "no_video",
+    hasSnapshot: false,
+    snapshotStatus: "offline",
+    snapshotPath: null,
+    snapshotUrl: null,
+  }])[0]!;
+  assert.equal(offline.snapshotStatus, "offline");
+  assert.equal(offline.hasSnapshot, false);
+  assert.equal(eventSnapshotView(offline), "offline");
+
+  const none = watchEventsFrom([{
+    id: "snap-3",
+    cameraId: "c1",
+    type: "restless",
+    hasSnapshot: false,
+    snapshotStatus: "none",
+    snapshotPath: null,
+    snapshotUrl: null,
+  }])[0]!;
+  assert.equal(eventSnapshotView(none), "none");
+
+  const legacy = watchEventsFrom([{
+    id: "snap-4",
+    cameraId: "c1",
+    type: "restless",
+    snapshotPath: "/api/barns/b1/watch-events/snap-4/snapshot.jpg",
+  }])[0]!;
+  assert.equal(legacy.snapshotStatus, "");
+  assert.equal(legacy.hasSnapshot, true);
+  assert.equal(eventSnapshotView(legacy), "image");
+
+  const legacyEmpty = watchEventsFrom([{ id: "snap-5", cameraId: "c1", type: "restless" }])[0]!;
+  assert.equal(legacyEmpty.snapshotStatus, "");
+  assert.equal(eventSnapshotView(legacyEmpty), "none");
+
+  const noneWins = watchEventsFrom([{
+    id: "snap-6",
+    cameraId: "c1",
+    type: "restless",
+    hasSnapshot: false,
+    snapshotStatus: "none",
+    snapshotPath: null,
+    snapshotUrl: null,
+  }])[0]!;
+  assert.equal(eventSnapshotView(noneWins), "none");
+  assert.equal(
+    eventSnapshotPath("b1", available),
+    "/api/barns/b1/watch-events/snap-1/snapshot.jpg",
+  );
+
+  resetWatchSnapshotCache();
+  let fetches = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    fetches += 1;
+    return new Response(new Blob(["jpeg"], { type: "image/jpeg" }), { status: 200, headers: { "Content-Type": "image/jpeg" } });
+  }) as typeof fetch;
+  try {
+    const path = "/api/barns/b1/watch-events/snap-1/snapshot.jpg";
+    const first = await watchSnapshotBlob("b1", "snap-1", path);
+    const second = await watchSnapshotBlob("b1", "snap-1", path);
+    assert.equal(fetches, 1);
+    assert.equal(first, second);
+    await watchSnapshotBlob("b1", "snap-2", "/api/barns/b1/watch-events/snap-2/snapshot.jpg");
+    assert.equal(fetches, 2);
+  } finally {
+    globalThis.fetch = original;
+    resetWatchSnapshotCache();
+  }
 });

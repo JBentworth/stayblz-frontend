@@ -2,7 +2,55 @@ import type { BarnCamera, GridLayout, WatchEvent } from "./types";
 
 export const GRID_LAYOUTS: GridLayout[] = [1, 4, 9, 16];
 export const LIVE_TILE_CAP = 16;
+/** Phones keep at most two live players so a stacked 1-up list cannot stampede HLS. */
+export const PHONE_LIVE_CAP = 2;
+export const PHONE_STACK_WIDTH = 720;
+export const STACK_VISIBLE_RATIO = 0.25;
+export const STACK_GRACE_MS = 5_000;
 export const SNAPSHOT_REFRESH_MS = 4_000;
+
+export function layoutStorageKey(barnId: string): string {
+  return `bw-layout:${barnId}`;
+}
+
+export function parseGridLayout(value: string | null): GridLayout | null {
+  const layout = Number(value);
+  return GRID_LAYOUTS.includes(layout as GridLayout) ? (layout as GridLayout) : null;
+}
+
+function layoutStore(): Storage | null {
+  try {
+    if (typeof window === "undefined") return null;
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function readStoredGridLayout(barnId: string, fallback: GridLayout): GridLayout {
+  if (!barnId) return fallback;
+  try {
+    const store = layoutStore();
+    if (!store) return fallback;
+    return parseGridLayout(store.getItem(layoutStorageKey(barnId))) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStoredGridLayout(barnId: string, layout: GridLayout): void {
+  if (!barnId) return;
+  try {
+    layoutStore()?.setItem(layoutStorageKey(barnId), String(layout));
+  } catch {
+    // Private mode can refuse storage. The in-memory choice still applies.
+  }
+}
+
+export function liveTileCap(layout: GridLayout, width: number): number {
+  if (layout === 1 && width < PHONE_STACK_WIDTH) return PHONE_LIVE_CAP;
+  return LIVE_TILE_CAP;
+}
 
 type ConnectionInfo = { saveData?: boolean; type?: string; effectiveType?: string };
 
@@ -44,12 +92,14 @@ export function alarmCameraIds(events: WatchEvent[], cameras: BarnCamera[]): Set
   return ids;
 }
 
-/** Cameras with an active alarm move to the front, keeping the rest of the barn order. */
-export function camerasForGrid(cameras: BarnCamera[], alarmIds: Set<string>): BarnCamera[] {
-  if (!alarmIds.size) return cameras;
-  const alarmed = cameras.filter((camera) => alarmIds.has(camera.id));
-  const rest = cameras.filter((camera) => !alarmIds.has(camera.id));
-  return [...alarmed, ...rest];
+/** Stall 1 before Stall 2 before Stall 10, same order on every device. */
+export function compareStallNames(left: string, right: string): number {
+  return left.localeCompare(right, "en", { numeric: true, sensitivity: "base" });
+}
+
+/** Stable stall-name order. Alarm state does not reshuffle tiles. */
+export function camerasForGrid(cameras: BarnCamera[], _alarmIds?: Set<string>): BarnCamera[] {
+  return [...cameras].sort((left, right) => compareStallNames(left.name, right.name) || left.id.localeCompare(right.id));
 }
 
 export function pageCount(total: number, layout: GridLayout): number {

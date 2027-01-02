@@ -26,6 +26,7 @@ import type {
   CameraTraining,
   WatchAlertAction,
   WatchSuppressedReason,
+  WatchSnapshotStatus,
 } from "./types";
 
 const STATUSES = new Set<CameraStatus>(["live", "offline", "test"]);
@@ -205,6 +206,11 @@ function suppressedReasonFrom(value: unknown): WatchSuppressedReason {
   return reason === "paused" || reason === "quieted" || reason === "rolled_up" || reason === "watch_mode" ? reason : "";
 }
 
+function snapshotStatusFrom(value: unknown): WatchSnapshotStatus {
+  const status = text(value).toLowerCase();
+  return status === "available" || status === "offline" || status === "none" ? status : "";
+}
+
 export function formatBarnTime(iso: string, timeZone = "America/Denver"): string {
   const date = new Date(iso);
   if (!iso || Number.isNaN(date.getTime())) return "";
@@ -252,6 +258,9 @@ function eventFrom(row: unknown): WatchEvent | null {
   if (!id) return null;
   const acknowledgedBy = ackName(bag.acknowledgedBy) || ackName(bag.ackedBy) || text(bag.acknowledgedByName);
   const acknowledged = bag.acknowledged === true || bag.acked === true || !!acknowledgedBy || text(bag.status) === "acked";
+  const snapshotUrl = text(bag.snapshotUrl) || text(bag.snapshotPath);
+  const snapshotPath = text(bag.snapshotPath) || text(bag.snapshotUrl);
+  const snapshotStatus = snapshotStatusFrom(bag.snapshotStatus);
   return {
     id,
     message: eventMessage(bag),
@@ -266,9 +275,13 @@ function eventFrom(row: unknown): WatchEvent | null {
     acknowledged,
     acknowledgedBy,
     clipUrl: text(bag.clipUrl),
-    snapshotUrl: text(bag.snapshotUrl) || text(bag.snapshotPath),
-    snapshotPath: text(bag.snapshotPath) || text(bag.snapshotUrl),
-    hasSnapshot: bag.hasSnapshot === true || Boolean(text(bag.snapshotPath) || text(bag.snapshotUrl)),
+    snapshotUrl,
+    snapshotPath,
+    snapshotStatus,
+    hasSnapshot:
+      bag.hasSnapshot === true ||
+      snapshotStatus === "available" ||
+      (!snapshotStatus && Boolean(snapshotPath || snapshotUrl)),
     feedback: feedbackFrom(bag.feedback) || feedbackFrom(bag.label),
     feedbackReason: reasonFrom(bag.feedbackReason) || reasonFrom(bag.reason),
     action: alertActionFrom(bag.action) || alertActionFrom(bag.alertAction),
