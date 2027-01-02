@@ -1,8 +1,14 @@
 # QA Jan 1 frontend SB-113–SB-120
 
-Before merge, main was `cbfe8211375e60951d933595959360cf005393c6`. After a squash-merge, git revert restores the previous Entries meetings wait, billing waterfall, dashboard request order, Entries header squeeze, freshness wording, Claim Game panel title, stacked notification prompts, and workspace empty states. No schema or production data change.
+Before merge, main was `67487b52abc005d2fe45995710be87a8faf63492`. After a squash-merge, git revert restores the previous Entries meetings wait, billing waterfall, dashboard request order, Entries header squeeze, freshness wording, Claim Game panel title, stacked notification prompts, and workspace empty states. No schema or production data change.
 
-Rollback SHA: `cbfe8211375e60951d933595959360cf005393c6`.
+Rollback SHA: `67487b52abc005d2fe45995710be87a8faf63492`.
+
+# Claim Game Jan 1 QA (crash, cache-first paint, comps copy, sale dicts, picks URL)
+
+Before merge, main was `7a6017f13f89f4a09fd2871129addb36cb11f97a` after #687. After a squash-merge, git revert restores the previous Claim Game first paint, **Comps pending** copy, raw catalog-sale dicts, unsynced Top Picks optional filter, and blank My Targets wait. The push-prompt hook order from #680 stays. Claim Game stays free. No schema or production data change.
+
+Rollback SHA: `7a6017f13f89f4a09fd2871129addb36cb11f97a`.
 
 # Barn Office QA money, barn name, and stable load
 

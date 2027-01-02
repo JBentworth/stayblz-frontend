@@ -806,8 +806,8 @@
 .cg-pick-meta, .cg-pick-ped, .cg-pick-strip, .cg-why-copy, .cg-risk-line {
   margin: 0;
   color: var(--gx-text-2);
-  overflow-wrap: break-word;
-  word-break: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .cg-pick-meta {
   display: flex;
@@ -2728,8 +2728,9 @@ html[data-theme="dark"] .cg-page,
   font-weight: 650;
 }
 .cg-sales-list li {
-  overflow-wrap: break-word;
-  word-break: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
 }
 .cg-entries-live {
   display: grid;

@@ -6,7 +6,7 @@
  */
 
 import { formatStayblzSexTrack, sexTrackFromSex } from "../stayblz/stayblzScore";
-import { hasSaleHistory, saleHistoryLines, type SaleComp } from "../claim-game/saleHistory";
+import { formatSaleHistoryText, hasSaleHistory, saleHistoryLines, type SaleComp } from "../claim-game/saleHistory";
 
 export const LETTER_GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D"] as const;
 export type LetterGrade = (typeof LETTER_GRADES)[number];
@@ -426,7 +426,7 @@ function studFeeText(entry: ClaimGradeSource): string {
 function saleLine(entry: ClaimGradeSource): string {
   const lines = saleHistoryLines(entry.saleComps, 1);
   if (lines[0]) return lines[0];
-  if (entry.salesHistoryText.trim() && !/^rna\b/i.test(entry.salesHistoryText)) return entry.salesHistoryText.trim();
+  if (entry.salesHistoryText.trim() && !/^rna\b/i.test(entry.salesHistoryText)) return formatSaleHistoryText(entry.salesHistoryText);
   if (entry.salePriceUsd != null && entry.salePriceUsd > 0) return compactUsd(entry.salePriceUsd);
   return "";
 }
@@ -542,6 +542,30 @@ function pedigreeCategory(entry: ClaimGradeSource): ClaimCategoryGrade | null {
   return { id: "pedigreeSire", label: "Pedigree & Sire", grade, detail, score, bar: gradeBarPercent(grade, score) };
 }
 
+export function firstDamLabel(text: string): string {
+  const value = text.replace(/\s+/g, " ").trim();
+  if (!value) return "";
+  if (/^(first dam|dam)\b/i.test(value)) return value;
+  return `First dam: ${value}`;
+}
+
+function sameBlackTypeText(left: string, right: string): boolean {
+  const a = left.replace(/\s+/g, " ").trim().toLowerCase();
+  const b = right.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!a || !b) return false;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
+/** One black-type line: own record plus a labeled first-dam record, without repeating the dam text. */
+export function blackTypeDetail(entry: Pick<ClaimGradeSource, "ownBlackTypeText" | "damBlackTypeText" | "firstDamText" | "ownStakesWinner" | "ownStakesPlaced" | "ownBlackType" | "damStakesWinner" | "damStakesPlaced" | "damBlackType">): string {
+  let own = entry.ownBlackTypeText.trim() || (entry.ownStakesWinner === true ? "Stakes winner" : entry.ownStakesPlaced === true ? "Stakes placed" : entry.ownBlackType ? "Black type" : "");
+  const damRaw = entry.damBlackTypeText.trim() || entry.firstDamText.trim() || (entry.damStakesWinner === true ? "Stakes-winning dam" : entry.damStakesPlaced === true ? "Stakes-placed dam" : entry.damBlackType ? "Black-type dam" : "");
+  if (own && /^first dam\b/i.test(own)) own = "";
+  const dam = damRaw ? firstDamLabel(damRaw) : (/^first dam\b/i.test(entry.ownBlackTypeText.trim()) ? firstDamLabel(entry.ownBlackTypeText) : "");
+  if (own && dam && sameBlackTypeText(own, damRaw || dam)) return dam;
+  return [own, dam].filter(Boolean).join(" · ");
+}
+
 function blackTypeCategory(entry: ClaimGradeSource): ClaimCategoryGrade | null {
   const ownText = entry.ownBlackTypeText.trim();
   const damText = entry.damBlackTypeText.trim() || entry.firstDamText.trim();
@@ -551,10 +575,17 @@ function blackTypeCategory(entry: ClaimGradeSource): ClaimCategoryGrade | null {
   const damOnFile = entry.damBlackType || Boolean(damText) || entry.damStakesWinner === true || entry.damStakesPlaced === true || Boolean(familyFactor);
   if (!ownOnFile && !damOnFile) return null;
 
-  const detail = [
-    ownText || (entry.ownStakesWinner === true ? "Stakes winner" : entry.ownStakesPlaced === true ? "Stakes placed" : ownFactor?.value || ""),
-    damText || (entry.damStakesWinner === true ? "Stakes-winning dam" : entry.damStakesPlaced === true ? "Stakes-placed dam" : familyFactor?.value || ""),
-  ].filter(Boolean).join(" · ");
+  const detail = blackTypeDetail({
+    ownBlackTypeText: ownText || ownFactor?.value || "",
+    damBlackTypeText: damText || familyFactor?.value || "",
+    firstDamText: entry.firstDamText,
+    ownStakesWinner: entry.ownStakesWinner,
+    ownStakesPlaced: entry.ownStakesPlaced,
+    ownBlackType: entry.ownBlackType,
+    damStakesWinner: entry.damStakesWinner,
+    damStakesPlaced: entry.damStakesPlaced,
+    damBlackType: entry.damBlackType,
+  });
   if (!detail) return null;
 
   let score = factorScore(ownFactor) ?? factorScore(familyFactor);
@@ -603,7 +634,14 @@ function backendCategory(entry: ClaimGradeSource, id: ClaimCategoryId, fallback:
   const sent = entry.categoryGrades.find((row) => row.id === id);
   if (!sent && !fallback) return null;
   if (entry.missingCategories.includes(id) && !fallback) return null;
-  const detail = sent?.detail.trim() || fallback?.detail || "";
+  let detail = sent?.detail.trim() || fallback?.detail || "";
+  if (id === "blackTypeFamily") {
+    const cleaned = blackTypeDetail(entry);
+    if (cleaned) detail = cleaned;
+    else if (detail) detail = detail.replace(/\s·\s/g, " · ");
+  } else if (id === "auctionMarket" && detail) {
+    detail = formatSaleHistoryText(detail);
+  }
   if (!detail) return fallback ?? null;
   const score = sent?.score ?? fallback?.score ?? null;
   const grade = sent?.grade || (score != null ? letterGradeFromScore(score) : fallback?.grade) || "";

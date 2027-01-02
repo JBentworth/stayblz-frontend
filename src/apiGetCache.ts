@@ -43,6 +43,16 @@ const DASHBOARD_PREFIXES = [
   "/api/workspace/billing/payments",
 ];
 
+/** Claim Game board payloads survive a hard reload so Race Entries can paint stored rows at once. */
+const CLAIM_GAME_STORE_PREFIXES = [
+  "/api/claim-game/picks",
+  "/api/claim-game/watchlist",
+  "/api/claim-game/board",
+];
+const CLAIM_GAME_STORE_PREFIX = "stayblz.claim.";
+/** Session copies older than this are ignored; a hard reload still paints the last good board. */
+export const CLAIM_GAME_SESSION_TTL_MS = 10 * 60_000;
+
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
 
 type CacheEntry = { expires: number; value: unknown };
@@ -80,14 +90,25 @@ function isShellStatusPath(path: string): boolean {
   return SHELL_STATUS_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
-function readShellSession<T>(key: string): T | undefined {
-  if (typeof sessionStorage === "undefined") return undefined;
+function isClaimGameStorePath(path: string): boolean {
+  return CLAIM_GAME_STORE_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+function sessionStoreFor(path: string): { prefix: string; ttl: number } | null {
+  if (isShellStatusPath(path)) return { prefix: SHELL_STORE_PREFIX, ttl: SHELL_SESSION_TTL_MS };
+  if (isClaimGameStorePath(path)) return { prefix: CLAIM_GAME_STORE_PREFIX, ttl: CLAIM_GAME_SESSION_TTL_MS };
+  return null;
+}
+
+function readSessionCopy<T>(key: string, path: string): T | undefined {
+  const store = sessionStoreFor(path);
+  if (!store || typeof sessionStorage === "undefined") return undefined;
   try {
-    const raw = sessionStorage.getItem(SHELL_STORE_PREFIX + key);
+    const raw = sessionStorage.getItem(store.prefix + key);
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as { at?: number; value?: unknown };
-    if (!parsed || typeof parsed.at !== "number" || Date.now() - parsed.at > SHELL_SESSION_TTL_MS) {
-      sessionStorage.removeItem(SHELL_STORE_PREFIX + key);
+    if (!parsed || typeof parsed.at !== "number" || Date.now() - parsed.at > store.ttl) {
+      sessionStorage.removeItem(store.prefix + key);
       return undefined;
     }
     return parsed.value as T;
@@ -98,24 +119,31 @@ function readShellSession<T>(key: string): T | undefined {
 
 /** Last cached GET body for this path, if the TTL has not expired. */
 export function peekApiGet<T>(path: string, headers?: Record<string, string>): T | undefined {
-  return readApiGetCache<T>(apiGetCacheKey(path, headers));
+  const key = apiGetCacheKey(path, headers);
+  const memory = readApiGetCache<T>(key);
+  if (memory !== undefined) return memory;
+  const stored = readSessionCopy<T>(key, path);
+  if (stored === undefined) return undefined;
+  values.set(key, { expires: Date.now() + getCacheTtlMs(path), value: stored });
+  return stored;
 }
 
-function writeShellSession(key: string, path: string, value: unknown): void {
-  if (!isShellStatusPath(path) || typeof sessionStorage === "undefined") return;
+function writeSessionCopy(key: string, path: string, value: unknown): void {
+  const store = sessionStoreFor(path);
+  if (!store || typeof sessionStorage === "undefined") return;
   try {
-    sessionStorage.setItem(SHELL_STORE_PREFIX + key, JSON.stringify({ at: Date.now(), value }));
+    sessionStorage.setItem(store.prefix + key, JSON.stringify({ at: Date.now(), value }));
   } catch {
     /* Session copies are optional across reloads. */
   }
 }
 
-function clearShellSession(): void {
+function clearSessionCopies(): void {
   if (typeof sessionStorage === "undefined") return;
   try {
     for (let i = sessionStorage.length - 1; i >= 0; i--) {
       const key = sessionStorage.key(i);
-      if (key?.startsWith(SHELL_STORE_PREFIX)) sessionStorage.removeItem(key);
+      if (key?.startsWith(SHELL_STORE_PREFIX) || key?.startsWith(CLAIM_GAME_STORE_PREFIX)) sessionStorage.removeItem(key);
     }
   } catch {
     /* Ignore a blocked store. */
@@ -134,7 +162,7 @@ export function readApiGetCache<T>(key: string): T | undefined {
 export function writeApiGetCache(key: string, path: string, value: unknown): void {
   if (isTransientGetValue(value)) return;
   values.set(key, { expires: Date.now() + getCacheTtlMs(path), value });
-  writeShellSession(key, path, value);
+  writeSessionCopy(key, path, value);
 }
 
 export function shareApiGet<T>(key: string, path: string, load: (signal: AbortSignal) => Promise<T>): { promise: Promise<T>; abort: AbortSignal } {
@@ -142,8 +170,8 @@ export function shareApiGet<T>(key: string, path: string, load: (signal: AbortSi
   if (cached !== undefined) {
     return { promise: Promise.resolve(cached), abort: new AbortController().signal };
   }
-  if (isShellStatusPath(path)) {
-    const stored = readShellSession<T>(key);
+  if (isShellStatusPath(path) || isClaimGameStorePath(path)) {
+    const stored = readSessionCopy<T>(key, path);
     if (stored !== undefined) {
       values.set(key, { expires: Date.now() + getCacheTtlMs(path), value: stored });
       revalidateShellGet(key, path, load);
@@ -211,7 +239,7 @@ export function releaseApiGet(key: string, aborted: boolean): void {
 export function clearApiGetCache(): void {
   generation += 1;
   values.clear();
-  clearShellSession();
+  clearSessionCopies();
 }
 
 onAccountChange(clearApiGetCache);

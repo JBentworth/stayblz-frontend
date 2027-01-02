@@ -1,7 +1,8 @@
 import type { ClaimEntry, FactorTone, ValueFactor } from "./parse";
 import { MISSING_FACTOR } from "../stayblz/stayblzScore";
-import { hasSaleHistory, saleHistoryLines } from "./saleHistory";
+import { formatSaleHistoryText, hasSaleHistory, saleHistoryLines } from "./saleHistory";
 import { claimPercentFromRange } from "./rankDisplay";
+import { firstDamLabel } from "../lib/claimGameGrades";
 
 export type BlackTypeFlag = boolean | null;
 
@@ -292,6 +293,20 @@ export function whatsGoodFor(entry: ClaimEntry, fallbackPills: string[]): string
   return fallbackPills;
 }
 
+const KNOWN_WATCH_OUT = /vet|layoff|scratch|eligible|checked|confirm|optional|claim|main track|not on file|neutral/i;
+
+/** Drop truncated watch-out scraps such as `Mcl`, `Market St`, or `Iracebeth (`. */
+export function isWatchOutFragment(line: string): boolean {
+  const text = line.replace(/\s+/g, " ").trim();
+  if (!text) return true;
+  if (KNOWN_WATCH_OUT.test(text)) return false;
+  if (/[([{]\s*$/.test(text) || /\([^)]*$/.test(text)) return true;
+  if (text.length < 4) return true;
+  if (/^\d+:?$/.test(text) || /^\d+(?:\s+\d+\/\d+)?\s*M$/i.test(text)) return true;
+  if (/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?$/.test(text) && text.length <= 16) return true;
+  return false;
+}
+
 export function watchOutsFor(entry: ClaimEntry, fallbackRisks: string[]): string[] {
   const source = entry.whatsNotGood.length ? entry.whatsNotGood : [...entry.cautions, ...fallbackRisks];
   const merged = [
@@ -301,7 +316,7 @@ export function watchOutsFor(entry: ClaimEntry, fallbackRisks: string[]): string
   const seen = new Set<string>();
   return merged.filter((line) => {
     const key = line.trim().toLowerCase();
-    if (!key || seen.has(key)) return false;
+    if (!key || seen.has(key) || isWatchOutFragment(line)) return false;
     seen.add(key);
     return true;
   });
@@ -318,6 +333,17 @@ export function signedClaimPercent(pct: number): string {
   return "0%";
 }
 
+const PENDING_COMP_STATUS = /^(pending|loading|building|queued|working|refreshing)$/i;
+const FINISHED_COMP_STATUS = /^(ready|done|complete|completed|finished|none|empty|missing|unavailable|no_comps|nocomps)$/i;
+
+function compsStillPending(entry: ClaimEntry): boolean {
+  const status = (entry.commercialValueStatus || "").trim();
+  if (PENDING_COMP_STATUS.test(status)) return true;
+  if (FINISHED_COMP_STATUS.test(status)) return false;
+  if (entry.compCount === 0) return false;
+  return false;
+}
+
 export function commercialValueView(entry: ClaimEntry): {
   label: string;
   vsClaim: string;
@@ -329,7 +355,11 @@ export function commercialValueView(entry: ClaimEntry): {
   const saleOnFile = hasSaleHistory(entry.saleComps, entry.salePriceUsd);
   if (!estimate) {
     if (saleOnFile) return null;
-    return entry.commercialValuePresent ? { label: "Comps pending", vsClaim: "", vsClaimTone: "", basis: "", pending: true } : null;
+    if (!entry.commercialValuePresent) return null;
+    if (compsStillPending(entry)) {
+      return { label: "Comps pending", vsClaim: "", vsClaimTone: "", basis: "", pending: true };
+    }
+    return { label: "No sale comps on file", vsClaim: "", vsClaimTone: "", basis: "", pending: false };
   }
   const fromRange = claimPercentFromRange(estimate.lowUsd, estimate.highUsd, entry.claimingPrice);
   let pct: number | null = fromRange;
@@ -448,6 +478,13 @@ export function sanitizeRiskNotes(raw: string): string[] {
   });
 }
 
+function sameBlackTypeText(left: string, right: string): boolean {
+  const a = left.replace(/\s+/g, " ").trim().toLowerCase();
+  const b = right.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!a || !b) return false;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
 export function blackTypeSummary(entry: ClaimEntry): {
   highest: StakesGradeStep | "";
   summary: string;
@@ -455,11 +492,15 @@ export function blackTypeSummary(entry: ClaimEntry): {
 } | null {
   if (!hasBlackTypeCopy(entry) && !entry.highestStakesGrade) return null;
   const grade = stakesGradeFor(entry);
-  const horse = entry.ownBlackTypeText.trim() || (entry.ownStakesWinner === true ? "Stakes winner" : entry.ownStakesPlaced === true ? "Stakes placed" : entry.ownBlackType ? "Black type" : "");
-  const dam = entry.damBlackTypeText.trim() || entry.firstDamText.trim() || (entry.damStakesWinner === true ? "Stakes-winning dam" : entry.damStakesPlaced === true ? "Stakes-placed dam" : entry.damBlackType ? "Black-type dam" : "");
+  const ownLooksLikeDam = /^first dam\b/i.test(entry.ownBlackTypeText.trim());
+  const horse = ownLooksLikeDam
+    ? ""
+    : entry.ownBlackTypeText.trim() || (entry.ownStakesWinner === true ? "Stakes winner" : entry.ownStakesPlaced === true ? "Stakes placed" : entry.ownBlackType ? "Black type" : "");
+  const damRaw = entry.damBlackTypeText.trim() || entry.firstDamText.trim() || (ownLooksLikeDam ? entry.ownBlackTypeText.trim() : "") || (entry.damStakesWinner === true ? "Stakes-winning dam" : entry.damStakesPlaced === true ? "Stakes-placed dam" : entry.damBlackType ? "Black-type dam" : "");
+  const dam = damRaw ? firstDamLabel(damRaw) : "";
   const summary = [
-    horse ? `Horse: ${horse}` : "",
-    dam ? `Dam: ${dam}` : "",
+    horse && !(damRaw && sameBlackTypeText(horse, damRaw)) ? `Horse: ${horse}` : "",
+    dam || "",
   ].filter(Boolean).join(" · ");
   const highlight = entry.stakesFinishNote.trim() && entry.stakesFinishNote.trim() !== horse ? entry.stakesFinishNote.trim() : "";
   if (!grade && !summary && !highlight) return null;
@@ -480,7 +521,7 @@ export function auctionSalesView(entry: ClaimEntry): { lines: string[]; count: n
     lines.push(compactMoney(entry.salePriceUsd));
   }
   if (!lines.length && entry.salesHistoryText.trim() && !/^rna\b/i.test(entry.salesHistoryText)) {
-    lines.push(entry.salesHistoryText.trim());
+    lines.push(formatSaleHistoryText(entry.salesHistoryText));
   }
   if (!lines.length) return null;
   return { lines, count: entry.compCount ?? entry.saleComps.length ?? lines.length };

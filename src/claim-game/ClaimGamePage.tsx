@@ -65,7 +65,7 @@ export default function ClaimGamePage() {
       if (mine === loadGen.current) setSlow(true);
     }, DATA_TIMEOUT_MS);
     try {
-      const next = await claimApi.status(controller.signal);
+      const next = await claimApi.status(controller.signal, { background: keepShowing });
       if (mine !== loadGen.current) return;
       if (controller.signal.aborted) {
         if (!unmount?.aborted) void load(unmount);

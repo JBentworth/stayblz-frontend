@@ -283,8 +283,8 @@ test("null commercialValueEstimate stays an honest pending label", () => {
   });
   assert.equal(entry?.commercialValuePresent, true);
   assert.equal(entry?.commercialValueEstimate, null);
-  assert.equal(commercialValueView(entry!)?.label, "Comps pending");
-  assert.equal(commercialValueView(entry!)?.pending, true);
+  assert.equal(commercialValueView(entry!)?.label, "No sale comps on file");
+  assert.equal(commercialValueView(entry!)?.pending, false);
   assert.equal(factorRowsFor(entry!)[3]?.value, "Not on file (neutral)");
 });
 

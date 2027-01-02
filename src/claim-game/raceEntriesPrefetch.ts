@@ -83,7 +83,7 @@ export function loadRaceEntriesBoard(query: RaceEntriesQuery, signal?: AbortSign
   let pending = inflight.get(key);
   if (!pending) {
     pending = claimApi
-      .raceEntries(query)
+      .raceEntries(query, undefined, { refresh: fresh, background: fresh })
       .then((board) => {
         rememberRaceEntriesBoard(query, board);
         return board;

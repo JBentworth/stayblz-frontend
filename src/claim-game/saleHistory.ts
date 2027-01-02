@@ -24,6 +24,64 @@ function str(value: unknown): string {
   return "";
 }
 
+function pythonishObject(text: string): Record<string, unknown> | null {
+  const raw = text.trim();
+  if (!raw.startsWith("{") || !raw.endsWith("}")) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return record(parsed);
+  } catch {
+    /* Python dicts use single quotes. */
+  }
+  try {
+    const jsonish = raw
+      .replace(/\bNone\b/g, "null")
+      .replace(/\bTrue\b/g, "true")
+      .replace(/\bFalse\b/g, "false")
+      .replace(/'/g, "\"");
+    return record(JSON.parse(jsonish) as unknown);
+  } catch {
+    return null;
+  }
+}
+
+function catalogSaleBits(obj: Record<string, unknown>): string {
+  const sale = str(obj.sale ?? obj.saleName ?? obj.sale_name ?? obj.name ?? obj.auction);
+  const hip = str(obj.hip ?? obj.hipNumber ?? obj.hip_number);
+  const date = str(obj.date ?? obj.saleDate ?? obj.sale_date);
+  const priceRaw = obj.price ?? obj.priceUsd ?? obj.price_usd ?? obj.amount;
+  const priceNum = parseSaleUsd(priceRaw);
+  const priceText = str(priceRaw);
+  const price = priceNum != null
+    ? moneyLabel(priceNum)
+    : priceText && !/^not shown$/i.test(priceText)
+      ? priceText
+      : priceText
+        ? "price not shown"
+        : "";
+  return [sale, hip ? `Hip ${hip}` : "", date, price].filter(Boolean).join(" · ");
+}
+
+/** Turn a stored catalog sale, including a raw Python/JSON dict, into readable card text. */
+export function formatSaleHistoryText(value: unknown): string {
+  if (value == null) return "";
+  const obj = record(value);
+  if (obj) return catalogSaleBits(obj);
+  const text = str(value);
+  if (!text) return "";
+  const dictMatch = /\{[^{}]+\}/.exec(text);
+  if (!dictMatch) return text;
+  const parsed = pythonishObject(dictMatch[0]);
+  if (!parsed) return text.replace(dictMatch[0], "").replace(/\s*[·•|-]\s*$/, "").trim() || text;
+  const readable = catalogSaleBits(parsed);
+  const prefix = text.slice(0, dictMatch.index).replace(/\s*[·•|-]\s*$/, "").trim();
+  if (prefix && readable) {
+    if (prefix.toLowerCase().includes(readable.toLowerCase())) return prefix;
+    return `${prefix} · ${readable}`;
+  }
+  return readable || prefix || text;
+}
+
 function finiteUsd(value: number, allowZero = false): number | null {
   if (!Number.isFinite(value)) return null;
   const rounded = Math.round(value);
@@ -99,7 +157,7 @@ function moneyLabel(amount: number): string {
 }
 
 export function formatSaleComp(comp: SaleComp): string {
-  const text = comp.text.trim();
+  const text = formatSaleHistoryText(comp.text);
   if (text && !/^sold\s+\$/i.test(text) && (comp.saleName || comp.hip || /hip/i.test(text))) {
     return text;
   }
@@ -140,7 +198,7 @@ function compsFromUnknown(value: unknown, into: SaleComp[]) {
   const price = parseSaleUsd(
     obj.priceUsd ?? obj.price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.price ?? obj.amountUsd ?? obj.amount_usd ?? obj.amount ?? obj.maxSalePriceUsd ?? obj.max_sale_price_usd,
   ) ?? (typeof obj.priceCents === "number" ? finiteUsd(obj.priceCents / 100) : null);
-  const text = str(obj.text ?? obj.label ?? obj.summary ?? obj.line ?? obj.saleName ?? obj.sale_name ?? obj.sale ?? obj.name);
+  const text = formatSaleHistoryText(obj.text ?? obj.label ?? obj.summary ?? obj.line ?? obj.saleName ?? obj.sale_name ?? obj.sale ?? obj.name);
   const saleName = str(obj.saleName ?? obj.sale_name ?? obj.sale ?? obj.auction ?? obj.venue);
   const hip = str(obj.hip ?? obj.hipNumber ?? obj.hip_number);
   if (price != null) {
@@ -173,14 +231,14 @@ export function collectSaleComps(source: unknown): SaleComp[] {
     compsFromUnknown(bag.saleComps ?? bag.sale_comps, into);
     const sales = salesHistoryBag(bag.salesHistory) ?? salesHistoryBag(bag.sales_history);
     if (sales) {
-      const pq = str(sales.salesPq ?? sales.sales_pq);
-      const catalog = str(sales.catalogSales ?? sales.catalog_sales);
+      const pq = formatSaleHistoryText(sales.salesPq ?? sales.sales_pq);
+      const catalog = formatSaleHistoryText(sales.catalogSales ?? sales.catalog_sales);
       if (pq) pushComp(into, parseSaleUsd(pq), pq);
-      if (catalog) pushComp(into, parseSaleUsd(catalog), catalog);
+      if (catalog) pushComp(into, parseSaleUsd(catalog) ?? parseSaleUsd(sales.maxSalePriceUsd ?? sales.max_sale_price_usd), catalog);
       const max = parseSaleUsd(sales.maxSalePriceUsd ?? sales.max_sale_price_usd);
       if (max != null) pushComp(into, max, pq || catalog || `Sold ${moneyLabel(max)}`);
     } else if (typeof bag.salesHistory === "string" || typeof bag.sales_history === "string") {
-      const line = str(bag.salesHistory ?? bag.sales_history);
+      const line = formatSaleHistoryText(bag.salesHistory ?? bag.sales_history);
       pushComp(into, parseSaleUsd(line), line);
     }
     const salePrice = parseSaleUsd(bag.salePriceUsd ?? bag.sale_price_usd ?? bag.maxSalePriceUsd ?? bag.max_sale_price_usd);
@@ -188,7 +246,7 @@ export function collectSaleComps(source: unknown): SaleComp[] {
       const historyText = str(bag.salesHistoryText ?? bag.sales_history_text);
       pushComp(into, salePrice, historyText || `Sold ${moneyLabel(salePrice)}`);
     }
-    const historyText = str(bag.salesHistoryText ?? bag.sales_history_text);
+    const historyText = formatSaleHistoryText(bag.salesHistoryText ?? bag.sales_history_text);
     if (historyText) pushComp(into, parseSaleUsd(historyText), historyText);
   }
   return into.sort((left, right) => right.priceUsd - left.priceUsd);
