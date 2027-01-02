@@ -5,7 +5,7 @@ import CameraPauseControl from "./CameraPauseControl";
 import SettingsCog from "./SettingsCog";
 import { resumeCamera } from "./api";
 import { alertControlErrorMessage, isPauseLive, pauseStripCopy } from "./alertCopy";
-import { modeLabel } from "./parse";
+import { cameraCanStream, modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
 import { badgeClass, tileIdleLabel, tileStatusBadge, type PlaybackHealth } from "./recover";
 import { SNAPSHOT_REFRESH_MS } from "./grid";
@@ -54,11 +54,12 @@ export default function CameraTile({
   const [resumeBusy, setResumeBusy] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const foaling = modeState.status === "ready" && modeState.mode === "foaling";
-  const eager = foaling && !thumbnails && camera.status !== "offline" && (!stacked || visible);
-  const stream = (visible || eager) && !thumbnails && camera.status !== "offline" && (canStream || (!stacked && forcePlay));
-  const offscreen = !visible && !stream && camera.status !== "offline";
-  const waitingToPlay = visible && !thumbnails && camera.status !== "offline" && !canStream && (stacked || !forcePlay);
-  const idleSnapshot = stacked && !thumbnails && !stream && camera.status !== "offline" && camera.hasSnapshot;
+  const playable = cameraCanStream(camera.status);
+  const eager = foaling && !thumbnails && playable && (!stacked || visible);
+  const stream = (visible || eager) && !thumbnails && playable && (canStream || (!stacked && forcePlay));
+  const offscreen = !visible && !stream && playable;
+  const waitingToPlay = visible && !thumbnails && playable && !canStream && (stacked || !forcePlay);
+  const idleSnapshot = stacked && !thumbnails && !stream && playable && camera.hasSnapshot;
   const snapshotShowing = (thumbnails && visible && camera.hasSnapshot) || idleSnapshot;
   const idleLabel = tileIdleLabel({ offscreen, waitingToPlay, thumbnails, snapshotShowing });
   const badge = tileStatusBadge(camera, { stream, health, idleLabel });
@@ -136,6 +137,8 @@ export default function CameraTile({
             )
           ) : camera.status === "offline" ? (
             <div className="bw-preview">Offline</div>
+          ) : camera.status === "pending_capacity" ? (
+            <div className="bw-preview">Waiting for capacity</div>
           ) : paused ? (
             idleSnapshot ? (
               <img className="bw-tile-shot" alt="" src={`${API_BASE}${snapshotPath(barnId, camera.id, camera.snapshotPath)}?n=${shot}`} />

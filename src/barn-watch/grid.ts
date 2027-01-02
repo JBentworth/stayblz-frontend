@@ -4,6 +4,7 @@ export const GRID_LAYOUTS: GridLayout[] = [1, 4, 9, 16];
 export const LIVE_TILE_CAP = 16;
 /** Phones keep at most two live players so a stacked 1-up list cannot stampede HLS. */
 export const PHONE_LIVE_CAP = 2;
+export const PHONE_LIVE_TILE_CAP = 2;
 export const PHONE_STACK_WIDTH = 720;
 export const STACK_VISIBLE_RATIO = 0.25;
 export const STACK_GRACE_MS = 5_000;
@@ -50,6 +51,11 @@ export function writeStoredGridLayout(barnId: string, layout: GridLayout): void 
 export function liveTileCap(layout: GridLayout, width: number): number {
   if (layout === 1 && width < PHONE_STACK_WIDTH) return PHONE_LIVE_CAP;
   return LIVE_TILE_CAP;
+}
+
+/** All barns keeps at most 2 live players on a phone. Wider screens keep the existing live-tile cap. */
+export function allBarnsLiveTileCap(width: number): number {
+  return width < PHONE_STACK_WIDTH ? PHONE_LIVE_TILE_CAP : LIVE_TILE_CAP;
 }
 
 type ConnectionInfo = { saveData?: boolean; type?: string; effectiveType?: string };

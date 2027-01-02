@@ -74,7 +74,7 @@ export default function CameraPlayer({
   const keepFrameRef = useRef(false);
   const onHealthRef = useRef(onHealth);
   onHealthRef.current = onHealth;
-  const [phase, setPhase] = useState<Phase>(camera.status === "offline" ? "offline" : "connecting");
+  const [phase, setPhase] = useState<Phase>(camera.status === "offline" || camera.status === "pending_capacity" ? "offline" : "connecting");
   const [health, setHealth] = useState<PlaybackHealth>("idle");
   const [hasFrame, setHasFrame] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
@@ -176,7 +176,7 @@ export default function CameraPlayer({
   }, [resumeIfStalled]);
 
   useEffect(() => {
-    if (camera.status === "offline") {
+    if (camera.status === "offline" || camera.status === "pending_capacity") {
       setPhase("offline");
       reportHealth("idle");
       return;

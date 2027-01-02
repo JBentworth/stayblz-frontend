@@ -152,6 +152,7 @@ export function badgeClass(label: string): string {
   if (label === "LIVE") return "is-live";
   if (label === "TEST FEED") return "is-test";
   if (label === "Offline" || label === "Feed interrupted" || label === "Interrupted") return "is-offline";
+  if (label === "Waiting") return "is-reconnect";
   if (label === "Tap to view" || label === "Thumbnail") return "is-idle";
   return "is-reconnect";
 }

@@ -27,9 +27,13 @@ import type {
   WatchAlertAction,
   WatchSuppressedReason,
   WatchSnapshotStatus,
+  WatchableBarn,
+  WatchableBarnCamera,
+  CameraCapacity,
+  AddedCameraResult,
 } from "./types";
 
-const STATUSES = new Set<CameraStatus>(["live", "offline", "test"]);
+const STATUSES = new Set<CameraStatus>(["live", "offline", "test", "pending_capacity"]);
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
@@ -82,9 +86,14 @@ export function tokenFrom(body: unknown): CameraToken | null {
 }
 
 export function cameraBadge(camera: Pick<BarnCamera, "status" | "isTest">): CameraBadge {
+  if (camera.status === "pending_capacity") return "Waiting";
   if (camera.status === "offline") return "Offline";
   if (camera.isTest || camera.status === "test") return "TEST FEED";
   return "LIVE";
+}
+
+export function cameraCanStream(status: CameraStatus): boolean {
+  return status === "live" || status === "test";
 }
 
 function inviteFrom(row: unknown): WatchInvite | null {
@@ -404,14 +413,131 @@ export function discoveredCamerasFrom(body: unknown): DiscoveredCamera[] {
     if (!item) continue;
     const id = text(item.id);
     if (!id) continue;
+    const battery = item.battery === true;
     cameras.push({
       id,
       name: text(item.name) || text(item.model) || text(item.manufacturer) || "Camera",
       needsCredentials: item.needsCredentials === true,
+      battery,
+      foalWatchSuitable: item.foalWatchSuitable !== false && !battery,
+      added: item.added === true || Boolean(text(item.addedCameraId)),
+      addedCameraId: text(item.addedCameraId),
+      model: text(item.model),
+      manufacturer: text(item.manufacturer),
+      recorderId: text(item.recorderId),
+      channelNumber: Number.isInteger(Number(item.channelNumber)) ? Number(item.channelNumber) : null,
     });
   }
   return cameras;
 }
+
+function watchableCameraFrom(row: unknown): WatchableBarnCamera | null {
+  const bag = asRecord(row);
+  if (!bag) return null;
+  const id = text(bag.id);
+  const status = text(bag.status).toLowerCase() as CameraStatus;
+  if (!id || !STATUSES.has(status)) return null;
+  const mode = text(bag.mode) as MonitorMode;
+  return {
+    id,
+    name: text(bag.name) || "Camera",
+    mode: MODES.has(mode) ? mode : "watch",
+    status,
+    thumbnailPath: text(bag.thumbnailPath),
+  };
+}
+
+/** GET /api/me/barn-watch/barns. Null when the body is not a barns list. */
+export function watchableBarnsFrom(body: unknown): WatchableBarn[] | null {
+  const bag = asRecord(body);
+  const rows = Array.isArray(body) ? body : Array.isArray(bag?.barns) ? bag!.barns : null;
+  if (!rows) return null;
+  const barns: WatchableBarn[] = [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    if (!item) continue;
+    const id = text(item.id);
+    if (!id) continue;
+    const cameras = Array.isArray(item.cameras)
+      ? item.cameras.map(watchableCameraFrom).filter((camera): camera is WatchableBarnCamera => !!camera)
+      : [];
+    const alerts = asRecord(item.alerts) ?? {};
+    barns.push({
+      id,
+      name: text(item.name) || "Barn",
+      cameras,
+      alerts: {
+        active: Number.isFinite(Number(alerts.active)) ? Math.max(0, Number(alerts.active)) : 0,
+        recent: Number.isFinite(Number(alerts.recent)) ? Math.max(0, Number(alerts.recent)) : 0,
+      },
+    });
+  }
+  return barns;
+}
+
+export function cameraCapacityFrom(body: unknown): CameraCapacity | null {
+  const bag = asRecord(body);
+  if (!bag) return null;
+  const barnId = text(bag.barnId);
+  if (!barnId) return null;
+  const maxRaw = bag.maxStreams;
+  const maxStreams = maxRaw == null || maxRaw === "" ? null : Number(maxRaw);
+  const remainingRaw = bag.remaining;
+  const remaining = remainingRaw == null || remainingRaw === "" ? null : Number(remainingRaw);
+  const pending = Array.isArray(bag.pending)
+    ? bag.pending
+        .map((row) => {
+          const item = asRecord(row);
+          const id = text(item?.id);
+          if (!id) return null;
+          return { id, name: text(item?.name) || "Camera", status: text(item?.status) || "pending_capacity" };
+        })
+        .filter((row): row is { id: string; name: string; status: string } => !!row)
+    : [];
+  const notices = Array.isArray(bag.notices)
+    ? bag.notices
+        .map((row) => {
+          const item = asRecord(row);
+          const message = text(item?.message);
+          if (!message) return null;
+          return { id: text(item?.id) || message, cameraId: text(item?.cameraId), message };
+        })
+        .filter((row): row is { id: string; cameraId: string; message: string } => !!row)
+    : [];
+  return {
+    barnId,
+    maxStreams: maxStreams != null && Number.isFinite(maxStreams) ? maxStreams : null,
+    usedStreams: Number.isFinite(Number(bag.usedStreams)) ? Number(bag.usedStreams) : 0,
+    remaining: remaining != null && Number.isFinite(remaining) ? remaining : null,
+    pending,
+    notices,
+  };
+}
+
+export function addedCameraFrom(body: unknown): AddedCameraResult | null {
+  const bag = asRecord(body);
+  if (!bag) return null;
+  const id = text(bag.id);
+  if (!id) return null;
+  const mode = text(bag.mode) as MonitorMode;
+  const status = text(bag.status).toLowerCase() as CameraStatus;
+  return {
+    id,
+    name: text(bag.name) || "Camera",
+    mode: MODES.has(mode) ? mode : "watch",
+    status: STATUSES.has(status) ? status : "live",
+  };
+}
+
+export function capacityLine(capacity: CameraCapacity): string {
+  if (capacity.maxStreams == null) {
+    return `${capacity.usedStreams} camera stream${capacity.usedStreams === 1 ? "" : "s"} in use. No stream limit is set.`;
+  }
+  const remaining = capacity.remaining ?? Math.max(0, capacity.maxStreams - capacity.usedStreams);
+  return `${capacity.usedStreams} of ${capacity.maxStreams} camera streams in use. ${remaining} remaining.`;
+}
+
+export const BATTERY_FOAL_WATCH_MESSAGE = "Battery cameras can't do foal watch.";
 
 export function modeLabel(mode: MonitorMode): string {
   if (mode === "foaling") return "Foaling";

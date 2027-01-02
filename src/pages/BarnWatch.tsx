@@ -3,17 +3,20 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ApiError } from "../api";
 import ActiveAlertBanner from "../barn-watch/ActiveAlertBanner";
 import AlertHistory from "../barn-watch/AlertHistory";
+import AllBarnsWatch from "../barn-watch/AllBarnsWatch";
+import BarnManageSheet from "../barn-watch/BarnManageSheet";
 import CameraGrid from "../barn-watch/CameraGrid";
 import CameraSettings from "../barn-watch/CameraSettings";
 import DevicePill from "../barn-watch/DevicePill";
 import FullscreenWatch from "../barn-watch/FullscreenWatch";
 import PairTvPanel from "../barn-watch/PairTvPanel";
+import SettingsCog from "../barn-watch/SettingsCog";
 import SetupBarnWatch from "../barn-watch/SetupBarnWatch";
 import WatchAlertsPanel from "../barn-watch/WatchAlertsPanel";
 import WhoCanWatch from "../barn-watch/WhoCanWatch";
-import { barnWatchAlertControlsAvailable, getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
+import { barnWatchAlertControlsAvailable, getCameraCapacity, getCameraMonitoring, listBarnCameras, listWatchableBarns } from "../barn-watch/api";
 import { alarmCameraIds, camerasForGrid } from "../barn-watch/grid";
-import type { BarnCamera, CameraModeState, WatchEvent } from "../barn-watch/types";
+import type { BarnCamera, CameraModeState, WatchableBarn, WatchEvent } from "../barn-watch/types";
 import { StayblzLoading } from "../components/StartupLoader";
 import { useFeatureGate } from "../features/flags";
 import { useWorkspace } from "../workspace";
@@ -50,6 +53,11 @@ export default function BarnWatch() {
   const [setupOffered, setSetupOffered] = useState(false);
   const [tab, setTab] = useState<WatchTab>("cameras");
   const [alertControls, setAlertControls] = useState(false);
+  const [watchBarns, setWatchBarns] = useState<WatchableBarn[] | null | undefined>(undefined);
+  const [barnsError, setBarnsError] = useState("");
+  const [manageBarnId, setManageBarnId] = useState("");
+  const [selfServe, setSelfServe] = useState(false);
+  const [selfServeBarns, setSelfServeBarns] = useState<Set<string>>(new Set());
   const onCameraPause = useCallback((cameraId: string, pausedUntil: string | null, pausedBy: string | null) => {
     setCameras((rows) => (rows ? rows.map((camera) => (camera.id === cameraId ? { ...camera, pausedUntil, pausedBy } : camera)) : rows));
   }, []);
@@ -67,7 +75,28 @@ export default function BarnWatch() {
   }, [invitedBarn, stables, active?.id, select]);
 
   useEffect(() => {
-    if (!barnId || !features.ready || !barnWatchOn) return;
+    if (!features.ready || !barnWatchOn) return;
+    const controller = new AbortController();
+    setBarnsError("");
+    setWatchBarns(undefined);
+    void listWatchableBarns(controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setWatchBarns(rows);
+      })
+      .catch((caught) => {
+        if (controller.signal.aborted) return;
+        setWatchBarns(null);
+        setBarnsError(caught instanceof Error ? caught.message : "The barns could not be loaded.");
+      });
+    return () => controller.abort();
+  }, [barnWatchOn, features.ready, reload]);
+
+  const multiBarn = Array.isArray(watchBarns) && watchBarns.length > 1;
+  const showAllBarns = multiBarn && !invitedBarn && !cameraId;
+  const ownedBarnIds = useMemo(() => new Set(stables.filter((row) => row.role === "owner").map((row) => row.id)), [stables]);
+
+  useEffect(() => {
+    if (!barnId || !features.ready || !barnWatchOn || showAllBarns || watchBarns === undefined) return;
     const controller = new AbortController();
     setError("");
     setUnavailable(false);
@@ -85,7 +114,44 @@ export default function BarnWatch() {
         setError(caught instanceof Error ? caught.message : "The cameras could not be loaded.");
       });
     return () => controller.abort();
-  }, [barnId, barnWatchOn, features.ready, reload]);
+  }, [barnId, barnWatchOn, features.ready, reload, showAllBarns, watchBarns]);
+
+  useEffect(() => {
+    if (!owner || !barnId || showAllBarns) {
+      setSelfServe(false);
+      return;
+    }
+    const controller = new AbortController();
+    void getCameraCapacity(barnId, controller.signal)
+      .then((capacity) => {
+        if (!controller.signal.aborted) setSelfServe(!!capacity);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSelfServe(false);
+      });
+    return () => controller.abort();
+  }, [barnId, owner, showAllBarns, reload]);
+
+  useEffect(() => {
+    if (!showAllBarns || !watchBarns) {
+      setSelfServeBarns(new Set());
+      return;
+    }
+    const owned = watchBarns.filter((barn) => ownedBarnIds.has(barn.id));
+    if (!owned.length) {
+      setSelfServeBarns(new Set());
+      return;
+    }
+    const controller = new AbortController();
+    void Promise.all(owned.map((barn) => getCameraCapacity(barn.id, controller.signal).then((capacity) => (capacity ? barn.id : ""))))
+      .then((ids) => {
+        if (!controller.signal.aborted) setSelfServeBarns(new Set(ids.filter(Boolean)));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSelfServeBarns(new Set());
+      });
+    return () => controller.abort();
+  }, [ownedBarnIds, showAllBarns, watchBarns, reload]);
 
   useEffect(() => {
     const probeId = cameras?.[0]?.id;
@@ -157,10 +223,61 @@ export default function BarnWatch() {
     );
   }
 
-  if (!features.ready) {
+  if (!features.ready || (barnWatchOn && watchBarns === undefined && !barnsError)) {
     return (
       <div className="overview sg-page bw-page">
         <StayblzLoading label="Loading cameras…" />
+      </div>
+    );
+  }
+
+  if (barnsError && watchBarns === null && !barnId) {
+    return (
+      <div className="overview sg-page bw-page">
+        <header className="bw-head">
+          <p className="bw-kicker">My Barn</p>
+          <h1>Barn Watch</h1>
+        </header>
+        <section className="gx-glass bw-error" role="alert">
+          <p>{barnsError}</p>
+          <button type="button" className="bw-btn" onClick={() => setReload((n) => n + 1)}>
+            Try again
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  if (showAllBarns && watchBarns) {
+    const manageBarn = watchBarns.find((row) => row.id === manageBarnId) ?? null;
+    return (
+      <div className="overview sg-page bw-page">
+        <header className="bw-head">
+          <p className="bw-kicker">My Barn</p>
+          <h1>Barn Watch</h1>
+          <p className="bw-lead">Live cameras for every barn you can watch.</p>
+        </header>
+        <AllBarnsWatch
+          barns={watchBarns}
+          ownedBarnIds={selfServeBarns}
+          onOpenBarn={(id) => {
+            if (stables.some((row) => row.id === id)) select(id);
+            navigate(`/workspace/barn-watch?barn=${encodeURIComponent(id)}`);
+          }}
+          onOpenCamera={(id, nextCamera) => {
+            if (stables.some((row) => row.id === id)) select(id);
+            navigate(`/workspace/barn-watch/${encodeURIComponent(nextCamera)}?barn=${encodeURIComponent(id)}`);
+          }}
+          onManage={setManageBarnId}
+        />
+        {manageBarn && selfServeBarns.has(manageBarn.id) ? (
+          <BarnManageSheet
+            barnId={manageBarn.id}
+            barnName={manageBarn.name}
+            onClose={() => setManageBarnId("")}
+            onChanged={() => setReload((n) => n + 1)}
+          />
+        ) : null}
       </div>
     );
   }
@@ -186,6 +303,11 @@ export default function BarnWatch() {
         <h1>Barn Watch</h1>
         <p className="bw-lead">Live cameras for {barnName}.</p>
         {!unavailable && barnId ? <DevicePill barnId={barnId} /> : null}
+        {multiBarn ? (
+          <Link className="bw-btn-quiet" to="/workspace/barn-watch">
+            All barns
+          </Link>
+        ) : null}
         {canManage ? (
           <button type="button" className="bw-btn-quiet" onClick={() => setSetupOpen(true)}>
             Add cameras
@@ -198,6 +320,17 @@ export default function BarnWatch() {
               <path d="M8 21h8M12 17v4" />
             </svg>
             Pair a TV
+          </button>
+        ) : null}
+        {owner && selfServe ? (
+          <button
+            type="button"
+            className="bw-settings-icon"
+            aria-label={`Settings for ${barnName}`}
+            title="Settings"
+            onClick={() => setManageBarnId(barnId)}
+          >
+            <SettingsCog />
           </button>
         ) : null}
       </header>
@@ -348,6 +481,15 @@ export default function BarnWatch() {
           onSaved={(next) =>
             setModeStates((current) => ({ ...current, [settingsCamera.id]: { status: "ready", mode: next.mode } }))
           }
+        />
+      ) : null}
+
+      {manageBarnId && owner && selfServe ? (
+        <BarnManageSheet
+          barnId={barnId}
+          barnName={barnName}
+          onClose={() => setManageBarnId("")}
+          onChanged={() => setReload((n) => n + 1)}
         />
       ) : null}
     </div>
