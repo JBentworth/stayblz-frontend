@@ -183,3 +183,23 @@ test("turning Mute voice on clears a visible playback error and keeps later type
   const spoken = await page.evaluate(() => (window as Window & { __spoken?: string[] }).__spoken ?? []);
   expect(spoken).toEqual([]);
 });
+
+test("Mute voice survives a reload and a second tab", async ({ page, context }) => {
+  await mockFailingSpeech(page);
+  await signedIn(page);
+  const drawer = await openAssistant(page);
+  await drawer.getByRole("button", { name: "Mute voice" }).click();
+  await expect(drawer.getByRole("button", { name: "Unmute voice" })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => localStorage.getItem("stayblz.ai.orb-mute"))).toBe("1");
+
+  await page.reload();
+  const again = await openAssistant(page);
+  await expect(again.getByRole("button", { name: "Unmute voice" })).toHaveAttribute("aria-pressed", "true");
+
+  const other = await context.newPage();
+  await mockFailingSpeech(other);
+  await signedIn(other);
+  const otherDrawer = await openAssistant(other);
+  await expect(otherDrawer.getByRole("button", { name: "Unmute voice" })).toHaveAttribute("aria-pressed", "true");
+  await other.close();
+});

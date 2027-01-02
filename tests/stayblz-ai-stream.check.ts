@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { takeCompleteSentences } from "../src/ai/assistantSpeech.ts";
-import { parseAssistantMarkdown, stripAssistantReplyFences } from "../src/ai/assistantMarkdown.tsx";
+import { bufferStreamingMarkdown, parseAssistantMarkdown, stripAssistantReplyFences } from "../src/ai/assistantMarkdown.tsx";
 import {
   assistantStatusLabel,
   createSseParser,
@@ -75,4 +75,12 @@ test("streamed reply assembly drops a leading json fence before markdown parse",
   }
   assert.equal(stripAssistantReplyFences(assembled), "Watch the mare overnight.");
   assert.equal(parseAssistantMarkdown(assembled)[0]?.type, "p");
+});
+
+test("streaming buffer hides raw asterisks, pipes, and heading marks until the token closes", () => {
+  assert.equal(bufferStreamingMarkdown("Hello *wor").includes("*"), false);
+  assert.equal(bufferStreamingMarkdown("| Horse | Track |").includes("|"), false);
+  assert.equal(bufferStreamingMarkdown("###").includes("#"), false);
+  const visible = bufferStreamingMarkdown("Ready.\n| Horse | Track |\n| --- | --- |\n| Kiss | LA |");
+  assert.equal(parseAssistantMarkdown(visible)[1]?.type, "table");
 });

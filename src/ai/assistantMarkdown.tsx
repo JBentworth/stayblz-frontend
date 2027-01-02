@@ -226,8 +226,107 @@ function renderInline(nodes: Inline[], key: string): ReactNode[] {
   });
 }
 
-export default function AssistantMarkdown({ text }: { text: string }) {
-  const blocks = parseAssistantMarkdown(text);
+const RETRY_REPLY =
+  /(?:tap|please)\s+retry|couldn['’]t reach the ai|took too long|stream error|couldn['’]t finish that|couldn['’]t answer just now/i;
+
+/** True when a finished reply is asking the member to retry the last ask. */
+export function replyAsksRetry(text: string): boolean {
+  return RETRY_REPLY.test(text.trim());
+}
+
+function isTableish(line: string) {
+  const trimmed = line.trim();
+  return trimmed.startsWith("|") || (trimmed.includes("|") && trimmed.split("|").length >= 3);
+}
+
+function hideUnreadyTables(text: string): string {
+  const endsWithNewline = text.endsWith("\n");
+  const lines = text.split("\n");
+  if (!lines.length) return text;
+  let end = lines.length;
+  if (endsWithNewline && lines[end - 1] === "") end -= 1;
+  if (end <= 0) return text;
+
+  let start = end;
+  while (start > 0 && isTableish(lines[start - 1] ?? "")) start -= 1;
+  if (start === end) {
+    const last = lines[end - 1] ?? "";
+    if (/^[ \t]{0,3}#{1,6}\s*$/.test(last) || (!endsWithNewline && (last.trim().startsWith("|") || /^[ \t]{0,3}#{1,6}(?:[ \t].*)?$/.test(last)))) {
+      return lines.slice(0, end - 1).join("\n");
+    }
+    return text;
+  }
+
+  const block = lines.slice(start, end);
+  const last = block[block.length - 1] ?? "";
+  const lastComplete = endsWithNewline || last.trim().endsWith("|");
+  const ready = block.length >= 2 && isTableSeparator(block[1] ?? "");
+  if (!ready) return lines.slice(0, start).join("\n");
+  if (!lastComplete) return [...lines.slice(0, end - 1)].join("\n");
+  return text;
+}
+
+function hideUnclosedInlineMarkdown(text: string): string {
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === "`") {
+      const end = text.indexOf("`", i + 1);
+      if (end < 0) return text.slice(0, i);
+      i = end + 1;
+      continue;
+    }
+    if (text.startsWith("**", i)) {
+      const end = text.indexOf("**", i + 2);
+      if (end < 0) return text.slice(0, i);
+      i = end + 2;
+      continue;
+    }
+    if (text[i] === "*" && text[i + 1] !== "*") {
+      const lineStart = text.lastIndexOf("\n", i - 1) + 1;
+      const before = text.slice(lineStart, i);
+      if (/^[ \t]{0,3}$/.test(before) && /\s/.test(text[i + 1] ?? "")) {
+        i += 1;
+        continue;
+      }
+      const end = text.indexOf("*", i + 1);
+      if (end < 0 || text[end + 1] === "*") return text.slice(0, i);
+      i = end + 1;
+      continue;
+    }
+    if (text[i] === "[") {
+      const close = text.indexOf("](", i + 1);
+      const end = close >= 0 ? text.indexOf(")", close + 2) : -1;
+      if (close < 0 || end < 0) return text.slice(0, i);
+      i = end + 1;
+      continue;
+    }
+    i += 1;
+  }
+  return text;
+}
+
+/** Drop incomplete Markdown tokens and table rows while a reply is still streaming. */
+export function bufferStreamingMarkdown(raw: string): string {
+  const ended = /\n\s*$/.test(raw.replace(/\r\n?/g, "\n"));
+  let text = stripAssistantReplyFences(raw);
+  if (!text) return "";
+  if (ended) text = `${text}\n`;
+  const lines = text.split("\n");
+  const last = lines[lines.length - 1] ?? "";
+  if (!text.endsWith("\n") && /^[ \t]{0,3}#{1,6}(?:[ \t].*)?$/.test(last)) {
+    lines.pop();
+    text = lines.join("\n");
+  } else if (!text.endsWith("\n") && /^[ \t]{0,3}#{1,6}$/.test(last.trim())) {
+    lines.pop();
+    text = lines.join("\n");
+  }
+  text = hideUnreadyTables(text);
+  return hideUnclosedInlineMarkdown(text).replace(/\n+$/, "");
+}
+
+export default function AssistantMarkdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  const visible = streaming ? bufferStreamingMarkdown(text) : text;
+  const blocks = parseAssistantMarkdown(visible);
   if (!blocks.length) return null;
   return (
     <div className="ai-orb-md">
@@ -255,7 +354,13 @@ export default function AssistantMarkdown({ text }: { text: string }) {
         if (block.type === "hr") return <hr key={i} className="ai-orb-md-hr" />;
         if (block.type === "table") {
           return (
-            <div key={i} className="ai-orb-md-table" role="region" aria-label="Scrollable table" tabIndex={0}>
+            <div
+              key={i}
+              className={`ai-orb-md-table${block.headers.length > 6 ? " is-wide" : ""}`}
+              role="region"
+              aria-label={block.headers.length > 6 ? "Scrollable table" : "Table"}
+              tabIndex={0}
+            >
               <table>
                 <thead>
                   <tr>

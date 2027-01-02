@@ -12,6 +12,8 @@ test("old Stayblz AI links land on the page where that work happens", () => {
   assert.equal(aiHomeFromSearch("tool=barn-copilot"), "/dashboard?ask=1");
   assert.equal(aiHomeFromSearch("tool=sale-hip&saleId=sale-1&hipId=hip-12"), "/auctions/sale-1?hip=hip-12");
   assert.equal(aiHomeFromSearch("tool=race-briefing&track=Remington%20Park&raceNumber=1&date=2026-12-18"), "/stayblz-data?track=Remington+Park&race=1&date=2026-12-18&briefing=1");
+  assert.equal(aiHomeFromSearch("tool=race-briefing&raceId=race-99&meetingId=meet-1"), "/stayblz-data?raceId=race-99&meeting=meet-1&briefing=1");
+  assert.equal(aiHomeFromSearch("tool=race-briefing"), "/stayblz-data?briefing=1");
   assert.equal(aiHomeFromSearch("tool=listing"), "/marketplace");
   assert.equal(aiHomeFromSearch("tool=stallion-match&mare=Sample%20Mare"), "");
 });
