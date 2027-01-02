@@ -39,7 +39,7 @@ export function hlsSessionRestart(details: string, status?: number): boolean {
   return status === 404 || status === 410 || status === 503;
 }
 
-export const BARN_WATCH_STALL_MS = 20_000;
+export const BARN_WATCH_STALL_MS = 9_000;
 
 /** Live Barn Watch playback. go2rtc HLS holds about 1s (two 0.5s segments), not a 3s cushion. */
 export const BARN_WATCH_STARTUP_BUFFER_S = 0.5;

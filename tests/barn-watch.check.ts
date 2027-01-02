@@ -77,6 +77,8 @@ import {
   playbackHasStalled,
   playerStatusChip,
   shouldRestartAfterResume,
+  showBufferingDot,
+  stallDisplayHealth,
   tileIdleLabel,
 } from "../src/barn-watch/recover.ts";
 
@@ -608,10 +610,13 @@ test("16 failing tiles stay well under 30 token requests per minute", () => {
 });
 
 test("a stuck camera recovers after stalls, fatal errors, or failed playlist responses", () => {
-  assert.equal(playbackHasStalled(1_000, 20_999), false);
-  assert.equal(playbackHasStalled(1_000, 21_000), true);
+  assert.equal(playbackHasStalled(1_000, 9_999), false);
+  assert.equal(playbackHasStalled(1_000, 10_000), true);
   assert.equal(framesAreFrozen(1_000, 5_999), false);
   assert.equal(framesAreFrozen(1_000, 6_000), true);
+  assert.equal(showBufferingDot(1_999), false);
+  assert.equal(showBufferingDot(2_000), true);
+  assert.equal(showBufferingDot(5_000), false);
   assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 2 }), false);
   assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 3 }), false);
   assert.equal(hlsErrorNeedsRecovery({ fatal: true, details: "manifestLoadError", stallCount: 0 }), true);
@@ -625,10 +630,10 @@ test("a stuck camera recovers after stalls, fatal errors, or failed playlist res
 });
 
 test("recovery waits, then soft-recovers, then rebuilds", () => {
-  assert.equal(nextRecoveryAction({ stalledMs: 19_999, softRecoverTried: false, rebuilding: false }), "wait");
-  assert.equal(nextRecoveryAction({ stalledMs: 20_000, softRecoverTried: false, rebuilding: false }), "soft-recover");
-  assert.equal(nextRecoveryAction({ stalledMs: 20_000, softRecoverTried: true, rebuilding: false }), "rebuild");
-  assert.equal(nextRecoveryAction({ stalledMs: 25_000, softRecoverTried: true, rebuilding: true }), "wait");
+  assert.equal(nextRecoveryAction({ stalledMs: 8_999, softRecoverTried: false, rebuilding: false }), "wait");
+  assert.equal(nextRecoveryAction({ stalledMs: 9_000, softRecoverTried: false, rebuilding: false }), "soft-recover");
+  assert.equal(nextRecoveryAction({ stalledMs: 9_000, softRecoverTried: true, rebuilding: false }), "rebuild");
+  assert.equal(nextRecoveryAction({ stalledMs: 12_000, softRecoverTried: true, rebuilding: true }), "wait");
   assert.equal(liveEdgeSeekTarget(12.5), 12.5);
   assert.equal(liveEdgeSeekTarget(null), null);
   assert.equal(shouldRestartAfterResume({ lastAdvanceAt: 1_000, now: 2_000, advancing: true }), false);
@@ -637,21 +642,51 @@ test("recovery waits, then soft-recovers, then rebuilds", () => {
 
 test("status chip keeps the last frame and names buffering, reconnecting, and frozen stalls", () => {
   assert.equal(
+    playerStatusChip({ health: "live", rebuilding: false, frozenMs: 1_000, interrupted: false, connecting: false }),
+    null,
+  );
+  assert.equal(
+    playerStatusChip({ health: "live", rebuilding: false, frozenMs: 3_000, interrupted: false, connecting: false }),
+    null,
+  );
+  assert.equal(
     playerStatusChip({ health: "buffering", rebuilding: false, frozenMs: 6_000, interrupted: false, connecting: false }),
     "Buffering…",
   );
   assert.equal(
-    playerStatusChip({ health: "live", rebuilding: false, frozenMs: 6_000, interrupted: false, connecting: false }),
-    "Buffering…",
-  );
-  assert.equal(
-    playerStatusChip({ health: "reconnecting", rebuilding: true, frozenMs: 21_000, interrupted: false, connecting: false }),
+    playerStatusChip({ health: "reconnecting", rebuilding: true, frozenMs: 9_000, interrupted: false, connecting: false }),
     "Reconnecting…",
   );
   assert.equal(
     playerStatusChip({ health: "interrupted", rebuilding: false, frozenMs: 60_000, interrupted: true, connecting: false }),
     "Feed interrupted",
   );
+});
+
+test("1s stalls every 2s keep LIVE and never rebuild", () => {
+  const live = { status: "live" as const, isTest: false };
+  let lastAdvanceAt = 0;
+  let reloads = 0;
+  for (let cycle = 0; cycle < 4; cycle += 1) {
+    const stallStart = cycle * 2_000;
+    lastAdvanceAt = stallStart;
+    for (const frozenMs of [0, 500, 1_000]) {
+      const now = stallStart + frozenMs;
+      assert.equal(playbackHasStalled(lastAdvanceAt, now), false);
+      assert.equal(nextRecoveryAction({ stalledMs: now - lastAdvanceAt, softRecoverTried: false, rebuilding: false }), "wait");
+      assert.equal(
+        stallDisplayHealth({ frozenMs, rebuilding: false, interrupted: false, live: true }),
+        "live",
+      );
+      assert.equal(playbackBadge(live, "live"), "LIVE");
+      assert.equal(
+        playerStatusChip({ health: "live", rebuilding: false, frozenMs, interrupted: false, connecting: false }),
+        null,
+      );
+    }
+    lastAdvanceAt = stallStart + 1_000;
+  }
+  assert.equal(reloads, 0);
 });
 
 test("LIVE shows only while frames are advancing", () => {

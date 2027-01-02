@@ -1,9 +1,11 @@
 import { cameraBadge } from "./parse";
 import type { BarnCamera } from "./types";
 
-/** No advancing frames for this long starts recovery. */
-export const BARN_WATCH_PROGRESS_STALL_MS = 20_000;
-/** After this long without advancing frames, the chip must say the picture is frozen. */
+/** No advancing frames for this long starts recovery and may show Reconnecting. */
+export const BARN_WATCH_PROGRESS_STALL_MS = 9_000;
+/** After this long without advancing frames, a tiny buffering dot may appear. */
+export const BARN_WATCH_BUFFER_DOT_MS = 2_000;
+/** After this long without advancing frames, the chip may say Buffering. The LIVE pill stays until then. */
 export const BARN_WATCH_FROZEN_CHIP_MS = 5_000;
 /** After this long without frames, show Feed interrupted. Recovery keeps going. */
 export const BARN_WATCH_INTERRUPT_MS = 60_000;
@@ -57,6 +59,24 @@ export function framesAreFrozen(lastAdvanceAt: number, now: number, frozenMs = B
   return lastAdvanceAt > 0 && now - lastAdvanceAt >= frozenMs;
 }
 
+export function showBufferingDot(frozenMs: number): boolean {
+  return frozenMs >= BARN_WATCH_BUFFER_DOT_MS && frozenMs < BARN_WATCH_FROZEN_CHIP_MS;
+}
+
+/** Short stalls keep the LIVE pill. Reconnecting is only for a sustained freeze or a rebuild. */
+export function stallDisplayHealth(input: {
+  frozenMs: number;
+  rebuilding: boolean;
+  interrupted: boolean;
+  live: boolean;
+}): PlaybackHealth {
+  if (input.interrupted) return "interrupted";
+  if (input.rebuilding || input.frozenMs >= BARN_WATCH_PROGRESS_STALL_MS) return "reconnecting";
+  if (input.frozenMs >= BARN_WATCH_FROZEN_CHIP_MS) return "buffering";
+  if (input.live) return "live";
+  return "idle";
+}
+
 export function feedInterrupted(downSince: number, now: number, limitMs = BARN_WATCH_INTERRUPT_MS): boolean {
   return downSince > 0 && now - downSince >= limitMs;
 }
@@ -94,7 +114,7 @@ export function liveEdgeSeekTarget(liveSyncPosition: number | null | undefined):
   return liveSyncPosition;
 }
 
-/** Status chip: last frame stays visible; Reconnecting only while the player is being rebuilt. */
+/** Status chip: last frame stays visible. Short stalls show no chip. Reconnecting waits for 9s or a rebuild. */
 export function playerStatusChip(input: {
   health: PlaybackHealth;
   rebuilding: boolean;
@@ -103,10 +123,9 @@ export function playerStatusChip(input: {
   connecting: boolean;
 }): string | null {
   if (input.interrupted || input.health === "interrupted") return "Feed interrupted";
-  if (input.rebuilding) return "Reconnecting…";
-  if (input.frozenMs >= BARN_WATCH_FROZEN_CHIP_MS || input.health === "buffering") return "Buffering…";
+  if (input.rebuilding || input.frozenMs >= BARN_WATCH_PROGRESS_STALL_MS) return "Reconnecting…";
+  if (input.frozenMs >= BARN_WATCH_FROZEN_CHIP_MS) return "Buffering…";
   if (input.connecting) return "Connecting to the camera…";
-  if (input.health === "reconnecting") return "Reconnecting…";
   return null;
 }
 

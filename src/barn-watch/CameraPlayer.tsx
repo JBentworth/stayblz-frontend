@@ -28,9 +28,12 @@ import {
   liveEdgeSeekTarget,
   nextRecoveryAction,
   playbackBadge,
+  playbackHasStalled,
   playerStatusChip,
   retryAfterSecondsFromHls,
   shouldRestartAfterResume,
+  showBufferingDot,
+  stallDisplayHealth,
   type PlaybackHealth,
 } from "./recover";
 import { fetchCameraTokenGated, noteTokenRateLimit, tokenGateCooldownRemainingMs } from "./tokenGate";
@@ -73,14 +76,24 @@ export default function CameraPlayer({
   const [muted, setMuted] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
-  const badge = playbackBadge(camera, health);
+  const displayHealth = stallDisplayHealth({
+    frozenMs,
+    rebuilding,
+    interrupted: phase === "interrupted",
+    live: health === "live" || hasFrame,
+  });
+  const badge = playbackBadge(
+    camera,
+    displayHealth === "idle" && health !== "idle" ? health : displayHealth,
+  );
   const chip = playerStatusChip({
-    health,
+    health: displayHealth,
     rebuilding,
     frozenMs,
     interrupted: phase === "interrupted",
     connecting: phase === "connecting" && !hasFrame,
   });
+  const bufferDot = showBufferingDot(frozenMs) && !rebuilding && phase !== "interrupted";
 
   const reportHealth = useCallback((next: PlaybackHealth) => {
     setHealth(next);
@@ -200,7 +213,7 @@ export default function CameraPlayer({
     };
     let currentPlaylist = "";
 
-    const showFrozen = (now: number, forceBuffering = false) => {
+    const showFrozen = (now: number) => {
       const frozen = Math.max(0, now - lastAdvanceAt);
       setFrozenMs(frozen);
       if (!downSinceRef.current) downSinceRef.current = lastAdvanceAt;
@@ -210,10 +223,21 @@ export default function CameraPlayer({
         reportHealth("interrupted");
         return;
       }
-      if (forceBuffering || framesAreFrozen(lastAdvanceAt, now)) {
+      if (playbackHasStalled(lastAdvanceAt, now)) {
+        playingNow = false;
+        setPhase("reconnecting");
+        reportHealth("reconnecting");
+        return;
+      }
+      if (framesAreFrozen(lastAdvanceAt, now)) {
         playingNow = false;
         setPhase("buffering");
         reportHealth("buffering");
+        return;
+      }
+      if (element.readyState >= 2) {
+        setPhase("playing");
+        reportHealth("live");
       }
     };
 
@@ -263,7 +287,7 @@ export default function CameraPlayer({
       if (!softRecoverTried && trySoftRecover()) {
         softRecoverTried = true;
         softRecoverAt = Date.now();
-        showFrozen(Date.now(), true);
+        showFrozen(Date.now());
         return;
       }
       recovering = true;
@@ -336,9 +360,15 @@ export default function CameraPlayer({
       }
       recover();
     };
+    const onNativeWait = () => {
+      if (stopped) return;
+      showFrozen(Date.now());
+    };
     element.addEventListener("playing", onPlaying);
     element.addEventListener("timeupdate", onTimeUpdate);
     element.addEventListener("loadeddata", onFrame);
+    element.addEventListener("waiting", onNativeWait);
+    element.addEventListener("stalled", onNativeWait);
 
     watchdogTimer = window.setInterval(() => {
       if (stopped) return;
@@ -427,7 +457,7 @@ export default function CameraPlayer({
           const status = data.response?.code;
           if (details === "bufferStalledError") {
             stallCount += 1;
-            showFrozen(Date.now(), true);
+            showFrozen(Date.now());
             return;
           }
           if (status) lastHttpStatus = status;
@@ -481,6 +511,8 @@ export default function CameraPlayer({
       element.removeEventListener("playing", onPlaying);
       element.removeEventListener("timeupdate", onTimeUpdate);
       element.removeEventListener("loadeddata", onFrame);
+      element.removeEventListener("waiting", onNativeWait);
+      element.removeEventListener("stalled", onNativeWait);
       element.removeEventListener("error", onNativeError);
       if (maybeStart) element.removeEventListener("progress", maybeStart);
       hls?.destroy();
@@ -535,6 +567,9 @@ export default function CameraPlayer({
           }}
           onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
         />
+        {bufferDot && (
+          <span className="bw-buffer-dot" data-testid="barn-watch-buffer-dot" aria-hidden="true" />
+        )}
         {chip && phase !== "interrupted" && phase !== "offline" && phase !== "error" && (
           <div className="bw-status-chip" role="status">
             {chip}
