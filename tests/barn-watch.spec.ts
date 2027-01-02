@@ -1313,3 +1313,58 @@ test("1s stalls every 2s keep LIVE with no overlay and no reload", async ({ page
   expect(mock.hlsHits.filter((hit) => hit.path.endsWith("/index.m3u8")).length).toBe(masterHitsBefore);
   await page.screenshot({ path: `${ART}/barn-watch-short-stalls-390.png` });
 });
+
+async function badgeFitsTile(page: Page) {
+  const overflows = await page.locator(".bw-tile").evaluateAll((tiles) =>
+    tiles.map((tile) => {
+      const badge = tile.querySelector(".bw-badge");
+      const tileBox = tile.getBoundingClientRect();
+      const badgeBox = badge?.getBoundingClientRect();
+      return badgeBox ? badgeBox.right - tileBox.right : 0;
+    }),
+  );
+  return Math.max(0, ...overflows);
+}
+
+for (const width of [375, 390, 430] as const) {
+  for (const layout of ["4", "9"] as const) {
+    test(`status badges stay inside ${layout}-up tiles at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const gate = { hold: new Promise<void>(() => undefined) };
+      await mockBarnWatch(page, {
+        camerasBody: manyCameras(layout === "4" ? 4 : 9).map((camera) => ({ ...camera, status: "live", isTest: false })),
+        hlsGate: gate,
+      });
+      await page.goto("/workspace/barn-watch");
+      await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+      await page.getByRole("button", { name: layout, exact: true }).click();
+      await expect(page.locator(".bw-tile .bw-badge").first()).toHaveText(/Reconnecting/i, { timeout: 20_000 });
+      expect(await badgeFitsTile(page)).toBeLessThanOrEqual(1);
+      await noHorizontalOverflow(page);
+      await page.screenshot({ path: `${ART}/barn-watch-badges-${layout}up-${width}.png`, fullPage: true });
+    });
+  }
+}
+
+test("a steady Chromium stream stays LIVE and does not sit in Reconnecting", async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockBarnWatch(page, {
+    camerasBody: [cameraRow(cameraId, "Foaling Stall 1", true)],
+    hlsLiveLoop: true,
+  });
+  await page.goto("/workspace/barn-watch");
+  const tile = page.locator(".bw-tile").first();
+  const player = tile.getByTestId("barn-watch-tile-player");
+  await expect(player).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  await expect(tile.locator(".bw-badge")).toHaveText("LIVE", { timeout: 10_000 });
+  const start = Date.now();
+  while (Date.now() - start < 15_000) {
+    await expect(tile.locator(".bw-badge")).toHaveText("LIVE");
+    await expect(tile.getByText("Reconnecting…")).toHaveCount(0);
+    const before = await player.evaluate((element: HTMLVideoElement) => element.currentTime);
+    await page.waitForTimeout(1_000);
+    await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(before);
+  }
+});
