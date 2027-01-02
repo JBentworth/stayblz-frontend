@@ -24,6 +24,12 @@ test("SB-124 first reconnect retry is allowed to start without the later backoff
   assert.ok(reconnectDelayMs(2, () => 0.5) >= 1_000);
 });
 
+test("SB-125 Claim Game starts picks before remote rules and reloads only when they differ", () => {
+  const board = readFileSync("src/claim-game/Board.tsx", "utf8");
+  assert.match(board, /loadPicks\(local, dayWindowRef\.current/);
+  assert.match(board, /if \(!sameScoutRules\(next, local\)\) await loadPicks\(next/);
+});
+
 test("SB-122 nominations shop loads one upcoming page and shows the skeleton first", () => {
   const directory = readFileSync("src/nominations/StakesDirectory.tsx", "utf8");
   const hub = readFileSync("src/nominations/NominationsHub.tsx", "utf8");

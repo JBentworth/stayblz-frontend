@@ -447,8 +447,17 @@ function DetailsForm({
     setSaved(false);
     setSent(false);
   };
+  const [phoneLookup, setPhoneLookup] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const sync = () => setPhoneLookup(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const lookup = usePublicHorseLookup({
     enabled: isNew,
+    auto: !phoneLookup,
     name: f.name,
     hints: () => ({
       breed: f.breed,
@@ -469,6 +478,7 @@ function DetailsForm({
       slot("trainer", "Trainer", () => f.trainer, (value) => set("trainer", value), (profile) => profile.fields.trainer || ""),
       slot("stateBred", "Foaled in", () => f.stateBred ?? "", (value) => set("stateBred", value), (profile) => foalingStateCode(profile.fields.foaledIn || ""), (value) => foalingStateLabel(value)),
       slot("description", "About", () => f.description, (value) => set("description", value), (profile) => profile.suggestedBio),
+      slot("registrationNumber", "Registration Number", () => f.registrationNumber ?? "", (value) => set("registrationNumber", value), (profile) => profile.fields.registrationNumber || ""),
     ],
   });
   const thisYear = new Date().getFullYear();
@@ -549,6 +559,9 @@ function DetailsForm({
         }}
         onMatched={() => lookup.dismissQuietNote()}
         onTransient={() => lookup.dismissQuietNote()}
+        onStart={() => {
+          if (phoneLookup) void lookup.run(true);
+        }}
       />
       {horse?.mine ? (
         <PublicFactsFill

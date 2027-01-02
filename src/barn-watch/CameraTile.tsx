@@ -7,7 +7,7 @@ import { resumeCamera } from "./api";
 import { alertControlErrorMessage, isPauseLive, pauseStripCopy } from "./alertCopy";
 import { modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
-import { badgeClass, playbackBadge, tileIdleLabel, type PlaybackHealth } from "./recover";
+import { badgeClass, tileIdleLabel, tileStatusBadge, type PlaybackHealth } from "./recover";
 import { SNAPSHOT_REFRESH_MS } from "./grid";
 import type { BarnCamera, CameraModeState } from "./types";
 
@@ -17,6 +17,8 @@ export default function CameraTile({
   thumbnails,
   alarm,
   canStream,
+  stacked = false,
+  visibilityThreshold = 0.2,
   modeState,
   canManage,
   alertControls,
@@ -32,6 +34,8 @@ export default function CameraTile({
   thumbnails: boolean;
   alarm: boolean;
   canStream: boolean;
+  stacked?: boolean;
+  visibilityThreshold?: number;
   modeState: CameraModeState;
   canManage: boolean;
   alertControls: boolean;
@@ -50,12 +54,14 @@ export default function CameraTile({
   const [resumeBusy, setResumeBusy] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const foaling = modeState.status === "ready" && modeState.mode === "foaling";
-  const eager = foaling && !thumbnails && camera.status !== "offline";
-  const stream = (visible || eager) && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
-  const offscreen = !visible && !stream && !thumbnails && camera.status !== "offline";
-  const waitingToPlay = visible && !thumbnails && camera.status !== "offline" && !canStream && !forcePlay;
-  const idleLabel = tileIdleLabel({ offscreen, waitingToPlay });
-  const badge = idleLabel ?? playbackBadge(camera, stream ? health : "idle");
+  const eager = foaling && !thumbnails && camera.status !== "offline" && (!stacked || visible);
+  const stream = (visible || eager) && !thumbnails && camera.status !== "offline" && (canStream || (!stacked && forcePlay));
+  const offscreen = !visible && !stream && camera.status !== "offline";
+  const waitingToPlay = visible && !thumbnails && camera.status !== "offline" && !canStream && (stacked || !forcePlay);
+  const idleSnapshot = stacked && !thumbnails && !stream && camera.status !== "offline" && camera.hasSnapshot;
+  const snapshotShowing = (thumbnails && visible && camera.hasSnapshot) || idleSnapshot;
+  const idleLabel = tileIdleLabel({ offscreen, waitingToPlay, thumbnails, snapshotShowing });
+  const badge = tileStatusBadge(camera, { stream, health, idleLabel });
   const alertsPaused = alertControls && isPauseLive(camera.pausedUntil);
 
   useEffect(() => {
@@ -67,19 +73,19 @@ export default function CameraTile({
         setVisible(next);
         onVisibleChange(camera.id, next);
       },
-      { threshold: 0.2 },
+      { threshold: visibilityThreshold },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [camera.id, onVisibleChange]);
+  }, [camera.id, onVisibleChange, visibilityThreshold]);
 
   useEffect(() => () => onVisibleChange(camera.id, false), [camera.id, onVisibleChange]);
 
   useEffect(() => {
-    if (!thumbnails || !visible) return;
+    if (!visible || (!thumbnails && !idleSnapshot)) return;
     const timer = window.setInterval(() => setShot((n) => n + 1), SNAPSHOT_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [thumbnails, visible]);
+  }, [thumbnails, visible, idleSnapshot]);
 
   const paused = waitingToPlay;
 
@@ -110,7 +116,7 @@ export default function CameraTile({
         type="button"
         className="bw-tile-open"
         onClick={() => {
-          if (paused) {
+          if (paused && !stacked) {
             setForcePlay(true);
             return;
           }
@@ -126,16 +132,24 @@ export default function CameraTile({
                 <div className="bw-preview">No snapshot</div>
               )
             ) : (
-              <div className="bw-preview">Waiting</div>
+              <div className="bw-preview">Tap to view</div>
             )
           ) : camera.status === "offline" ? (
             <div className="bw-preview">Offline</div>
           ) : paused ? (
-            <div className="bw-preview">paused, tap to play</div>
+            idleSnapshot ? (
+              <img className="bw-tile-shot" alt="" src={`${API_BASE}${snapshotPath(barnId, camera.id, camera.snapshotPath)}?n=${shot}`} />
+            ) : (
+              <div className="bw-preview">{stacked ? "Tap to view" : "paused, tap to play"}</div>
+            )
           ) : stream ? (
             <CameraPlayer barnId={barnId} camera={camera} quality="sub" active compact onHealth={setHealth} />
           ) : offscreen ? (
-            <div className="bw-preview">Paused (off screen)</div>
+            idleSnapshot ? (
+              <img className="bw-tile-shot" alt="" src={`${API_BASE}${snapshotPath(barnId, camera.id, camera.snapshotPath)}?n=${shot}`} />
+            ) : (
+              <div className="bw-preview">{stacked ? "Tap to view" : "Paused (off screen)"}</div>
+            )
           ) : (
             <div className="bw-preview">Tap to view</div>
           )}
