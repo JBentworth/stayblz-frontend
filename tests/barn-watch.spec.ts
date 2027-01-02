@@ -517,15 +517,14 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByText("Text, email, and phone call alerts need the barn's messaging set up.")).toBeVisible();
     await expect(page.getByLabel("Phone call")).toBeVisible();
     await page.getByRole("tab", { name: "People" }).click();
-    await expect(page.getByRole("heading", { name: "Who can watch" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Who has access" })).toBeVisible();
     await expect(page.locator(".bw-people").getByText("Sam Watcher")).toBeVisible();
     await expect(page.getByText("pat@example.test")).toBeVisible();
     await expect(page.getByRole("heading", { name: "On-call order" })).toBeVisible();
-    await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByText("Enter an email or a phone number.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
     await page.getByRole("textbox", { name: "Email" }).fill("new@example.test");
-    await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByText("Text and email aren't set up for this barn. Copy the link and send it yourself.")).toBeVisible();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.getByText("Share this link in Messenger, Messages, or anywhere else.")).toBeVisible();
     await expect(page.getByLabel("Invite link")).toHaveValue(/barn-watch\/invite\/inviteTok2/);
     await page.getByRole("tab", { name: "Alerts" }).click();
     await page.getByRole("checkbox", { name: "Text" }).check();
@@ -751,7 +750,7 @@ for (const width of [390, 1440] as const) {
     await page.goto("/workspace/barn-watch");
     const setup = page.getByTestId("barn-watch-setup");
     await expect(setup).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("heading", { name: "Who can watch" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Who has access" })).toHaveCount(0);
     await expect(setup.getByTestId("barn-watch-kit-box")).toBeVisible();
     await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Next" }));
     await setup.getByRole("button", { name: "Next" }).click();
@@ -884,6 +883,8 @@ test("signed-in invite continues to the Barn Watch live view", async ({ page }) 
   await page.setViewportSize({ width: 1280, height: 900 });
   await mockBarnWatch(page);
   await page.goto("/barn-watch/invite/inviteTok1");
+  await expect(page.getByRole("button", { name: "Accept" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Accept" }).click();
   await expect(page.getByRole("heading", { name: "Barn Watch" })).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL(new RegExp(`/workspace/barn-watch\\?barn=${stable}`));
 });

@@ -484,7 +484,7 @@ function LayoutFrame() {
       const extras: typeof items = [];
       if (barnContext && showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
       if (barnContext && featureFlags.reproduction) extras.push({ to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon /> });
-      if (barnContext && showBarnWatch) extras.push({ to: "/workspace/barn-watch", label: "Barn Watch", icon: <TvIcon /> });
+      if ((barnContext && showBarnWatch) || (!barnContext && showBarnWatch)) extras.push({ to: "/workspace/barn-watch", label: "Barn Watch", icon: <TvIcon /> });
       if (barnContext) extras.push({ to: "/team-messages", label: "Chat", icon: <MessagesIcon /> });
       if (barnContext) extras.push({ to: "/stables", label: "Barn team", icon: <StableIcon /> });
       if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api";
 import AlertActionButtons from "./AlertActionButtons";
 import AlertSnapshot from "./AlertSnapshot";
-import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
+import { ackWatchEvent, clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
 import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
 import { formatBarnTime, severityLabel } from "./parse";
 import WatchSheet from "./WatchSheet";
@@ -22,6 +22,8 @@ export default function AlertHistory({
   canTrain,
   isOwner,
   alertControls,
+  canAck = true,
+  notifiedEventIds = null,
   onClose,
   onCameraPause,
 }: {
@@ -30,6 +32,8 @@ export default function AlertHistory({
   canTrain: boolean;
   isOwner: boolean;
   alertControls: boolean;
+  canAck?: boolean;
+  notifiedEventIds?: Set<string> | null;
   onClose: () => void;
   onCameraPause?: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
 }) {
@@ -192,6 +196,22 @@ export default function AlertHistory({
                 ) : null}
                 {alertControls && !event.acknowledged ? (
                   <AlertActionButtons event={event} busy={busy === event.id} onAction={(action, minutes) => void act(event, action, minutes)} />
+                ) : null}
+                {!alertControls && canAck && !event.acknowledged && (!notifiedEventIds || notifiedEventIds.has(event.id)) ? (
+                  <button
+                    type="button"
+                    className="bw-btn"
+                    disabled={busy === event.id}
+                    onClick={() => {
+                      setBusy(event.id);
+                      void ackWatchEvent(barnId, event.id)
+                        .then(() => setEvents((rows) => rows.map((row) => (row.id === event.id ? { ...row, acknowledged: true } : row))))
+                        .catch((caught) => setError(caught instanceof ApiError ? caught.message : "The alarm could not be acknowledged."))
+                        .finally(() => setBusy(""));
+                    }}
+                  >
+                    {busy === event.id ? "Saving…" : "I've got it"}
+                  </button>
                 ) : null}
                 {canTrain && !event.feedback ? (
                   <div className="bw-actions">

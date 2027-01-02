@@ -1,3 +1,9 @@
+# Barn Watch camera sharing
+
+Before merge, main was `244fafd67d03cd047658c7bcd8a2045818f0965a`. After a squash-merge, git revert restores the previous People tab, which listed extra viewers only, required email or phone, and had no member search or share-link flow. No schema or production data change. The UI uses the live watch-invite, member search, accept, decline, and revoke routes.
+
+Rollback SHA: `244fafd67d03cd047658c7bcd8a2045818f0965a`.
+
 # QA Jan 1 frontend SB-113–SB-120
 
 Before merge, main was `1b6d7e17626efe57e5c706351dc53260739cf890`. After a squash-merge, git revert restores the previous Entries meetings wait, billing waterfall, dashboard request order, Entries header squeeze, freshness wording, Claim Game panel title, stacked notification prompts, and workspace empty states. No schema or production data change.

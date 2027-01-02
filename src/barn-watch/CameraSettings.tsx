@@ -50,7 +50,7 @@ export default function CameraSettings({
     setForm(null);
     setLoadError("");
     setError("");
-    void Promise.all([getCameraMonitoring(barnId, camera.id, controller.signal), listWatchInvites(barnId, controller.signal).catch(() => ({ viewers: [], invites: [] }))])
+    void Promise.all([getCameraMonitoring(barnId, camera.id, controller.signal), listWatchInvites(barnId, controller.signal).catch(() => ({ owner: null, managers: [], viewers: [], invites: [] }))])
       .then(([monitoring, list]) => {
         if (controller.signal.aborted) return;
         setForm(monitoring);
