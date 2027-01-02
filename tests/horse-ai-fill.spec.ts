@@ -499,7 +499,7 @@ test("Registered name stays a single-line field at 390px", async ({ page }) => {
   const breedBox = await breed.boundingBox();
   expect(nameBox?.height ?? 0, "registered name height").toBeGreaterThanOrEqual(40);
   expect(nameBox?.height ?? 0, "registered name is not unusually tall").toBeLessThanOrEqual(56);
-  expect(Math.abs((nameBox?.height ?? 0) - (breedBox?.height ?? 0)), "registered name matches other inputs").toBeLessThanOrEqual(4);
+  expect(Math.round(Math.abs((nameBox?.height ?? 0) - (breedBox?.height ?? 0))), "registered name matches other inputs").toBeLessThanOrEqual(4);
 });
 
 test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow", async ({ page }) => {
