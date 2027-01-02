@@ -24,6 +24,7 @@ const BROWSER = [
   "tests/startup-session.spec.ts",
   "tests/new-version-banner.spec.ts",
   "tests/horse-ai-fill.spec.ts",
+  "tests/claim-game-qa-jan1.spec.ts",
   "tests/aqha-docs-qa.spec.ts",
 ];
 

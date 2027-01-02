@@ -88,12 +88,13 @@ test("live picks parse scoreBreakdown.factors, stakes totals, and commercial est
   assert.equal(entry!.valueFactors.some((factor) => factor.value === "$80,000" || factor.value === "1 stakes placing"), true);
 });
 
-test("Comps pending appears only when commercialValueEstimate is null", () => {
+test("finished no-comps cards say No sale comps on file when commercialValueEstimate is null", () => {
   const pending = parseEntry({
     id: "pending",
     horseName: "Thin Card",
     claimingPrice: 12000,
     commercialValueEstimate: null,
+    compCount: 0,
   });
   const omitted = parseEntry({
     id: "omitted",
@@ -101,7 +102,7 @@ test("Comps pending appears only when commercialValueEstimate is null", () => {
     claimingPrice: 12000,
   });
   assert.equal(pending?.commercialValuePresent, true);
-  assert.equal(commercialValueView(pending!)?.label, "Comps pending");
+  assert.equal(commercialValueView(pending!)?.label, "No sale comps on file");
   assert.equal(commercialValueView(omitted!), null);
 });
 

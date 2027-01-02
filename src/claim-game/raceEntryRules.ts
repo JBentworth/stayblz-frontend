@@ -230,7 +230,7 @@ export function minScoreReadout(value: number): string {
   return value > 0 ? `${value}+` : "Any";
 }
 
-function readOptionalClaim(params: URLSearchParams): OptionalClaimFilter {
+export function readOptionalClaim(params: URLSearchParams): OptionalClaimFilter {
   const token = (params.get("optionalClaim") ?? params.get("optional") ?? "").trim().toLowerCase();
   if (token === "straight" || token === "exclude" || token === "0") return "straight";
   if (token === "optional" || token === "only" || token === "1") return "optional";
