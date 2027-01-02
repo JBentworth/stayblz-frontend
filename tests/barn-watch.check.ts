@@ -13,6 +13,7 @@ import {
   watchInvitesFrom,
   watchOnCallFrom,
 } from "../src/barn-watch/parse.ts";
+import { eventSnapshotPath, eventSnapshotView, resetWatchSnapshotCache, watchSnapshotBlob } from "../src/barn-watch/eventSnapshot.ts";
 import {
   attachPlaybackToken,
   hlsPlaybackMode,
@@ -298,6 +299,8 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   const restless = watchEventsFrom([{ id: "e2", cameraId: "c1", cameraName: "Foaling Stall 1", type: "restless", severity: "warning", at: "2027-01-01T13:12:00.000Z", timezone: "America/Denver", snapshotPath: "/api/barns/b1/watch-events/e2/snapshot.jpg" }])[0];
   assert.equal(restless?.timezone, "America/Denver");
   assert.equal(restless?.snapshotPath, "/api/barns/b1/watch-events/e2/snapshot.jpg");
+  assert.equal(restless?.hasSnapshot, true);
+  assert.equal(restless?.snapshotStatus, "");
   assert.equal(formatBarnTime("2027-01-01T13:12:00.000Z", "America/Denver"), "Jan 1, 6:12 AM");
   assert.equal(severityLabel("warning"), "Warning");
   const rolled = watchEventsFrom([{
@@ -772,4 +775,93 @@ test("LIVE shows only while frames are advancing", () => {
   assert.equal(tileStatusBadge(live, { stream: true, health: "reconnecting", idleLabel: null }), "Reconnecting…");
   assert.equal(tileStatusBadge(live, { stream: true, health: "interrupted", idleLabel: null }), "Feed interrupted");
   assert.equal(tileStatusBadge(live, { stream: false, health: "idle", idleLabel: null }), "Tap to view");
+});
+
+test("alert snapshot status stays backward compatible and caches one fetch per event", async () => {
+  const available = watchEventsFrom([{
+    id: "snap-1",
+    cameraId: "c1",
+    cameraName: "Foaling stall",
+    type: "restless",
+    hasSnapshot: true,
+    snapshotStatus: "available",
+    snapshotPath: "/api/barns/b1/watch-events/snap-1/snapshot.jpg",
+    snapshotUrl: "/api/barns/b1/watch-events/snap-1/snapshot.jpg",
+  }])[0]!;
+  assert.equal(available.snapshotStatus, "available");
+  assert.equal(eventSnapshotView(available), "image");
+  assert.equal(eventSnapshotPath("b1", available), "/api/barns/b1/watch-events/snap-1/snapshot.jpg");
+
+  const offline = watchEventsFrom([{
+    id: "snap-2",
+    cameraId: "c1",
+    type: "no_video",
+    hasSnapshot: false,
+    snapshotStatus: "offline",
+    snapshotPath: null,
+    snapshotUrl: null,
+  }])[0]!;
+  assert.equal(offline.snapshotStatus, "offline");
+  assert.equal(offline.hasSnapshot, false);
+  assert.equal(eventSnapshotView(offline), "offline");
+
+  const none = watchEventsFrom([{
+    id: "snap-3",
+    cameraId: "c1",
+    type: "restless",
+    hasSnapshot: false,
+    snapshotStatus: "none",
+    snapshotPath: null,
+    snapshotUrl: null,
+  }])[0]!;
+  assert.equal(eventSnapshotView(none), "none");
+
+  const legacy = watchEventsFrom([{
+    id: "snap-4",
+    cameraId: "c1",
+    type: "restless",
+    snapshotPath: "/api/barns/b1/watch-events/snap-4/snapshot.jpg",
+  }])[0]!;
+  assert.equal(legacy.snapshotStatus, "");
+  assert.equal(legacy.hasSnapshot, true);
+  assert.equal(eventSnapshotView(legacy), "image");
+
+  const legacyEmpty = watchEventsFrom([{ id: "snap-5", cameraId: "c1", type: "restless" }])[0]!;
+  assert.equal(legacyEmpty.snapshotStatus, "");
+  assert.equal(eventSnapshotView(legacyEmpty), "none");
+
+  const noneWins = watchEventsFrom([{
+    id: "snap-6",
+    cameraId: "c1",
+    type: "restless",
+    hasSnapshot: false,
+    snapshotStatus: "none",
+    snapshotPath: null,
+    snapshotUrl: null,
+  }])[0]!;
+  assert.equal(eventSnapshotView(noneWins), "none");
+  assert.equal(
+    eventSnapshotPath("b1", available),
+    "/api/barns/b1/watch-events/snap-1/snapshot.jpg",
+  );
+
+  resetWatchSnapshotCache();
+  let fetches = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    fetches += 1;
+    return new Response(new Blob(["jpeg"], { type: "image/jpeg" }), { status: 200, headers: { "Content-Type": "image/jpeg" } });
+  }) as typeof fetch;
+  try {
+    const path = "/api/barns/b1/watch-events/snap-1/snapshot.jpg";
+    const first = await watchSnapshotBlob("b1", "snap-1", path);
+    const second = await watchSnapshotBlob("b1", "snap-1", path);
+    assert.equal(fetches, 1);
+    assert.equal(first, second);
+    await watchSnapshotBlob("b1", "snap-2", "/api/barns/b1/watch-events/snap-2/snapshot.jpg");
+    assert.equal(fetches, 2);
+  } finally {
+    globalThis.fetch = original;
+    resetWatchSnapshotCache();
+  }
 });
