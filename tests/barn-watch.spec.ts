@@ -1580,7 +1580,8 @@ test("false alarm sheet, snapshot, and past reason work at 390px", async ({ page
   await page.goto("/workspace/barn-watch");
   await expect(page.getByRole("button", { name: "2 alarms" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "2 alarms" }).click();
-  await expect(page.locator(".bw-alarm-shot").first()).toBeVisible();
+  await expect(page.getByRole("img", { name: /Snapshot for/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enlarge snapshot for Stall 2" })).toBeVisible();
   const criticalActions = page.getByRole("group", { name: "Alert actions for Stall 2" }).getByRole("button");
   await expect(criticalActions.first()).toHaveText("False alarm");
   await page.getByRole("button", { name: "False alarm for Stall 2" }).click();
@@ -2138,6 +2139,7 @@ test("viewers can open alert snapshots and do not get training controls", async 
   await page.screenshot({ path: `${ART}/barn-watch-viewer-snapshot-390.png` });
   await page.getByTestId("barn-watch-snapshot-viewer").getByRole("button", { name: "Close", exact: true }).click();
   await expect(history).toBeVisible();
+});
 
 test("optional alert notes stay one tap and show in history at 390px", async ({ page }) => {
   test.setTimeout(90_000);

@@ -1,3 +1,5 @@
+- 2027-01-02: Barn Watch #672 rebased onto frontend `main` `1b6d7e17` after #678 and #690. Alert snapshot viewer and Add Horse AI Fill stay as on `main`. False alarm, notes, and viewer gating stay. Do not merge until asked.
+
 - 2027-01-02: Barn Watch #672 retargeted to `main` after #671 squash-merged as `0d443def`. The branch now carries only the false-alarm and notes commits, rebased onto current `main`. Phone polish, layout memory, and the 1-up stack come from merged #671. Do not merge until asked.
 
 - 2027-01-02: Barn Watch #672 regression flake (branch `cursor/barn-watch-false-alarm-795f`). One CI regression run on `671a4b72` failed `tests/aqha-docs-qa.spec.ts` discard: after clicking Transfer Report, `#fw-title` never appeared. The same SHA's other regression run passed all 54 tests, local repeats passed, and #672 does not change AQHA files. The Add Horse height check already rounds the difference on `main` and on #671, so that flake fix was not copied again. Do not merge until asked.
