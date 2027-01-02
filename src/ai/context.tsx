@@ -23,7 +23,7 @@ type AiContextValue = {
   usageState: "idle" | "loading" | "ready" | "unreported";
   reload: () => void;
   replaceStatus: (next: AiStatus) => void;
-  noteUsage: (next: AiUsage | null) => void;
+  noteUsage: (next: AiUsage | null, options?: { refresh?: boolean }) => void;
   refreshUsage: () => void;
   openCopilot: () => void;
   openTool: (tool: ToolId, prefill?: Record<string, string>, onApply?: (result: import("./contract").AiResult) => void) => void;
@@ -185,19 +185,26 @@ export function AiProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
-  const noteUsage = useCallback((next: AiUsage | null) => {
-    if (next && next.used != null) {
-      setUsage((current) => ({
-        used: next.used,
-        included: next.included ?? current?.included ?? null,
-        remaining: next.remaining ?? current?.remaining ?? null,
-        overage: next.overage ?? current?.overage ?? null,
-        cycle: next.cycle || current?.cycle || "",
-        features: next.features.length ? next.features : current?.features ?? [],
-      }));
+  const noteUsage = useCallback((next: AiUsage | null, options?: { refresh?: boolean }) => {
+    if (next && (next.used != null || next.remaining != null)) {
+      setUsage((current) => {
+        const included = next.included ?? current?.included ?? null;
+        const used = next.used ?? current?.used ?? null;
+        const remaining =
+          next.remaining ??
+          (used != null && included != null ? Math.max(0, included - used) : current?.remaining ?? null);
+        return {
+          used,
+          included,
+          remaining,
+          overage: next.overage ?? current?.overage ?? null,
+          cycle: next.cycle || current?.cycle || "",
+          features: next.features.length ? next.features : current?.features ?? [],
+        };
+      });
       setUsageState("ready");
     }
-    refreshUsage();
+    if (options?.refresh !== false) refreshUsage();
   }, [refreshUsage]);
 
   const goToBilling = useCallback(() => {

@@ -12,8 +12,8 @@ import { afterShellBadgeIdle } from "../shellIdle";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
 import { captureVideoFrame, compressImageFile, type AssistantImageAttachment } from "./assistantAttach";
 import { cameraErrorMessage, startCamera, stopCamera, type CameraFacing } from "./assistantCamera";
-import AssistantMarkdown, { replyAsksRetry, stripAssistantReplyFences } from "./assistantMarkdown";
-import { chipsForRoute, reminderKindLabel, type AssistantChip, type AssistantChoice, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
+import AssistantMarkdown, { stripAssistantReplyFences } from "./assistantMarkdown";
+import { chipsForRoute, reminderKindLabel, splitStoredStakesCard, type AssistantChip, type AssistantChoice, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
 import {
   defaultReminderDueAt,
   formatReminderDue,
@@ -35,6 +35,8 @@ import {
   speechSupported,
   startListening,
   subscribeMuted,
+  subscribeNaturalVoiceNotice,
+  NATURAL_VOICE_NOTICE,
   takeCompleteSentences,
   unlockSpeech,
   writeMuted,
@@ -65,6 +67,8 @@ type Line = {
   choicesUsed?: boolean;
   attachments?: AssistantImageAttachment[];
   done?: boolean;
+  notice?: string | null;
+  stakesCard?: string | null;
 };
 type Pane = "chat" | "reminders";
 type SendExtras = {
@@ -105,6 +109,51 @@ function hiddenPath(pathname: string) {
 
 function finishedAssistant(line: Line) {
   return line.role === "assistant" && line.done !== false && !line.id.startsWith("a-live-");
+}
+
+function withoutNotice(text: string, notice: string) {
+  const trimmed = text.trim();
+  if (!notice) return trimmed;
+  if (trimmed === notice) return "";
+  if (trimmed.startsWith(notice)) return trimmed.slice(notice.length).trim();
+  return trimmed;
+}
+
+function AssistantReplyBody({ line }: { line: Line }) {
+  const notice = line.notice?.trim() || "";
+  const reply = withoutNotice(line.text, notice);
+  const split = notice ? splitStoredStakesCard(reply) : null;
+  const card = line.stakesCard?.trim() || split?.card || "";
+  const before = split?.before ?? (card && notice ? reply.replace(card, "").trim() : reply);
+  const showCard = Boolean(notice && card);
+  return (
+    <>
+      {notice && !showCard ? (
+        <p className="ai-orb-degraded" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {showCard && before && before !== card ? (
+        <div className="ai-orb-line">
+          <AssistantMarkdown text={before} streaming={line.done === false} />
+        </div>
+      ) : null}
+      {notice && showCard ? (
+        <p className="ai-orb-degraded" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {showCard ? (
+        <div className="ai-orb-line ai-orb-stakes-card" aria-label="Stored stakes">
+          <AssistantMarkdown text={card} streaming={false} />
+        </div>
+      ) : reply ? (
+        <div className="ai-orb-line">
+          <AssistantMarkdown text={reply} streaming={line.done === false} />
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 function historyText(line: Line) {
@@ -195,6 +244,7 @@ export default function StayblzAiOrb() {
   const [statusFailed, setStatusFailed] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(() => !welcomeSeen());
   const [liveStatus, setLiveStatus] = useState("Thinking…");
+  const [speechNotice, setSpeechNotice] = useState("");
   const [voiceMode, setVoiceMode] = useState(false);
   const [liveVision, setLiveVision] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<CameraFacing>("environment");
@@ -214,6 +264,8 @@ export default function StayblzAiOrb() {
     mutedRef.current = next;
     setMuted(next);
   }), []);
+
+  useEffect(() => subscribeNaturalVoiceNotice(() => setSpeechNotice(NATURAL_VOICE_NOTICE)), []);
 
   const due = reminders.filter((item) => item.status === "due");
   const personaAnna = barnOffice;
@@ -853,12 +905,15 @@ export default function StayblzAiOrb() {
     const chips = chipsForRoute(turn.chips ?? [], pathname);
     const choices = turn.choices ?? [];
     const liveId = liveLineId.current;
+    const notice = turn.notice;
+    const stakesCard = turn.stakesCard;
     setLines((all) => {
       if (liveId && all.some((line) => line.id === liveId)) {
-        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, chips, choices, done: true } : line));
+        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, chips, choices, done: true, notice, stakesCard } : line));
       }
-      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, chips, choices, done: true }];
+      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, chips, choices, done: true, notice, stakesCard }];
     });
+    if (turn.usage) ai.noteUsage(turn.usage, { refresh: false });
     liveLineId.current = null;
     setPending(turn.pendingAction);
     setSettled(null);
@@ -1644,6 +1699,11 @@ export default function StayblzAiOrb() {
                           {remainingRuns != null ? (
                             <p className="ai-orb-quota">{remainingRuns} included runs left</p>
                           ) : null}
+                          {speechNotice ? (
+                            <p className="ai-orb-speech-notice" role="status">
+                              {speechNotice}
+                            </p>
+                          ) : null}
                           {personaAnna && !pricingHeld && paidFeature && !paidFeature.approved ? (
                             <p className="anna-price-link">
                               <button type="button" className="bl-link" onClick={() => setShowPricing(true)}>
@@ -1719,11 +1779,9 @@ export default function StayblzAiOrb() {
                                     {line.text ? <p>{line.text}</p> : null}
                                   </div>
                                 ) : (
-                                  <div className="ai-orb-line">
-                                    <AssistantMarkdown text={line.text} streaming={line.done === false} />
-                                  </div>
+                                  <AssistantReplyBody line={line} />
                                 )}
-                                {finishedAssistant(line) && replyAsksRetry(line.text) ? (
+                                {finishedAssistant(line) ? (
                                   <button type="button" className="ai-go ai-orb-reply-retry" onClick={() => retryLine(line)} disabled={busy}>
                                     Retry
                                   </button>
@@ -1814,9 +1872,6 @@ export default function StayblzAiOrb() {
                                     </button>
                                     {replyMore === line.id ? (
                                       <div className="ai-orb-reply-more" role="menu">
-                                        <button type="button" role="menuitem" onClick={() => retryLine(line)}>
-                                          Retry
-                                        </button>
                                         <button
                                           type="button"
                                           role="menuitem"
