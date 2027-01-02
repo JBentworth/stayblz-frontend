@@ -23,6 +23,7 @@ import {
   tvCameraTokenPath,
 } from "../src/barn-watch/tv/parse.ts";
 import { healthChip } from "../src/barn-watch/tv/clock.ts";
+import { pairTvListShouldPoll, TV_PAIR_LIST_POLL_MS } from "../src/barn-watch/tv/pairList.ts";
 import { emptyPairingState, PAIRING_INSTRUCTION, reducePairing, shouldPollClaim } from "../src/barn-watch/tv/pairing.ts";
 import { requestScreenWakeLock, wakeLockIsHeld } from "../src/barn-watch/tv/wakeLock.ts";
 import type { TvAlert } from "../src/barn-watch/tv/types.ts";
@@ -256,6 +257,12 @@ test("a watch camera stays Live when the watchdog heartbeat is off", () => {
     "Offline",
   );
   assert.equal(healthChip({ status: "test" }), "Test feed");
+});
+
+test("the Pair a TV list polls every 3 seconds only while the dialog is open", () => {
+  assert.equal(TV_PAIR_LIST_POLL_MS, 3000);
+  assert.equal(pairTvListShouldPoll(true), true);
+  assert.equal(pairTvListShouldPoll(false), false);
 });
 
 test("TV dashboard is read-only and has no acknowledge controls", () => {
